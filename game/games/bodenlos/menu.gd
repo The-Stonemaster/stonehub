@@ -130,8 +130,10 @@ func _process(delta: float) -> void:
 			_move(dir)
 			_hold_next += REPEAT_RATE
 	if Input.is_action_just_pressed("sh_accept"):
+		StonehubSound.play("bl_menu_accept")
 		chosen.emit(index)
 	elif allow_back and Input.is_action_just_pressed("sh_back"):
+		StonehubSound.play("bl_menu_back")
 		back.emit()
 
 
@@ -139,6 +141,7 @@ func _move(dir: int) -> void:
 	var n := clampi(index + dir, 0, _items.size() - 1)
 	if n != index:
 		index = n
+		StonehubSound.play("bl_menu_move")
 		_update(true)
 
 

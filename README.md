@@ -19,10 +19,12 @@ Die Spezifikationen liegen im Claude-Projekt „Vibedeck“:
 |---|---|
 | `game/` | Godot-Projekt Stonehub (Hauptmenü, Optionen, Spiele) |
 | `game/games/<spiel>/` | Ein Ordner pro Spiel |
-| `game/scripts/` | Hauptmenü und Gemeinsames (Stil, Eingaben, Pixelschrift) |
+| `game/scripts/` | Hauptmenü und Gemeinsames (Stil, Eingaben, Pixelschrift, Ton) |
+| `game/audio/` | Klänge und Musik (WAV, erzeugt von `tools/make_audio.py`) |
 | `starter/` | Godot-Projekt Starter-Oberfläche + Shell-Skript `stonehub-starter` |
 | `installer/` | Kopf der selbstentpackenden Installationsdatei |
 | `.github/workflows/release.yml` | Automatisches Release bei neuer `VERSION` auf `main` |
+| `tools/make_audio.py` | Erzeugt alle Klänge und die Musik als WAV nach `game/audio/` (eigener Synthesizer) |
 | `tools/build.sh` | Baut Spielpaket (`game`), Installationsdatei (`starter`) oder beides |
 | `tests/test_starter.py` | Abnahme- und Randfalltests des Starters (ohne Bildschirm, lokale Test-Server) |
 | `tests/test_bodenlos.gd` | Tests für Bodenlos (Bot spielt alle Level, Punkteregeln, Ablauf) |

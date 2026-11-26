@@ -9,6 +9,7 @@ extends Node
 ## Ablauf: Levelauswahl → Spielen → Ziel-Feier → Figur geht ins Haus → Nochmal spielen / Hauptmenü.
 
 const MAIN_MENU := "res://main.tscn"
+const MUSIC := "music_bodenlos"
 const SAVE_FILE := "user://bodenlos.cfg"
 
 const POINTS := {"double": 100, "wall": 150, "dash": 100, "spring": 150, "coin": 50}
@@ -95,6 +96,7 @@ func _ready() -> void:
 
 	_load_level(0)
 	_show_select()
+	StonehubSound.music(MUSIC)
 
 
 func _setup_input() -> void:
@@ -131,6 +133,7 @@ func _load_level(i: int) -> void:
 	player.landed.connect(_on_landed)
 	player.coins_collected.connect(_on_coins)
 	player.fell.connect(_on_fell)
+	player.sound.connect(func(n: String): StonehubSound.play(n))
 
 	var start: Vector2i = level["start"]
 	safe_pos = Vector2(start.x * 16 + 8, (start.y + 1) * 16)
@@ -165,6 +168,7 @@ func _start_level(i: int) -> void:
 	goal_layer.visible = false
 	hud.visible = true
 	state = State.PLAY
+	StonehubSound.music(MUSIC)
 	hud_intro.text = "Level %d · %s" % [i + 1, level["name"]]
 	hud_intro.modulate.a = 1.0
 	hud_hint.modulate.a = 1.0
@@ -234,6 +238,7 @@ func _on_action(kind: String, source: String) -> void:
 	if state != State.PLAY:
 		return
 	if source != "" and source == last_source:
+		StonehubSound.play("bl_nope", -6.0)
 		_popup("Zählt nicht doppelt", StonehubStyle.TEXT_DIM)
 		return
 	if source != "":
@@ -243,6 +248,7 @@ func _on_action(kind: String, source: String) -> void:
 
 func _on_coins(count: int) -> void:
 	coins_got += count
+	StonehubSound.play("bl_coin", -3.0)
 	if state != State.PLAY:
 		return
 	if player.on_ground:
@@ -273,6 +279,7 @@ func _bank() -> void:
 	var gained := combo_points * combo_count
 	score += gained
 	best_combo = maxi(best_combo, combo_count)
+	StonehubSound.play("bl_bank")
 	_show_bank("+%s" % _fmt(gained), combo_count)
 	combo_count = 0
 	combo_points = 0
@@ -281,6 +288,7 @@ func _bank() -> void:
 func _on_fell() -> void:
 	if state != State.PLAY and state != State.GOAL and state != State.WALK:
 		return
+	StonehubSound.play("bl_lost")
 	if combo_count > 0:
 		_popup("Kombo verloren", Color8(255, 140, 130))
 	combo_count = 0
@@ -305,6 +313,8 @@ func _finish() -> void:
 	if new_record:
 		records[level_index] = total
 		_save_records()
+	StonehubSound.stop_music(0.1)
+	StonehubSound.play("bl_goal")
 	_open_goal_screen()
 
 
@@ -347,9 +357,15 @@ func _process(delta: float) -> void:
 
 
 func _goal_process(delta: float) -> void:
+	var before := goal_time / COUNT_UP_TIME
 	goal_time += delta
 	var k := goal_time / COUNT_UP_TIME
 	_set_goal_counts(k)
+	# Zähl-Ticks während des Hochzählens, am Ende ggf. Rekord-Klang
+	if k < 1.0 and int(goal_time / 0.06) != int((goal_time - delta) / 0.06):
+		StonehubSound.play("bl_tick", -8.0)
+	if before < 1.0 and k >= 1.0 and new_record:
+		StonehubSound.play("bl_record")
 	if k >= 1.0:
 		goal_hint.visible = true
 		if new_record:
@@ -396,6 +412,7 @@ func _walk_step(delta: float) -> void:
 				player.vel.x = 0.0
 				player.position.x = world.house_door_x
 				world.house_open = true
+				StonehubSound.play("bl_door", -4.0)
 				walk_phase = 1
 				walk_time = 0.0
 		1:
@@ -403,6 +420,7 @@ func _walk_step(delta: float) -> void:
 			if walk_time > 0.6:
 				player.visible_player = false
 				world.house_open = false
+				StonehubSound.play("bl_door")
 				walk_phase = 2
 				walk_time = 0.0
 		2:
@@ -430,12 +448,14 @@ func _pause() -> void:
 	state = State.PAUSE
 	pause_frame = Engine.get_process_frames()
 	hud.visible = false
+	StonehubSound.dim_music(true)
 	menu_pause.open(0)
 
 
 func _resume() -> void:
 	menu_pause.close()
 	hud.visible = true
+	StonehubSound.dim_music(false)
 	state = State.PLAY
 	input_block = 0.15
 
@@ -453,6 +473,7 @@ func _on_pause_chosen(i: int) -> void:
 
 func _show_end() -> void:
 	state = State.END
+	StonehubSound.music(MUSIC, 1.0)
 	menu_end.open(0)
 
 

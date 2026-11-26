@@ -8,6 +8,7 @@ signal action(kind: String, source: String)  ## Luftaktion ausgeführt (source: 
 signal landed                                 ## von der Luft auf festem Boden aufgekommen
 signal coins_collected(count: int)
 signal fell                                   ## in einen Abgrund gefallen
+signal sound(name: String)                    ## Klang abspielen (Sprung, Landung …)
 
 const HALF_W := 5.0
 const HEIGHT := 14.0
@@ -123,6 +124,7 @@ func step(delta: float) -> void:
 	if _buffer > 0.0:
 		if on_ground or _coyote > 0.0:
 			_do_jump(JUMP_SPEED)
+			sound.emit("bl_jump")
 		elif wall_side != 0 or _wall_grace > 0.0:
 			var side := wall_side if wall_side != 0 else _wall_grace_side
 			var cx := wall_cell_x if wall_side != 0 else _wall_grace_x
@@ -134,11 +136,13 @@ func step(delta: float) -> void:
 			can_dash = true
 			dashing = 0.0
 			_wall_grace = 0.0
+			sound.emit("bl_wall")
 			action.emit("wall", "w%d_%d" % [side, cx])
 		elif can_double and controlled and jump_pressed:
 			_do_jump(DOUBLE_JUMP_SPEED)
 			can_double = false
 			dashing = 0.0
+			sound.emit("bl_double")
 			action.emit("double", "")
 
 	if dash_pressed and not on_ground and can_dash and dashing <= 0.0:
@@ -148,6 +152,7 @@ func step(delta: float) -> void:
 		can_dash = false
 		_wall_lock = 0.0
 		vel = Vector2(facing * DASH_SPEED, 0.0)
+		sound.emit("bl_dash")
 		action.emit("dash", "")
 
 	# Sprung kürzen, wenn die Taste früh losgelassen wird
@@ -164,6 +169,7 @@ func step(delta: float) -> void:
 
 	var was_ground := on_ground
 	var prev_y := position.y
+	var fall_speed := vel.y
 	_move_x(vel.x * delta)
 	_move_y(vel.y * delta)
 
@@ -180,6 +186,7 @@ func step(delta: float) -> void:
 			_squash = 0.0
 			_cuttable = false
 			world.press_spring(s)
+			sound.emit("bl_spring")
 			action.emit("spring", "s%d_%d" % [s.x, s.y])
 
 	if was_ground and not on_ground and vel.y >= 0.0:
@@ -188,6 +195,8 @@ func step(delta: float) -> void:
 		can_double = true
 		can_dash = true
 		_squash = 0.09
+		if fall_speed > 120.0:
+			sound.emit("bl_land")
 		landed.emit()
 
 	_update_wall()
@@ -296,8 +305,14 @@ func _draw() -> void:
 
 
 func _draw_sprite(sheet: Texture2D, src: Rect2, off: Vector2, face: int, mod: Color, sc: Vector2) -> void:
+	draw_texture_rect_region(sheet, sprite_rect(off, face, sc), src, mod)
+
+
+## Zielrechteck der Figur, mittig über den Füßen. Blick nach links = negative Breite:
+## Godot spiegelt dann an Ort und Stelle (gleiche Fläche) – die Position darf sich nicht ändern.
+static func sprite_rect(off: Vector2, face: int, sc: Vector2 = Vector2.ONE) -> Rect2:
 	var size := Vector2(16.0 * sc.x, 16.0 * sc.y)
 	var dst := Rect2(off + Vector2(-size.x / 2.0, -size.y), size)
 	if face < 0:
-		dst = Rect2(dst.position.x + dst.size.x, dst.position.y, -dst.size.x, dst.size.y)
-	draw_texture_rect_region(sheet, dst, src, mod)
+		dst.size.x = -dst.size.x
+	return dst

@@ -265,7 +265,7 @@ func _draw_dynamic() -> void:
 		var bob := 1.0 if ((frame / 4 + c.x) % 2 == 0) else 0.0
 		var t: Texture2D = BodenlosArt.coin_frames[f]
 		if f == 3:
-			_dynamic.draw_texture_rect(t, Rect2(p + Vector2(T, bob), Vector2(-T, T)), false)
+			_dynamic.draw_texture_rect(t, Rect2(p + Vector2(0, bob), Vector2(-T, T)), false)  # gespiegelt, gleiche Fläche
 		else:
 			_dynamic.draw_texture(t, p + Vector2(0, bob))
 	for s in springs:

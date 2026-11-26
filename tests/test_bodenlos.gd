@@ -18,6 +18,7 @@ func _initialize() -> void:
 		await _test_level_bot(i)
 	await _test_scoring()
 	await _test_flow()
+	_test_sounds()
 	print("")
 	print("%d Prüfungen, %d Fehler" % [checks, failures])
 	quit(1 if failures > 0 else 0)
@@ -146,6 +147,10 @@ func _test_scoring() -> void:
 	check(scene.combo_count == 1, "nach der Landung zählt dieselbe Wand wieder")
 	scene._on_fell()
 	check(scene.combo_count == 0 and scene.score == 1050, "Abgrund: offene Kombo verloren, Punkte bleiben")
+	var r_right := BodenlosPlayer.sprite_rect(Vector2.ZERO, 1)
+	var r_left := BodenlosPlayer.sprite_rect(Vector2.ZERO, -1)
+	check(r_left.position == r_right.position and r_left.size.x == -r_right.size.x and r_right.position.x == -8.0,
+		"Figur gespiegelt an gleicher Stelle (nicht in der Wand)")
 	check(scene._fmt(1234567) == "1.234.567" and scene._fmt(12) == "12", "Zahlenformat mit Tausenderpunkt")
 	check(scene._fmt_time(83.45) == "1:23.5" or scene._fmt_time(83.45) == "1:23.4", "Zeitformat m:ss.s")
 	scene.queue_free()
@@ -193,3 +198,33 @@ func _test_flow() -> void:
 	scene.queue_free()
 	await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://bodenlos.cfg"))
+
+
+# --- 4. Klänge --------------------------------------------------------------------------
+
+## Alle im Code verwendeten Klänge müssen als Datei existieren.
+func _test_sounds() -> void:
+	print("Klänge")
+	var re := RegEx.create_from_string("StonehubSound\\.(?:play|music)\\(\"([a-z_]+)\"|sound\\.emit\\(\"([a-z_]+)\"|const MUSIC := \"([a-z_]+)\"")
+	var names := {}
+	for path in ["res://scripts/main.gd", "res://games/bodenlos/bodenlos.gd", "res://games/bodenlos/player.gd", "res://games/bodenlos/menu.gd"]:
+		for m in re.search_all(FileAccess.get_file_as_string(path)):
+			for g in [1, 2, 3]:
+				if m.get_string(g) != "":
+					names[m.get_string(g)] = true
+	var missing := []
+	for n: String in names:
+		if not ResourceLoader.exists("res://audio/%s.wav" % n):
+			missing.append(n)
+	check(names.size() >= 20, "%d Klänge im Code gefunden" % names.size())
+	check(missing.is_empty(), "alle Klangdateien vorhanden %s" % ("" if missing.is_empty() else str(missing)))
+	var music := load("res://audio/music_bodenlos.wav") as AudioStreamWAV
+	check(music != null and music.get_length() > 20.0, "Musik Bodenlos geladen (%.1f s)" % (music.get_length() if music else 0.0))
+	var snd := root.get_node_or_null("Sound")
+	check(snd != null, "Autoload Sound vorhanden")
+	if snd:
+		StonehubSound.play("bl_jump")
+		StonehubSound.music("music_bodenlos", 0.0)
+		check(snd._music.playing and snd._music.stream.loop_mode == AudioStreamWAV.LOOP_FORWARD, "Musik läuft in Schleife")
+		StonehubSound.stop_music(0.0)
+		check(not snd._music.playing, "Musik gestoppt")

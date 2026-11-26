@@ -57,6 +57,7 @@ var leaving := false
 func _ready() -> void:
 	# Spiele schalten den Stromsparmodus ab; zurück im Menü gilt er wieder.
 	OS.low_processor_usage_mode = true
+	StonehubSound.stop_music(0.3)
 	_setup_input()
 	version = _detect_version()
 	_build_menu()
@@ -120,12 +121,14 @@ func _move(dir: int) -> void:
 	var new_index := clampi(menu_index + dir, 0, menu_items.size() - 1)
 	if new_index != menu_index:
 		menu_index = new_index
+		StonehubSound.play("hub_move")
 		_update_menu(true)
 
 
 func _accept() -> void:
 	match screen:
 		"menu":
+			StonehubSound.play("hub_accept")
 			var item := menu_items[menu_index]
 			if item == "Optionen":
 				_show("options")
@@ -134,11 +137,13 @@ func _accept() -> void:
 			elif menu_index < games.size():
 				get_tree().change_scene_to_file(games[menu_index]["scene"])
 		"options":
+			StonehubSound.play("hub_accept")
 			_request_update_check()
 
 
 func _back() -> void:
 	if screen != "menu":
+		StonehubSound.play("hub_back")
 		_show("menu")
 
 
