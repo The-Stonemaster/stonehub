@@ -14,20 +14,37 @@ Die Spezifikationen liegen im Claude-Projekt „Vibedeck“:
 | `starter/` | Godot-Projekt Starter-Oberfläche + Shell-Skript `stonehub-starter` |
 | `installer/` | Kopf der selbstentpackenden Installationsdatei |
 | `tools/build.sh` | Baut Spielpaket (`game`), Installationsdatei (`starter`) oder beides |
-| `tests/test_starter.py` | Abnahmetests des Starters (ohne Bildschirm, lokaler Test-Server) |
+| `tests/test_starter.py` | Abnahme- und Randfalltests des Starters (ohne Bildschirm, lokale Test-Server) |
 | `VERSION` | Version von Stonehub (Release-Tag `v<VERSION>`) |
 | `starter/VERSION` | Version des Starters |
 
-## Release
+## Bauen und testen
 
-1. `VERSION` erhöhen (SemVer `0.MINOR.PATCH`)
-2. `GODOT=/pfad/zu/godot tools/build.sh game`
-3. GitHub-Release `v<VERSION>` mit `build/release/stonehub-<VERSION>.zip` und `.zip.sha256`
+```bash
+GODOT=/pfad/zu/godot-4.7.2 tools/build.sh all
+python3 tests/test_starter.py
+```
+
+Voraussetzung: offizielle Linux-Export-Vorlagen 4.7.2 in
+`~/.local/share/godot/export_templates/4.7.2.stable/`.
+
+## Release erstellen (vorerst von Hand)
+
+1. `VERSION` erhöhen (SemVer `0.MINOR.PATCH`), `tools/build.sh game`, Code und Tag `v<VERSION>` pushen
+2. GitHub → **Releases** → **Draft a new release** → Tag `v<VERSION>` wählen
+3. `build/release/stonehub-<VERSION>.zip` und `stonehub-<VERSION>.zip.sha256` anhängen
+4. Nicht als Pre-Release markieren → **Publish release**
 
 Der Starter auf dem Deck holt sich das neueste Release beim nächsten Start automatisch.
+Ein veröffentlichtes Release nie nachträglich ändern – immer eine neue Versionsnummer verwenden.
 
 ## Installation auf dem Deck
 
-Installationsdatei `stonehub-installer-<STARTER_VERSION>.sh` aufs Deck kopieren,
-im Desktop-Modus `bash ~/Downloads/stonehub-installer-<…>.sh` ausführen und
-`~/Stonehub/stonehub-starter` in Steam als Nicht-Steam-Spiel hinzufügen.
+1. `stonehub-installer-<STARTER_VERSION>.sh` aufs Deck kopieren (z. B. per LocalSend)
+2. Desktop-Modus → Konsole: `bash ~/Downloads/stonehub-installer-<STARTER_VERSION>.sh`
+3. In Steam: „Ein Nicht-Steam-Spiel hinzufügen“ → `~/Stonehub/stonehub-starter`
+
+## Deinstallation
+
+`~/Stonehub` löschen (Starter, Versionen, Logs), Spielstände liegen in `~/.local/share/stonehub`.
+Den Eintrag in Steam entfernen.

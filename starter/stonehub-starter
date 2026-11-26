@@ -3,12 +3,20 @@
 # Ablauf: Starter-Oberfläche (Update) -> Stonehub -> Auswertung (headless) -> ggf. wieder von vorn.
 # Beschreibung: spezifikation/starter.md im Projekt „Vibedeck“.
 
-STONEHUB_HOME="${STONEHUB_HOME:-$HOME/Stonehub}"
+if [ -z "${HOME:-}" ] || [ "${HOME#/}" = "$HOME" ]; then
+	echo "Stonehub: HOME ist nicht gesetzt" >&2
+	exit 1
+fi
+
+STONEHUB_HOME="$HOME/Stonehub"
 export STONEHUB_HOME
 UI="$STONEHUB_HOME/starter-ui.x86_64"
 TMP="$STONEHUB_HOME/tmp"
 LOGDIR="$STONEHUB_HOME/logs"
 LOG="$LOGDIR/starter.log"
+GAME_LOG="$LOGDIR/stonehub.log"
+GAME_LOG_LIMIT=1048576   # Spiel-Log: max. 1 MB (rotiert wird beim Start durch die Oberfläche)
+MAX_RUNS=20              # Schutz vor Endlosschleifen (Update-Suche/Rollback)
 
 mkdir -p "$TMP" "$LOGDIR" "$STONEHUB_HOME/versions"
 
@@ -16,46 +24,86 @@ log() {
 	printf '%s [%s] %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$1" "$2" >> "$LOG"
 }
 
-# Fallback, falls die Starter-Oberfläche ohne Ergebnis endet: aktuelle Version aus state.json.
+# Nur eine Instanz gleichzeitig (Sperre wird beim Beenden automatisch frei).
+if command -v flock > /dev/null 2>&1 && : >> "$STONEHUB_HOME/.lock" 2> /dev/null; then
+	exec 9>> "$STONEHUB_HOME/.lock"
+	if ! flock -n 9; then
+		log WARN "Stonehub läuft bereits – zweiter Start abgebrochen"
+		exit 0
+	fi
+fi
+
+valid_version() {
+	[[ "$1" =~ ^[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}$ ]]
+}
+
+# Fallback, falls die Oberfläche ohne Ergebnis endet: aktuelle Version aus state.json.
 current_from_state() {
-	sed -n 's/.*"current": *"\([0-9.]*\)".*/\1/p' "$STONEHUB_HOME/state.json" 2>/dev/null | head -n1
+	sed -n 's/.*"current": *"\([0-9.]*\)".*/\1/p' "$STONEHUB_HOME/state.json" 2> /dev/null | head -n 1
 }
 
 mode=start
-while true; do
+runs=0
+while :; do
+	runs=$((runs + 1))
+	if [ "$runs" -gt "$MAX_RUNS" ]; then
+		log ERROR "Zu viele Neustarts in Folge ($MAX_RUNS) – Abbruch"
+		exit 1
+	fi
+
 	rm -f "$TMP/launch" "$TMP/action"
+	[ -f "$UI" ] && [ ! -x "$UI" ] && chmod +x "$UI" 2> /dev/null
 	"$UI" -- --mode="$mode" > /dev/null 2>&1
 	ui_code=$?
 
 	if [ -f "$TMP/launch" ]; then
-		version="$(head -n1 "$TMP/launch")"
+		version="$(head -n 1 "$TMP/launch" | tr -d '[:space:]')"
 	else
-		log ERROR "Starter-Oberfläche ohne Ergebnis beendet (Code $ui_code) – nutze state.json"
+		log ERROR "Starter-Oberfläche ohne Ergebnis beendet (Code $ui_code) – starte ohne Update-Prüfung"
 		version="$(current_from_state)"
 	fi
 	if [ -z "$version" ]; then
 		log ERROR "Keine startbare Version vorhanden"
 		exit 1
 	fi
+	if ! valid_version "$version"; then
+		log ERROR "Ungültige Versionsangabe: $version"
+		exit 1
+	fi
 
 	exe="$STONEHUB_HOME/versions/$version/stonehub.x86_64"
+	[ -f "$exe" ] && [ ! -x "$exe" ] && chmod +x "$exe" 2> /dev/null
 	if [ ! -x "$exe" ]; then
 		log ERROR "Spieldatei fehlt oder ist nicht ausführbar: $exe"
 		exit 1
 	fi
 
+	# Spiel-Log: Ausgabe über das Limit hinaus wird verworfen (Spiel läuft ungestört weiter).
+	used=$(stat -c %s "$GAME_LOG" 2> /dev/null || echo 0)
+	room=$((GAME_LOG_LIMIT - used))
+	[ "$room" -lt 0 ] && room=0
+
 	log INFO "Starte Stonehub v$version"
-	STONEHUB_VERSION="$version" "$exe" >> "$LOGDIR/stonehub.log" 2>&1
-	code=$?
+	STONEHUB_VERSION="$version" "$exe" 2>&1 | {
+		head -c "$room"
+		dropped=$(wc -c)
+		if [ "$dropped" -gt 0 ]; then
+			printf '\n%s [WARN] Log-Limit erreicht – %s Bytes Ausgabe verworfen\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$dropped"
+		fi
+	} >> "$GAME_LOG"
+	code=${PIPESTATUS[0]}
 	log INFO "Stonehub beendet (Code $code)"
 
 	"$UI" --headless -- --mode=post --exit-code="$code" > /dev/null 2>&1
 	action=""
-	[ -f "$TMP/action" ] && action="$(head -n1 "$TMP/action")"
+	[ -f "$TMP/action" ] && action="$(head -n 1 "$TMP/action" | tr -d '[:space:]')"
 	case "$action" in
 		check) mode=check ;;
 		rollback) mode=rollback ;;
-		quit:*) exit "${action#quit:}" ;;
-		*) exit "$code" ;;
+		quit:[0-9]*) exit "${action#quit:}" ;;
+		*)
+			log ERROR "Auswertung ohne Ergebnis – beende mit Code $code"
+			exit "$code"
+			;;
 	esac
 done

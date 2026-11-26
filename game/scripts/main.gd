@@ -10,7 +10,7 @@ extends Control
 ##   - Animationen nur bei Eingaben
 ## Starter-Schnittstelle (spezifikation/starter.md):
 ##   - STONEHUB_VERSION / STONEHUB_HOME kommen vom Starter
-##   - nach dem ersten gezeichneten Menü: Datei $STONEHUB_HOME/tmp/ready
+##   - sobald das Menü gezeichnet ist: Datei $STONEHUB_HOME/tmp/ready (Inhalt: Version)
 ##   - „Jetzt nach Updates suchen“: Beenden mit Exit-Code 10
 
 const EXIT_CHECK_UPDATES := 10
@@ -23,6 +23,8 @@ const LEFT := 120.0
 const MENU_TOP := 240.0
 const ROW_H := 66.0
 const ROW_W := 560.0
+
+const UPDATE_TEXT := "Jetzt nach Updates suchen"
 
 ## Eigene Spiele, Reihenfolge = Menüreihenfolge. Eintrag: {"name": "...", "scene": "res://..."}
 var games: Array[Dictionary] = []
@@ -40,9 +42,9 @@ var options_root: Control
 var update_label: Label
 var about_root: Control
 
-var footer_back: Control
+var hint_accept: Control
+var hint_back: Control
 
-var hold_action := ""
 var hold_dir := 0
 var hold_time := 0.0
 var hold_next := 0.0
@@ -59,7 +61,6 @@ func _ready() -> void:
 	_build_footer()
 	_show("menu")
 	_update_menu(false)
-	set_process(false)
 	# Erst wenn das Menü wirklich gezeichnet wurde, gilt die Version als funktionsfähig.
 	await _await_drawn()
 	_signal_ready()
@@ -75,11 +76,14 @@ func _notification(what: int) -> void:
 
 
 # --- Eingabe ---------------------------------------------------------------
+# Abgefragt in _process statt über Ereignisse: Ein gehaltener Stick schickt laufend neue
+# Ereignisse, die jedes Mal als „gedrückt“ gelten würden. Der Aktionszustand ändert sich
+# dagegen nur beim Überschreiten der Totzone. _process zeichnet nichts neu.
 
 func _setup_input() -> void:
 	_add_action("sh_up", [_key(KEY_UP), _key(KEY_W), _joy_button(JOY_BUTTON_DPAD_UP), _joy_axis(JOY_AXIS_LEFT_Y, -1.0)])
 	_add_action("sh_down", [_key(KEY_DOWN), _key(KEY_S), _joy_button(JOY_BUTTON_DPAD_DOWN), _joy_axis(JOY_AXIS_LEFT_Y, 1.0)])
-	_add_action("sh_accept", [_key(KEY_ENTER), _key(KEY_SPACE), _joy_button(JOY_BUTTON_A)])
+	_add_action("sh_accept", [_key(KEY_ENTER), _key(KEY_KP_ENTER), _key(KEY_SPACE), _joy_button(JOY_BUTTON_A)])
 	_add_action("sh_back", [_key(KEY_ESCAPE), _key(KEY_BACKSPACE), _joy_button(JOY_BUTTON_B)])
 
 
@@ -112,41 +116,30 @@ func _joy_axis(axis: JoyAxis, value: float) -> InputEventJoypadMotion:
 	return e
 
 
-func _unhandled_input(event: InputEvent) -> void:
+func _process(delta: float) -> void:
 	if leaving:
 		return
-	if event.is_action_pressed("sh_up"):
-		_start_hold("sh_up", -1)
-	elif event.is_action_pressed("sh_down"):
-		_start_hold("sh_down", 1)
-	elif event.is_action_pressed("sh_accept"):
+	var up := Input.is_action_pressed("sh_up")
+	var down := Input.is_action_pressed("sh_down")
+	var dir := 0
+	if up != down:
+		dir = -1 if up else 1
+	if dir != hold_dir:
+		hold_dir = dir
+		hold_time = 0.0
+		hold_next = REPEAT_DELAY
+		if dir != 0:
+			_move(dir)
+	elif dir != 0:
+		hold_time += delta
+		while hold_time >= hold_next:
+			_move(dir)
+			hold_next += REPEAT_RATE
+
+	if Input.is_action_just_pressed("sh_accept"):
 		_accept()
-	elif event.is_action_pressed("sh_back"):
+	elif Input.is_action_just_pressed("sh_back"):
 		_back()
-	else:
-		return
-	get_viewport().set_input_as_handled()
-
-
-func _start_hold(action: String, dir: int) -> void:
-	_move(dir)
-	hold_action = action
-	hold_dir = dir
-	hold_time = 0.0
-	hold_next = REPEAT_DELAY
-	set_process(true)
-
-
-## Läuft nur, solange eine Richtung gehalten wird (automatische Wiederholung).
-func _process(delta: float) -> void:
-	if hold_dir == 0 or not Input.is_action_pressed(hold_action):
-		hold_dir = 0
-		set_process(false)
-		return
-	hold_time += delta
-	while hold_time >= hold_next:
-		_move(hold_dir)
-		hold_next += REPEAT_RATE
 
 
 func _move(dir: int) -> void:
@@ -166,9 +159,8 @@ func _accept() -> void:
 				_show("options")
 			elif item == "Über Stonehub":
 				_show("about")
-			else:
-				var game := games[menu_index]
-				get_tree().change_scene_to_file(game["scene"])
+			elif menu_index < games.size():
+				get_tree().change_scene_to_file(games[menu_index]["scene"])
 		"options":
 			_request_update_check()
 
@@ -185,7 +177,10 @@ func _show(name: String) -> void:
 	menu_root.visible = name == "menu"
 	options_root.visible = name == "options"
 	about_root.visible = name == "about"
-	footer_back.visible = name != "menu"
+	hint_accept.visible = name != "about"
+	hint_back.visible = name != "menu"
+	if name == "options":
+		update_label.text = UPDATE_TEXT
 
 
 func _full_rect() -> Control:
@@ -253,8 +248,7 @@ func _build_options() -> void:
 	_build_header(options_root, "Optionen", "Einstellungen und Informationen")
 
 	# Reiter – „Info“ ist immer der erste.
-	var tab := StonehubStyle.make_label("Info", 28)
-	_place(options_root, tab, Vector2(LEFT, 196))
+	_place(options_root, StonehubStyle.make_label("Info", 28), Vector2(LEFT, 196))
 	var underline := ColorRect.new()
 	underline.color = StonehubStyle.ACCENT
 	_place(options_root, underline, Vector2(LEFT, 238), Vector2(56, 3))
@@ -270,13 +264,16 @@ func _build_options() -> void:
 	for i in rows.size():
 		var y := 290.0 + i * 52.0
 		_place(options_root, StonehubStyle.make_label(rows[i][0], 24, StonehubStyle.TEXT_DIM), Vector2(LEFT + 32, y))
-		_place(options_root, StonehubStyle.make_label(rows[i][1], 24), Vector2(LEFT + 330, y))
+		var value := StonehubStyle.make_label(rows[i][1], 24)
+		value.clip_text = true
+		value.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		_place(options_root, value, Vector2(LEFT + 330, y), Vector2(690, 34))
 
 	var hl := StonehubStyle.make_highlight()
-	_place(options_root, hl, Vector2(LEFT + 20, 500), Vector2(500, ROW_H - 6))
-	update_label = StonehubStyle.make_label("Jetzt nach Updates suchen", 28)
+	_place(options_root, hl, Vector2(LEFT + 20, 500), Vector2(640, ROW_H - 6))
+	update_label = StonehubStyle.make_label(UPDATE_TEXT, 28)
 	update_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_place(options_root, update_label, Vector2(LEFT + 52, 500), Vector2(460, ROW_H - 6))
+	_place(options_root, update_label, Vector2(LEFT + 52, 500), Vector2(600, ROW_H - 6))
 
 
 func _build_about() -> void:
@@ -284,7 +281,7 @@ func _build_about() -> void:
 	_build_header(about_root, "Über Stonehub", "Version " + version)
 
 	var panel := StonehubStyle.make_panel()
-	_place(about_root, panel, Vector2(LEFT, 210), Vector2(1040, 380))
+	_place(about_root, panel, Vector2(LEFT, 210), Vector2(1040, 300))
 
 	var text := StonehubStyle.make_label(
 		"Stonehub ist eine Sammlung kleiner Spiele für das Steam Deck.\n\n"
@@ -293,7 +290,7 @@ func _build_about() -> void:
 		+ "© 2007-2014 Juan Linietsky, Ariel Manzur. MIT-Lizenz –\n"
 		+ "der vollständige Lizenztext liegt als LICENSE-GODOT.txt bei.", 24)
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_place(about_root, text, Vector2(LEFT + 32, 240), Vector2(980, 330))
+	_place(about_root, text, Vector2(LEFT + 32, 240), Vector2(980, 250))
 
 
 func _build_footer() -> void:
@@ -301,9 +298,10 @@ func _build_footer() -> void:
 	footer.add_theme_constant_override("separation", 28)
 	add_child(footer)
 	footer.position = Vector2(LEFT, 712)
-	footer.add_child(_hint("A", "Auswählen"))
-	footer_back = _hint("B", "Zurück")
-	footer.add_child(footer_back)
+	hint_accept = _hint("A", "Auswählen")
+	hint_back = _hint("B", "Zurück")
+	footer.add_child(hint_accept)
+	footer.add_child(hint_back)
 
 
 func _hint(button: String, text: String) -> Control:
@@ -332,7 +330,7 @@ func _hint(button: String, text: String) -> Control:
 # --- Starter-Schnittstelle -------------------------------------------------
 
 func _detect_version() -> String:
-	var v := OS.get_environment("STONEHUB_VERSION")
+	var v := OS.get_environment("STONEHUB_VERSION").strip_edges()
 	if v != "":
 		return v
 	var file := OS.get_executable_path().get_base_dir().path_join("VERSION")
@@ -354,6 +352,9 @@ func _signal_ready() -> void:
 
 
 func _request_update_check() -> void:
+	if OS.get_environment("STONEHUB_HOME") == "":
+		update_label.text = "Nur über den Starter möglich"
+		return
 	leaving = true
 	update_label.text = "Starte Update-Suche…"
 	await _await_drawn()

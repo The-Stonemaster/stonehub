@@ -13,7 +13,7 @@ config/use_custom_user_dir=true
 config/custom_user_dir_name="stonehub-starter"
 run/low_processor_mode=true
 boot_splash/show_image=false
-boot_splash/bg_color=Color(0.039, 0.055, 0.110, 1)
+boot_splash/bg_color=Color(0.039, 0.090, 0.063, 1)
 
 [debug]
 
@@ -34,4 +34,4 @@ window/vsync/vsync_mode=1
 
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
-environment/defaults/default_clear_color=Color(0.039, 0.055, 0.110, 1)
+environment/defaults/default_clear_color=Color(0.039, 0.090, 0.063, 1)

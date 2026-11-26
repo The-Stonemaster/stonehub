@@ -1,14 +1,14 @@
 class_name StonehubStyle
 extends RefCounted
-## Gemeinsamer Look von Stonehub (2000er/2010er-Retro, an PSP-XMB angelehnt).
-## Eine Kopie dieser Datei liegt auch im Starter-Projekt – Änderungen in beiden pflegen.
+## Gemeinsamer Look von Stonehub: 2000er/2010er-Retro (an PSP-XMB angelehnt), Waldgrün.
+## Eine identische Kopie liegt im Starter-Projekt – Änderungen in beiden pflegen.
 
-const BG_TOP := Color(0.039, 0.055, 0.110)
-const BG_BOTTOM := Color(0.075, 0.125, 0.220)
-const ACCENT := Color(0.310, 0.820, 1.000)
-const TEXT := Color(0.910, 0.933, 0.973)
-const TEXT_DIM := Color(0.490, 0.541, 0.647)
-const PANEL := Color(1, 1, 1, 0.05)
+const BG_TOP := Color8(10, 23, 16)        # #0A1710 – tiefer Wald
+const BG_BOTTOM := Color8(23, 51, 35)     # #173323 – Tannengrün
+const ACCENT := Color8(120, 208, 140)     # #78D08C – frisches Blattgrün (Auswahl, Balken)
+const TEXT := Color8(234, 243, 236)       # #EAF3EC – Text
+const TEXT_DIM := Color8(141, 168, 150)   # #8DA896 – Salbei, nicht ausgewählt
+const PANEL := Color(1, 1, 1, 0.05)       # Weiß 5 % über dem Hintergrund
 
 
 ## Statischer Hintergrund: Verlauf + ruhige Wellenlinien. Wird nur bei Größenänderung neu gezeichnet.
@@ -26,14 +26,8 @@ static func draw_background(ci: CanvasItem, size: Vector2) -> void:
 		ci.draw_polyline(line, Color(ACCENT, 0.10 - i * 0.025), 2.0 - i * 0.4, true)
 
 
-## Kopfzeile mit Schriftzug „STONEHUB“.
 static func make_title(text: String, size: int = 52) -> Label:
-	var l := Label.new()
-	l.text = text
-	l.add_theme_font_size_override("font_size", size)
-	l.add_theme_color_override("font_color", TEXT)
-	l.add_theme_constant_override("outline_size", 0)
-	return l
+	return make_label(text, size, TEXT)
 
 
 static func make_label(text: String, size: int, color: Color = TEXT) -> Label:
@@ -70,3 +64,24 @@ static func make_panel() -> Panel:
 	p.add_theme_stylebox_override("panel", sb)
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return p
+
+
+## Schmaler Fortschrittsbalken (Wertebereich 0..1).
+static func make_progress_bar() -> ProgressBar:
+	var bar := ProgressBar.new()
+	bar.min_value = 0.0
+	bar.max_value = 1.0
+	bar.step = 0.0
+	bar.show_percentage = false
+	var bg := StyleBoxFlat.new()
+	bg.bg_color = PANEL
+	bg.border_color = Color(1, 1, 1, 0.10)
+	bg.set_border_width_all(1)
+	bg.set_corner_radius_all(6)
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = ACCENT
+	fill.set_corner_radius_all(6)
+	bar.add_theme_stylebox_override("background", bg)
+	bar.add_theme_stylebox_override("fill", fill)
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return bar
