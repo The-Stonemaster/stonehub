@@ -27,7 +27,9 @@ const ROW_W := 560.0
 const UPDATE_TEXT := "Jetzt nach Updates suchen"
 
 ## Eigene Spiele, Reihenfolge = Menüreihenfolge. Eintrag: {"name": "...", "scene": "res://..."}
-var games: Array[Dictionary] = []
+var games: Array[Dictionary] = [
+	{"name": "Bodenlos", "scene": "res://games/bodenlos/bodenlos.tscn"},
+]
 
 var version := ""
 var screen := ""
@@ -53,6 +55,8 @@ var leaving := false
 
 
 func _ready() -> void:
+	# Spiele schalten den Stromsparmodus ab; zurück im Menü gilt er wieder.
+	OS.low_processor_usage_mode = true
 	_setup_input()
 	version = _detect_version()
 	_build_menu()
@@ -81,39 +85,7 @@ func _notification(what: int) -> void:
 # dagegen nur beim Überschreiten der Totzone. _process zeichnet nichts neu.
 
 func _setup_input() -> void:
-	_add_action("sh_up", [_key(KEY_UP), _key(KEY_W), _joy_button(JOY_BUTTON_DPAD_UP), _joy_axis(JOY_AXIS_LEFT_Y, -1.0)])
-	_add_action("sh_down", [_key(KEY_DOWN), _key(KEY_S), _joy_button(JOY_BUTTON_DPAD_DOWN), _joy_axis(JOY_AXIS_LEFT_Y, 1.0)])
-	_add_action("sh_accept", [_key(KEY_ENTER), _key(KEY_KP_ENTER), _key(KEY_SPACE), _joy_button(JOY_BUTTON_A)])
-	_add_action("sh_back", [_key(KEY_ESCAPE), _key(KEY_BACKSPACE), _joy_button(JOY_BUTTON_B)])
-
-
-func _add_action(action: String, events: Array) -> void:
-	if InputMap.has_action(action):
-		return
-	InputMap.add_action(action, 0.5)
-	for e: InputEvent in events:
-		InputMap.action_add_event(action, e)
-
-
-func _key(code: Key) -> InputEventKey:
-	var e := InputEventKey.new()
-	e.physical_keycode = code
-	return e
-
-
-func _joy_button(button: JoyButton) -> InputEventJoypadButton:
-	var e := InputEventJoypadButton.new()
-	e.device = -1
-	e.button_index = button
-	return e
-
-
-func _joy_axis(axis: JoyAxis, value: float) -> InputEventJoypadMotion:
-	var e := InputEventJoypadMotion.new()
-	e.device = -1
-	e.axis = axis
-	e.axis_value = value
-	return e
+	StonehubInput.ensure_menu_actions()
 
 
 func _process(delta: float) -> void:
