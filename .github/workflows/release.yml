@@ -1,0 +1,94 @@
+# Baut Stonehub und veröffentlicht ein GitHub-Release, sobald auf main eine neue VERSION liegt.
+# Ablauf: VERSION erhöhen → pushen → dieser Workflow testet, baut und legt Release v<VERSION> mit
+# stonehub-<VERSION>.zip und .sha256 an. Der Starter auf dem Deck holt es beim nächsten Start.
+# Gibt es das Release schon, passiert nichts (veröffentlichte Releases werden nie geändert).
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths: [VERSION]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  GODOT_VERSION: 4.7.2
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version lesen
+        id: v
+        run: |
+          v="$(tr -d '[:space:]' < VERSION)"
+          [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Ungültige Version: $v"; exit 1; }
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
+      - name: Gibt es das Release schon?
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "v${{ steps.v.outputs.version }}" > /dev/null 2>&1; then
+            echo "Release v${{ steps.v.outputs.version }} existiert bereits – nichts zu tun."
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Godot aus dem Cache
+        if: steps.check.outputs.exists == 'false'
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT_VERSION }}-linux
+
+      - name: Godot und Export-Vorlagen laden
+        if: steps.check.outputs.exists == 'false' && steps.cache.outputs.cache-hit != 'true'
+        run: |
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          mkdir -p ~/godot "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          curl -fsSL -o /tmp/godot.zip "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q /tmp/godot.zip -d ~/godot
+          curl -fsSL -o /tmp/tpl.tpz "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          unzip -q /tmp/tpl.tpz "templates/linux_*" "templates/version.txt" -d /tmp/tpl
+          cp /tmp/tpl/templates/* "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/"
+          rm -rf /tmp/godot.zip /tmp/tpl.tpz /tmp/tpl
+
+      - name: Tests
+        if: steps.check.outputs.exists == 'false'
+        run: |
+          G="$HOME/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64"
+          "$G" --headless --path game --import > /dev/null 2>&1 || true
+          "$G" --headless --path game --script ../tests/test_bodenlos.gd
+
+      - name: Bauen
+        if: steps.check.outputs.exists == 'false'
+        run: GODOT="$HOME/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64" tools/build.sh game
+
+      - name: Release veröffentlichen
+        if: steps.check.outputs.exists == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v="${{ steps.v.outputs.version }}"
+          git log -1 --format=%B "$GITHUB_SHA" | grep -v -E '^(Co-Authored-By|Claude-Session):' > /tmp/notes.md
+          gh release create "v$v" \
+            "build/release/stonehub-$v.zip" \
+            "build/release/stonehub-$v.zip.sha256" \
+            --target "$GITHUB_SHA" \
+            --title "Stonehub v$v" \
+            --notes-file /tmp/notes.md
