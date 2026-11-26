@@ -30,8 +30,9 @@ Voraussetzung: offizielle Linux-Export-Vorlagen 4.7.2 in
 
 ## Release erstellen (vorerst von Hand)
 
-1. `VERSION` erhöhen (SemVer `0.MINOR.PATCH`), `tools/build.sh game`, Code und Tag `v<VERSION>` pushen
-2. GitHub → **Releases** → **Draft a new release** → Tag `v<VERSION>` wählen
+1. `VERSION` erhöhen (SemVer `0.MINOR.PATCH`), `tools/build.sh game`, Code nach `main` pushen
+2. GitHub → **Releases** → **Draft a new release** → „Choose a tag“: `v<VERSION>` eintippen →
+   „Create new tag on publish“ (Ziel: `main`)
 3. `build/release/stonehub-<VERSION>.zip` und `stonehub-<VERSION>.zip.sha256` anhängen
 4. Nicht als Pre-Release markieren → **Publish release**
 
