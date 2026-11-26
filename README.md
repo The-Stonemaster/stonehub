@@ -22,6 +22,7 @@ Die Spezifikationen liegen im Claude-Projekt „Vibedeck“:
 | `game/scripts/` | Hauptmenü und Gemeinsames (Stil, Eingaben, Pixelschrift) |
 | `starter/` | Godot-Projekt Starter-Oberfläche + Shell-Skript `stonehub-starter` |
 | `installer/` | Kopf der selbstentpackenden Installationsdatei |
+| `.github/workflows/release.yml` | Automatisches Release bei neuer `VERSION` auf `main` |
 | `tools/build.sh` | Baut Spielpaket (`game`), Installationsdatei (`starter`) oder beides |
 | `tests/test_starter.py` | Abnahme- und Randfalltests des Starters (ohne Bildschirm, lokale Test-Server) |
 | `tests/test_bodenlos.gd` | Tests für Bodenlos (Bot spielt alle Level, Punkteregeln, Ablauf) |
@@ -39,15 +40,15 @@ $GODOT --headless --path game --script ../tests/test_bodenlos.gd
 Voraussetzung: offizielle Linux-Export-Vorlagen 4.7.2 in
 `~/.local/share/godot/export_templates/4.7.2.stable/`.
 
-## Release erstellen (vorerst von Hand)
+## Release erstellen (automatisch)
 
-1. `VERSION` erhöhen (SemVer `0.MINOR.PATCH`), `tools/build.sh game`, Code nach `main` pushen
-2. GitHub → **Releases** → **Draft a new release** → „Choose a tag“: `v<VERSION>` eintippen →
-   „Create new tag on publish“ (Ziel: `main`)
-3. `build/release/stonehub-<VERSION>.zip` und `stonehub-<VERSION>.zip.sha256` anhängen
-4. Nicht als Pre-Release markieren → **Publish release**
+1. `VERSION` erhöhen (SemVer `0.MINOR.PATCH`) und nach `main` pushen
+2. Der Workflow `.github/workflows/release.yml` testet, baut und veröffentlicht Release `v<VERSION>`
+   mit `stonehub-<VERSION>.zip` und `stonehub-<VERSION>.zip.sha256` (Dauer ca. 3–5 Minuten)
+3. Der Starter auf dem Deck holt sich das neueste Release beim nächsten Start automatisch
 
-Der Starter auf dem Deck holt sich das neueste Release beim nächsten Start automatisch.
+Gibt es das Release schon, passiert nichts. Schlagen Tests oder Build fehl, entsteht kein Release.
+Manuell anstoßen: GitHub → **Actions** → **Release** → **Run workflow**.
 Ein veröffentlichtes Release nie nachträglich ändern – immer eine neue Versionsnummer verwenden.
 
 ## Installation auf dem Deck
