@@ -213,11 +213,12 @@ func _show(name: String) -> void:
 		_update_options(false)
 
 
-func _full_rect() -> Control:
+## Bildschirmfüllende Fläche, eingehängt in parent (Standard: das Hauptmenü selbst).
+func _full_rect(parent: Node = null) -> Control:
 	var c := Control.new()
 	c.set_anchors_preset(Control.PRESET_FULL_RECT)
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(c)
+	(parent if parent else self).add_child(c)
 	return c
 
 
@@ -298,8 +299,7 @@ func _build_options() -> void:
 	_place(options_root, row_highlight, Vector2(LEFT + 20, 500), Vector2(640, ROW_H - 6))
 
 	# Reiter „Info“
-	info_page = _full_rect()
-	options_root.add_child(info_page)
+	info_page = _full_rect(options_root)
 	var rows := [
 		["Installierte Version", version],
 		["Engine", "Godot " + Engine.get_version_info()["string"]],
@@ -317,8 +317,7 @@ func _build_options() -> void:
 	_place(info_page, update_label, Vector2(LEFT + 52, 500), Vector2(600, ROW_H - 6))
 
 	# Reiter „Ton“
-	sound_page = _full_rect()
-	options_root.add_child(sound_page)
+	sound_page = _full_rect(options_root)
 	for i in VOLUME_ROWS.size():
 		var y := 300.0 + i * 76.0
 		var name_l := StonehubStyle.make_label(VOLUME_ROWS[i][1], 28)

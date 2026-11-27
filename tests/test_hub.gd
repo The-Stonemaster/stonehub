@@ -25,8 +25,12 @@ func _initialize() -> void:
 	check(items[0] == "Bodenlos", "erster Eintrag: Bodenlos")
 	check(items[-2] == "Optionen" and items[-1] == "Über Stonehub", "vorletzter Optionen, letzter Über Stonehub")
 	check(snd._music.playing and snd._music_name == "music_hub", "Hub-Musik läuft")
+	check(_only_screen_visible(main, "menu"), "Hauptmenü: nur das Menü sichtbar, keine Optionen-Inhalte")
+	main._show("about")
+	check(_only_screen_visible(main, "about"), "Über Stonehub: keine Optionen-Inhalte")
 
 	main._show("options")
+	check(_only_screen_visible(main, "options"), "Optionen: nur Optionen sichtbar")
 	check(main.options_tab == 0 and main.TABS[0] == "Info", "Optionen öffnen mit Reiter Info (erster Reiter)")
 	check(main.info_page.visible and not main.sound_page.visible, "Info-Seite sichtbar")
 	main._option_set_tab(1, true)
@@ -54,6 +58,8 @@ func _initialize() -> void:
 	main._option_horizontal(-1)
 	check(main.options_tab == 0 and main.info_page.visible, "links auf der Reiterleiste → Info")
 
+	main._show("menu")
+	check(_only_screen_visible(main, "menu"), "zurück im Hauptmenü: Optionen wieder ausgeblendet")
 	DirAccess.remove_absolute(cfg_path)
 	print("")
 	print("%d Prüfungen, %d Fehler" % [checks, failures])
@@ -67,3 +73,22 @@ func check(ok: bool, msg: String) -> void:
 	else:
 		failures += 1
 		print("  FEHL ", msg)
+
+
+## Prüft, dass nur die Elemente des angegebenen Bildschirms im Baum sichtbar sind.
+func _only_screen_visible(main: Control, screen: String) -> bool:
+	var roots := {"menu": main.menu_root, "options": main.options_root, "about": main.about_root}
+	for name: String in roots:
+		if roots[name].is_visible_in_tree() != (name == screen):
+			return false
+	# Seiten der Optionen müssen in der Optionen-Seite hängen (sonst wären sie immer sichtbar)
+	for page: Control in [main.info_page, main.sound_page]:
+		if page.get_parent() != main.options_root:
+			return false
+		if screen != "options" and page.is_visible_in_tree():
+			return false
+	# Keine weiteren sichtbaren Flächen direkt am Hauptmenü außer den drei Bildschirmen und der Fußzeile
+	for c in main.get_children():
+		if c is Control and c.visible and not (c in roots.values()) and not (c is HBoxContainer):
+			return false
+	return true
