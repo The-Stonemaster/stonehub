@@ -172,6 +172,9 @@ def bl_game_sounds():
                            tone(0.18, midi(88), kind="square", duty=0.25, vol=0.2, decay=0.07)))
     save("bl_lost", tone(0.4, 620, 140, kind="square", duty=0.5, vol=0.22, curve=0.8))
     save("bl_nope", tone(0.08, 220, kind="square", duty=0.5, vol=0.15))
+    # Stamm greifen: hölzernes „Tock“ (nur Töne, kein Rauschen → Zufallsfolge der anderen Klänge bleibt gleich)
+    save("bl_grab", mix(tone(0.07, 330, 240, kind="triangle", vol=0.45, decay=0.02),
+                        tone(0.05, 660, kind="square", duty=0.25, vol=0.06, decay=0.01)))
     save("bl_door", mix(tone(0.25, 140, 90, kind="triangle", vol=0.4, decay=0.08),
                         noise(0.12, vol=0.25, decay=0.03, lowpass=0.15), offsets=[0.05, 0.0]))
     # Ziel-Fanfare

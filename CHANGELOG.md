@@ -3,6 +3,23 @@
 Ausführliches Protokoll mit Ursachen und Entscheidungen: Claude-Projekt „Vibedeck“,
 `dokumentation/entwicklungsprotokoll.md`.
 
+## v0.9.0 – 27.11.2026
+
+- **Bodenlos – „Nächstes Level“:** Im Endmenü steht nach dem Ziel jetzt „Nächstes Level“
+  an erster Stelle und ist vorausgewählt (mit Name des nächsten Levels). Nach dem letzten
+  Level entfällt der Eintrag
+- **Bodenlos – neues Level 4 „Wald“** (Zielzeit 1:10): eckige Bäume, deren Stamm man mit
+  „hoch“ hinaufklettert (A springt ab, „runter“ klettert hinunter). Auf der Baumkrone läuft
+  man wie auf einer Plattform; von unten springt oder klettert man durch sie hindurch.
+  Zwei Kronenwege über Abgründe, eine Klippe nur über einen Baum erreichbar, Stämme aus dem
+  Abgrund zum Festhalten
+- Klettern ist punktneutral: Die Kombo bleibt offen, Klettern gibt keine Punkte; Greifen
+  lädt Doppelsprung und Dash wieder auf. Ankommen auf der Krone zählt als Landung
+- Kronen gelten als sichere Rückkehrpunkte nach einem Sturz
+- Tastatur: Springen nur noch mit der Leertaste (Pfeil hoch/W = klettern)
+- Beim Wiedererscheinen werden Zwischenzustände der Figur zurückgesetzt (z. B. gekürzter Sprung)
+- Neuer Klang „Stamm greifen“
+
 ## v0.8.0 – 27.11.2026
 
 - **Galactic Crystal – Drohnen einzeln:** Jedes X schickt genau eine freie Drohne zum markierten

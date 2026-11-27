@@ -30,6 +30,14 @@ const STONE_EDGE := Color8(60, 62, 84)
 
 const OUTLINE := Color8(26, 28, 44)
 
+const BARK := Color8(122, 80, 48)
+const BARK_DARK := Color8(84, 54, 34)
+const BARK_LIGHT := Color8(160, 108, 66)
+const LEAF := Color8(58, 146, 70)
+const LEAF_LIGHT := Color8(104, 190, 88)
+const LEAF_DARK := Color8(36, 102, 52)
+const LEAF_EDGE := Color8(24, 70, 40)
+
 ## Farbtabelle für die Figuren-Pixelkarten
 const PLAYER_PALETTE := {
 	"k": Color8(26, 28, 44),     # Umriss
@@ -89,7 +97,27 @@ const _BODY_JUMP := [
 	".....kcccccck...",
 ]
 
-enum Frame { IDLE, RUN1, RUN2, JUMP, FALL }
+## Klettern: Figur von hinten, Arme oben am Stamm (zweites Bild = gespiegelt)
+const _CLIMB := [
+	"................",
+	"..kk..kkkkk..kk.",
+	"..ksk.kGGGk.ksk.",
+	"...kskGGGGGksk..",
+	"....kGGGgGGGk...",
+	"....kGGgggGGk...",
+	"....kGgggggGk...",
+	".....kgggggk....",
+	".....kcccccck...",
+	"....kcCcccccck..",
+	"....kcccccccck..",
+	".....kccccck....",
+	".....kcck.kck...",
+	".....kbbk.kbbk..",
+	".....kbbk..kbk..",
+	".....kkk...kkk..",
+]
+
+enum Frame { IDLE, RUN1, RUN2, JUMP, FALL, CLIMB }
 
 static var _built := false
 static var player_sheet: ImageTexture  ## Frames nebeneinander, je 16×16
@@ -145,6 +173,7 @@ static func _build_player() -> void:
 		_HEAD + _BODY + _LEGS_RUN2,
 		_HEAD + _BODY_JUMP + _LEGS_JUMP,
 		_HEAD + _BODY_JUMP + _LEGS_IDLE,
+		_CLIMB,
 	]
 	var img := blank(TILE * frames.size(), TILE)
 	for i in frames.size():
@@ -345,6 +374,10 @@ static func paint_tile(img: Image, kind: String, px: int, py: int, n: Array, see
 		_paint_ground(img, px, py, n, seed_v)
 	elif kind == "B":
 		_paint_stone(img, px, py, n, seed_v)
+	elif kind == "T":
+		_paint_trunk(img, px, py, n, seed_v)
+	elif kind == "C" or kind == "K":
+		_paint_crown(img, px, py, n, seed_v, kind == "K")
 
 
 static func _hash(a: int, b: int) -> int:
@@ -403,3 +436,49 @@ static func _paint_stone(img: Image, px: int, py: int, n: Array, seed_v: int) ->
 		img.fill_rect(Rect2i(px, py + TILE - 1, TILE, 1), STONE_EDGE)
 	if not n[3]:
 		img.fill_rect(Rect2i(px, py, 1, TILE), STONE_EDGE)
+
+
+
+## Stamm: 10 Pixel breit, mittig in der Kachel, senkrechte Rinde. Unten am Boden etwas breiter.
+static func _paint_trunk(img: Image, px: int, py: int, n: Array, seed_v: int) -> void:
+	img.fill_rect(Rect2i(px + 3, py, 10, TILE), BARK)
+	img.fill_rect(Rect2i(px + 3, py, 1, TILE), OUTLINE)
+	img.fill_rect(Rect2i(px + 12, py, 1, TILE), OUTLINE)
+	img.fill_rect(Rect2i(px + 4, py, 2, TILE), BARK_LIGHT)
+	img.fill_rect(Rect2i(px + 10, py, 2, TILE), BARK_DARK)
+	for i in 3:
+		var h := _hash(seed_v, i + 11)
+		var x := 6 + (h % 4)
+		var y := (h / 4) % 12
+		img.fill_rect(Rect2i(px + x, py + y, 1, 4), BARK_DARK)
+	if not n[2]:  # Wurzelansatz über dem Boden
+		img.fill_rect(Rect2i(px + 1, py + 12, 14, 4), BARK)
+		img.fill_rect(Rect2i(px + 1, py + 12, 1, 4), OUTLINE)
+		img.fill_rect(Rect2i(px + 14, py + 12, 1, 4), OUTLINE)
+		img.fill_rect(Rect2i(px + 2, py + 12, 2, 4), BARK_LIGHT)
+		img.fill_rect(Rect2i(px + 12, py + 12, 2, 4), BARK_DARK)
+
+
+## Krone: eckiger Laubblock. Oben Lichtkante, unten Schatten, außen dunkler Rand.
+## In der Stammspalte (K) schimmert der Stamm als dunkler Streifen durch → man sieht, wo man klettert.
+static func _paint_crown(img: Image, px: int, py: int, n: Array, seed_v: int, trunk: bool) -> void:
+	img.fill_rect(Rect2i(px, py, TILE, TILE), LEAF)
+	for i in 7:
+		var h := _hash(seed_v, i + 3)
+		var x := h % 15
+		var y := (h / 16) % 15
+		img.fill_rect(Rect2i(px + x, py + y, 2, 2), LEAF_LIGHT if i % 3 == 0 else LEAF_DARK)
+	if trunk:
+		img.fill_rect(Rect2i(px + 6, py, 4, TILE), LEAF_DARK)
+	if not n[0]:
+		img.fill_rect(Rect2i(px, py, TILE, 1), LEAF_EDGE)
+		img.fill_rect(Rect2i(px, py + 1, TILE, 2), LEAF_LIGHT)
+	if not n[2]:
+		img.fill_rect(Rect2i(px, py + TILE - 3, TILE, 2), LEAF_DARK)
+		img.fill_rect(Rect2i(px, py + TILE - 1, TILE, 1), LEAF_EDGE)
+		if trunk:
+			img.fill_rect(Rect2i(px + 3, py + TILE - 1, 10, 1), BARK_DARK)
+	if not n[1]:
+		img.fill_rect(Rect2i(px + TILE - 1, py, 1, TILE), LEAF_EDGE)
+	if not n[3]:
+		img.fill_rect(Rect2i(px, py, 1, TILE), LEAF_EDGE)

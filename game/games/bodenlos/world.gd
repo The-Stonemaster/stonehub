@@ -1,6 +1,9 @@
 class_name BodenlosWorld
 extends Node2D
 ## Level-Darstellung und Kollisionsabfragen.
+## Kacheln: "#" Erde und "B" Stein sind fest. Bäume: "T" Stamm (kletterbar, nicht fest),
+## "C" Krone und "K" Krone mit Stamm darin (kletterbar). Die oberste Kronenreihe ist eine
+## Einweg-Plattform: von oben fest, von unten springt oder klettert man hindurch.
 ## Kacheln werden abschnittsweise (16 Spalten) einmal in ein Bild gemalt → wenige Draw-Calls,
 ## Abschnitte außerhalb des Bildes werden von Godot automatisch übersprungen.
 
@@ -70,6 +73,44 @@ func is_solid(cx: int, cy: int) -> bool:
 	if cx >= w or cy < 0 or cy >= h:
 		return false
 	return solid[cy * w + cx] == 1
+
+
+func is_climbable(cx: int, cy: int) -> bool:
+	var ch := tile_char(cx, cy)
+	return ch == "T" or ch == "K"
+
+
+func is_crown(cx: int, cy: int) -> bool:
+	var ch := tile_char(cx, cy)
+	return ch == "C" or ch == "K"
+
+
+## Oberste Kronenreihe = begehbare Fläche.
+func is_oneway_top(cx: int, cy: int) -> bool:
+	return is_crown(cx, cy) and not is_crown(cx, cy - 1)
+
+
+## Kletterbare Kachel an (x, y) – mit etwas Spielraum links/rechts. Sonst Vector2i(-1, -1).
+func climbable_cell_near(x: float, y: float) -> Vector2i:
+	var cy := floori(y / T)
+	for dx: float in [0.0, -4.0, 4.0]:
+		var cx := floori((x + dx) / T)
+		if is_climbable(cx, cy):
+			return Vector2i(cx, cy)
+	return Vector2i(-1, -1)
+
+
+## Landung auf einer Krone: Füße gehen von prev_feet nach feet durch deren Oberkante.
+## Gibt die Höhe der Oberkante zurück oder -1.
+func oneway_landing(x0: float, x1: float, prev_feet: float, feet: float) -> float:
+	var best := -1.0
+	for cx in range(floori(x0 / T), floori((x1 - 0.001) / T) + 1):
+		for cy in range(floori(prev_feet / T), floori(feet / T) + 1):
+			var top := float(cy * T)
+			if is_oneway_top(cx, cy) and prev_feet <= top + 0.01 and feet >= top:
+				if best < 0.0 or top < best:
+					best = top
+	return best
 
 
 func tile_char(cx: int, cy: int) -> String:
@@ -228,7 +269,7 @@ func _build_chunks() -> void:
 		for y in h:
 			for x in range(c0, c0 + cw):
 				var ch := rows[y][x]
-				if ch != "#" and ch != "B":
+				if ch == "." or ch == "o" or ch == "^":
 					continue
 				any = true
 				var n := [_same(x, y - 1, ch), _same(x + 1, y, ch), _same(x, y + 1, ch), _same(x - 1, y, ch)]
@@ -244,9 +285,13 @@ func _build_chunks() -> void:
 
 ## Gleicher Kacheltyp (für Kanten); Erde zählt unten am Rand als durchgehend.
 func _same(cx: int, cy: int, ch: String) -> bool:
-	if cy >= h and ch == "#":
+	if cy >= h and (ch == "#" or ch == "T"):
 		return true
 	var other := tile_char(cx, cy)
+	if ch == "C" or ch == "K":
+		return other == "C" or other == "K"
+	if ch == "T":
+		return other == "T" or other == "K"
 	if ch == "#":
 		return other == "#" or (other == "B" and cy > 0)
 	return other == ch

@@ -16,6 +16,7 @@ func _initialize() -> void:
 	await process_frame
 	for i in BodenlosLevels.count():
 		await _test_level_bot(i)
+	await _test_climbing()
 	await _test_scoring()
 	await _test_flow()
 	_test_sounds()
@@ -87,15 +88,22 @@ func _test_level_bot(i: int) -> void:
 	await process_frame
 
 
-## Sehr einfacher Bot: immer nach rechts; springt vor Lücken und Wänden, läuft über Federn; Doppelsprung/Dash im Notfall.
+## Sehr einfacher Bot: immer nach rechts; springt vor Lücken und Wänden, läuft über Federn,
+## klettert jeden Baum hoch; Doppelsprung/Dash im Notfall.
 func _bot(p: BodenlosPlayer, w: BodenlosWorld, hold: int) -> int:
 	p.input_x = 1.0
 	p.input_jump_pressed = false
 	p.input_dash_pressed = false
 	p.input_jump_held = hold > 0
+	p.input_y = 0.0
 	hold = maxi(hold - 1, 0)
 	var feet := p.position
 	var row := floori((feet.y - 1.0) / 16.0)
+	# Bäume: jeden Stamm hochklettern, bis die Figur oben auf der Krone steht
+	if p.climbing or (p.on_ground and w.climbable_cell_near(feet.x, feet.y - 7.0).x >= 0):
+		p.input_y = -1.0
+		p.input_x = 0.0
+		return hold
 	if p.on_ground:
 		var pit := not _ground_below(w, feet.x + 14.0, row)
 		var wall := w.rect_hits_solid(Rect2(feet.x + 5.0, feet.y - 30.0, 8.0, 28.0))
@@ -122,9 +130,112 @@ func _bot(p: BodenlosPlayer, w: BodenlosWorld, hold: int) -> int:
 func _ground_below(w: BodenlosWorld, x: float, row: int) -> bool:
 	var cx := floori(x / 16.0)
 	for y in range(row + 1, w.h):
-		if w.is_solid(cx, y) or w.tile_char(cx, y) == "^":
+		if w.is_solid(cx, y) or w.tile_char(cx, y) == "^" or w.is_oneway_top(cx, y):
 			return true
 	return false
+
+
+# --- 1b. Klettern und Baumkronen -----------------------------------------------------
+
+func _steps(p: BodenlosPlayer, w: BodenlosWorld, n: int, ix: float = 0.0, iy: float = 0.0) -> void:
+	for i in n:
+		p.input_x = ix
+		p.input_y = iy
+		p.input_jump_pressed = false
+		p.input_jump_held = false
+		p.input_dash_pressed = false
+		p.step(DT)
+		w.advance(DT)
+
+
+func _test_climbing() -> void:
+	print("Klettern")
+	var made := _make(3)
+	var w: BodenlosWorld = made[0]
+	var p: BodenlosPlayer = made[1]
+	var lv := w.level
+	check(String(lv["rows"][6]).substr(24, 5) == "CCKCC" and w.tile_char(26, 12) == "T", "Baum in Level Wald: Krone CCKCC, Stamm bis zum Boden")
+	check(not w.is_solid(26, 10) and w.is_climbable(26, 10) and w.is_oneway_top(25, 6) and not w.is_oneway_top(25, 7),
+		"Stamm nicht fest, kletterbar; nur oberste Kronenreihe ist begehbar")
+	var grabs := [0]
+	p.sound.connect(func(n: String): if n == "bl_grab": grabs[0] += 1)
+
+	# Am Boden vor dem Stamm: hoch drücken → klettern → oben auf der Krone stehen
+	p.place(Vector2(26 * 16 + 9, 13 * 16))
+	_steps(p, w, 3, 0.0, -1.0)
+	check(p.climbing and grabs[0] == 1, "hoch am Stamm → festhalten (mit Klang)")
+	check(absf(p.position.x - (26 * 16 + 8)) < 1.0, "Figur rückt an die Stammmitte")
+	_steps(p, w, 200, 0.0, -1.0)
+	check(not p.climbing and p.on_ground and absf(p.position.y - 6 * 16) < 0.01, "oben angekommen: steht auf der Krone (y=%.1f)" % p.position.y)
+	_steps(p, w, 20, 1.0)
+	check(p.on_ground and absf(p.position.y - 6 * 16) < 0.01 and p.position.x > 27 * 16, "auf der Krone laufen wie auf einer Plattform")
+
+	# Von der Krone über den Stamm wieder hinunter
+	p.place(Vector2(26 * 16 + 8, 6 * 16))
+	_steps(p, w, 2)
+	_steps(p, w, 3, 0.0, 1.0)
+	check(p.climbing, "auf der Krone über dem Stamm runter drücken → hinunterklettern")
+	_steps(p, w, 200, 0.0, 1.0)
+	check(not p.climbing and p.on_ground and absf(p.position.y - 13 * 16) < 0.01, "unten angekommen: steht auf dem Boden")
+
+	# Absprung mit A
+	p.place(Vector2(26 * 16 + 8, 13 * 16))
+	_steps(p, w, 30, 0.0, -1.0)
+	p.input_jump_pressed = true
+	p.input_x = 1.0
+	p.step(DT)
+	check(not p.climbing and p.vel.y < 0.0 and p.vel.x > 0.0, "A am Stamm: Absprung zur Seite")
+	_steps(p, w, 10, 1.0, -1.0)
+	check(not p.climbing, "nach dem Absprung nicht sofort wieder festhalten")
+
+	# Kronen von unten durchspringen, dann darauf landen (Krone 24–28, nicht an der Stammspalte)
+	p.place(Vector2(24 * 16 + 8, 9 * 16))
+	p.on_ground = false
+	p.vel = Vector2(0, -330)
+	var passed := false
+	for i in 120:
+		_steps(p, w, 1)
+		if p.position.y < 6 * 16 - 1.0:
+			passed = true
+		if p.on_ground:
+			break
+	check(passed and p.on_ground and absf(p.position.y - 6 * 16) < 0.01,
+		"Krone von unten durchsprungen, oben gelandet (durch=%s, y=%.1f)" % [passed, p.position.y])
+
+	# Im Fall greifen: hoch halten beim Vorbeifallen am Stamm, der aus dem Abgrund ragt (Baum bei 40)
+	p.place(Vector2(40 * 16 + 8, 9 * 16))
+	p.on_ground = false
+	p.vel = Vector2(0, 200)
+	_steps(p, w, 5, 0.0, -1.0)
+	check(p.climbing and p.can_double and p.can_dash, "Stamm im Fall gegriffen, Doppelsprung und Dash wieder bereit")
+
+	# Krone als sicherer Rückkehrpunkt (Szene)
+	w.queue_free()
+	await process_frame
+	var scene: Node = load("res://games/bodenlos/bodenlos.tscn").instantiate()
+	root.add_child(scene)
+	await process_frame
+	scene._start_level(3)
+	check(scene.hud_hint.text.contains("Klettern"), "Hinweis „Hoch Klettern“ im Wald")
+	# Kombo bleibt beim Klettern offen und gibt keine Punkte (punktneutral)
+	scene.player.place(Vector2(40 * 16 + 8, 9 * 16))
+	scene.player.on_ground = false
+	scene.world.coins.clear()  # Münzen über der Krone würden sonst zur Kombo zählen
+	scene._on_action("double", "")
+	scene.player.input_y = -1.0
+	scene.player.step(DT)
+	check(scene.player.climbing and scene.combo_count == 1 and scene.score == 0, "Klettern: Kombo bleibt offen, keine Punkte")
+	for i in 120:
+		scene.player.input_y = -1.0
+		scene.player.step(DT)
+		if scene.player.on_ground:
+			break
+	check(scene.player.on_ground and scene.combo_count == 0 and scene.score == 100,
+		"auf der Krone angekommen = Landung: Kombo gutgeschrieben (y=%.1f, Kombo %d, Punkte %d)" % [scene.player.position.y, scene.combo_count, scene.score])
+	scene._remember_safe_spot()
+	check(absf(scene.safe_pos.y - 6 * 16) < 0.01, "Krone zählt als sicherer Rückkehrpunkt")
+	scene.queue_free()
+	await process_frame
 
 
 # --- 2. Punkte ------------------------------------------------------------------
@@ -188,13 +299,26 @@ func _test_flow() -> void:
 		frames += 1
 	check(scene.state == scene.State.END and scene.menu_end.visible, "Figur geht ins Haus → Endmenü (%.1f s)" % (frames / 90.0))
 	check(not scene.player.visible_player, "Figur ist im Haus verschwunden")
-	scene._on_end_chosen(0)
+	check(scene.end_actions == ["next", "again", "main"] and scene.menu_end.index == 0, "Endmenü: „Nächstes Level“ zuerst und vorausgewählt")
+	check(scene.menu_end._items[0].text == "Nächstes Level" and scene.menu_end._details[0].text.contains("Baumkronen"), "Eintrag zeigt das nächste Level (3 · Baumkronen)")
+	scene._on_end_chosen(1)
 	check(scene.state == scene.State.PLAY and scene.score == 0 and scene.level_index == 1, "Nochmal spielen startet dasselbe Level neu")
 	check(scene.world.coins.size() == scene.world.coin_total, "Münzen wieder vollständig")
 	scene._pause()
 	check(scene.state == scene.State.PAUSE and scene.menu_pause.visible, "Pause geöffnet")
 	scene._resume()
 	check(scene.state == scene.State.PLAY, "Pause beendet")
+	# Nächstes Level wählen
+	scene.level_index = 1
+	scene._show_end()
+	scene._on_end_chosen(0)
+	check(scene.state == scene.State.PLAY and scene.level_index == 2 and scene.score == 0 and not scene.menu_end.visible, "Nächstes Level startet Level 3")
+	# Nach dem letzten Level gibt es kein „Nächstes Level“
+	scene._start_level(BodenlosLevels.count() - 1)
+	scene._show_end()
+	check(scene.end_actions == ["again", "main"] and scene.menu_end._items[0].text == "Nochmal spielen", "nach dem letzten Level: kein „Nächstes Level“")
+	scene._on_end_chosen(0)
+	check(scene.level_index == BodenlosLevels.count() - 1 and scene.state == scene.State.PLAY, "Nochmal spielen beim letzten Level")
 	scene.queue_free()
 	await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://bodenlos.cfg"))

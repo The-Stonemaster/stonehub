@@ -3,14 +3,15 @@ extends RefCounted
 ## Die drei Level von Bodenlos.
 ##
 ## Raster: 15 Zeilen (0 = oben). Die Bodenoberkante liegt in Zeile 13, man steht also in Zeile 12.
-## Zeichen im Ergebnis: "#" Erde, "B" Stein, "^" Feder, "o" Münze, "." leer.
+## Zeichen im Ergebnis: "#" Erde, "B" Stein, "^" Feder, "o" Münze, "." leer,
+## Bäume: "T" Stamm, "C" Krone, "K" Krone mit Stamm (siehe world.gd).
 ## Sprungweiten (siehe player.gd): Sprung ≈ 3 Kacheln hoch / 4,5 weit, mit Doppelsprung
 ## ≈ 5 hoch / 7 weit, Feder ≈ 6 hoch.
 
 const ROWS := 15
 const GROUND := 13
 
-const NAMES := ["Wiese", "Klippen", "Baumkronen"]
+const NAMES := ["Wiese", "Klippen", "Baumkronen", "Wald"]
 
 
 static func count() -> int:
@@ -23,8 +24,10 @@ static func get_level(i: int) -> Dictionary:
 			return _wiese()
 		1:
 			return _klippen()
-		_:
+		2:
 			return _baumkronen()
+		_:
+			return _wald()
 
 
 # --- Level 1: Wiese – alles lernen, kaum Abgründe ------------------------------
@@ -163,6 +166,64 @@ static func _baumkronen() -> Dictionary:
 	return b.result()
 
 
+# --- Level 4: Wald – eckige Bäume: Stamm hochklettern, auf der Krone laufen ----------
+
+static func _wald() -> Dictionary:
+	var b := Builder.new(NAMES[3], 70.0, 190)
+	b.start(2)
+	b.ground(0, 30)
+	b.tree(9, 8)              # erster Baum: Krone Zeilen 8–9
+	b.coins(7, 11, 7)
+	b.tree(17, 6)             # höher
+	b.coins(15, 19, 5)
+	b.tree(26, 6)             # Pflicht: hochklettern, dann über die Kronen
+	b.coins(24, 28, 5)
+	# Kronenweg über den Abgrund 31–49 – die Stämme reichen bis in die Tiefe (Rettung beim Sturz)
+	b.tree(33, 6)
+	b.coins(31, 35, 5)
+	b.tree(40, 6)
+	b.coins(38, 42, 5)
+	b.tree(47, 6)
+	b.coins(45, 49, 5)
+	b.ground(50, 100)
+	# Klippe: 8 Kacheln hoch – nur über den Baum davor erreichbar
+	b.pillar(64, 5, 3)
+	b.tree(61, 4)
+	b.coins(64, 66, 4)
+	b.spring(72)
+	b.tree(76, 5)             # Feder, dann von unten durch die Krone springen
+	b.coins(74, 78, 4)
+	b.wall(86, 2, 10)
+	b.wall(90, 2, 10)
+	b.coin_col(88, 3, 9)
+	b.tree(96, 7, 3)
+	b.coins(95, 97, 6)
+	# Lücke 101–110 mit niedriger Krone als Trittstein
+	b.tree(104, 9, 3, 1)
+	b.coins(103, 105, 8)
+	b.ground(111, 140)
+	b.tree(116, 4)            # hoher Kronenweg für Kombos (freiwillig)
+	b.tree(124, 4)
+	b.arc(119, 3, 3)
+	b.coins(114, 118, 3)
+	b.coins(122, 126, 3)
+	b.spring(132)
+	b.coin_col(132, 3, 9)
+	b.tree(137, 7, 3)         # Einstieg: hochklettern, dann auf den Kronenweg springen
+	b.coins(136, 138, 6)
+	# letzter Kronenweg über den Abgrund 141–165
+	b.tree(144, 8)
+	b.coins(142, 146, 7)
+	b.tree(151, 7)
+	b.coins(149, 153, 6)
+	b.tree(158, 8)
+	b.coins(156, 160, 7)
+	b.ground(166, 189)
+	b.coins(168, 172, 11)
+	b.flag(176)
+	return b.result()
+
+
 ## Hilfsklasse zum Bauen eines Levels.
 class Builder:
 	var name: String
@@ -226,6 +287,19 @@ class Builder:
 		for i in n:
 			var t := float(i) / maxf(n - 1, 1)
 			coin(x + i, y - roundi(sin(t * PI) * 2.0))
+
+	## Eckiger Baum: Krone (Breite cw, Höhe ch) mit Oberkante in Zeile top, Stamm in Spalte x
+	## von unter der Krone bis zum Boden – über einem Abgrund bis ganz nach unten.
+	## Nach ground() aufrufen, damit der Stamm am Boden endet.
+	func tree(x: int, top: int, cw: int = 5, ch: int = 2) -> void:
+		var x0 := x - cw / 2
+		for yy in range(top, top + ch):
+			for xx in range(x0, x0 + cw):
+				put(xx, yy, "K" if xx == x else "C")
+		var yy := top + ch
+		while yy < ROWS and grid[yy][x] != "#" and grid[yy][x] != "B":
+			put(x, yy, "T")
+			yy += 1
 
 	func start(x: int, y: int = GROUND - 1) -> void:
 		start_cell = Vector2i(x, y)

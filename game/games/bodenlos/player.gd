@@ -1,6 +1,6 @@
 class_name BodenlosPlayer
 extends Node2D
-## Spielfigur: Laufen, Springen, Doppelsprung, Wandsprung, Luft-Dash, Federn.
+## Spielfigur: Laufen, Springen, Doppelsprung, Wandsprung, Luft-Dash, Federn, Klettern an Baumstämmen.
 ## position = Mitte der Füße. Bewegung läuft im festen Physiktakt (90 Hz), unabhängig von der Bildrate.
 ## Eingaben kommen über die Variablen input_* (vom Spiel gesetzt) – so auch ohne Controller testbar.
 
@@ -32,6 +32,9 @@ const SPRING_SPEED := 440.0
 const COYOTE := 0.08
 const JUMP_BUFFER := 0.1
 const WALL_GRACE := 0.08
+const CLIMB_SPEED := 75.0      ## Klettern hoch/runter
+const CLIMB_SNAP := 160.0      ## so schnell rückt die Figur an die Stammmitte
+const CLIMB_REGRAB := 0.25     ## nach dem Absprung kurz nicht wieder festhalten
 
 var world: BodenlosWorld
 var vel := Vector2.ZERO
@@ -45,6 +48,7 @@ var input_x := 0.0
 var input_jump_pressed := false
 var input_jump_held := false
 var input_dash_pressed := false
+var input_y := 0.0  ## -1 = hoch (klettern), 1 = runter
 
 var can_double := true
 var can_dash := true
@@ -52,6 +56,11 @@ var dashing := 0.0
 var wall_side := 0     ## -1 Wand links, 1 Wand rechts, 0 keine
 var wall_cell_x := 0
 var visible_player := true
+var climbing := false  ## hängt am Stamm (Kombo bleibt offen, gibt keine Punkte)
+var _climb_x := 0.0
+var _climb_cell_x := 0
+var _climb_cooldown := 0.0
+var _climb_dist := 0.0
 
 var _coyote := 0.0
 var _buffer := 0.0
@@ -77,6 +86,15 @@ func place(p: Vector2) -> void:
 	can_double = true
 	can_dash = true
 	on_ground = true
+	climbing = false
+	_climb_cooldown = 0.0
+	# Zwischenzustände zurücksetzen (sonst wirkt z. B. ein gekürzter Sprung nach dem Wiedererscheinen nach)
+	_cuttable = false
+	_buffer = 0.0
+	_coyote = 0.0
+	_wall_lock = 0.0
+	_wall_grace = 0.0
+	wall_side = 0
 	_trail.clear()
 	reset_physics_interpolation()
 
@@ -103,6 +121,30 @@ func step(delta: float) -> void:
 	_squash = maxf(_squash - delta, 0.0)
 	if jump_pressed:
 		_buffer = JUMP_BUFFER
+
+	# --- Klettern (eigener Zustand: keine Schwerkraft, hoch/runter am Stamm)
+	var iy := input_y if controlled else 0.0
+	_climb_cooldown = maxf(_climb_cooldown - delta, 0.0)
+	if not climbing and controlled and dashing <= 0.0 and _climb_cooldown <= 0.0:
+		if iy < -0.5:
+			var c := world.climbable_cell_near(position.x, position.y - HEIGHT * 0.5)
+			if c.x >= 0:
+				_start_climb(c.x)
+		elif iy > 0.5 and on_ground:
+			var c := world.climbable_cell_near(position.x, position.y + 2.0)  # unter den Füßen (Krone)
+			if c.x >= 0:
+				_start_climb(c.x)
+				position.y += 1.0
+	if climbing:
+		var was_ground_c := on_ground
+		_climb_step(delta, ix, iy)
+		if on_ground and not was_ground_c:
+			can_double = true
+			can_dash = true
+			_squash = 0.09
+			landed.emit()
+		_finish_step(delta)
+		return
 
 	if absf(ix) > 0.1 and _wall_lock <= 0.0 and dashing <= 0.0:
 		facing = 1 if ix > 0 else -1
@@ -200,7 +242,11 @@ func step(delta: float) -> void:
 		landed.emit()
 
 	_update_wall()
+	_finish_step(delta)
 
+
+## Gemeinsamer Abschluss jedes Schritts: Münzen, Abgrund, Animation.
+func _finish_step(delta: float) -> void:
 	var got := world.collect_coins(body_rect())
 	if got > 0:
 		coins_collected.emit(got)
@@ -213,6 +259,70 @@ func step(delta: float) -> void:
 	if _trail.size() > 5:
 		_trail.pop_back()
 	queue_redraw()
+
+
+# --- Klettern -----------------------------------------------------------------
+
+func _start_climb(cell_x: int) -> void:
+	climbing = true
+	_climb_cell_x = cell_x
+	_climb_x = cell_x * BodenlosArt.TILE + BodenlosArt.TILE * 0.5
+	vel = Vector2.ZERO
+	dashing = 0.0
+	on_ground = false
+	wall_side = 0
+	_wall_lock = 0.0
+	_coyote = 0.0
+	_cuttable = false
+	can_double = true  # wie an Wand und Feder: Fähigkeiten wieder bereit
+	can_dash = true
+	sound.emit("bl_grab")
+
+
+## Ein Schritt am Stamm: A springt ab, hoch/runter klettert.
+## Oben auf der Krone bzw. unten auf dem Boden steigt die Figur ab und steht.
+func _climb_step(delta: float, ix: float, iy: float) -> void:
+	var T := float(BodenlosArt.TILE)
+	wall_side = 0
+	position.x = move_toward(position.x, _climb_x, CLIMB_SNAP * delta)
+	if absf(ix) > 0.1:
+		facing = 1 if ix > 0 else -1
+	if _buffer > 0.0:
+		climbing = false
+		_climb_cooldown = CLIMB_REGRAB
+		_do_jump(JUMP_SPEED)
+		vel.x = ix * RUN_SPEED
+		sound.emit("bl_jump")
+		return
+	if absf(iy) < 0.5:
+		return
+	var new_y := position.y + signf(iy) * CLIMB_SPEED * delta
+	_climb_dist += absf(new_y - position.y)
+	if iy < 0.0:
+		# hoch: Ist über den Füßen noch Stamm/Krone? Sonst oben angekommen.
+		var cy := floori((new_y - 0.01) / T)
+		if not world.is_climbable(_climb_cell_x, cy):
+			new_y = (cy + 1) * T
+			if world.is_oneway_top(_climb_cell_x, cy + 1) or world.is_solid(_climb_cell_x, cy + 1):
+				position.y = new_y
+				climbing = false
+				on_ground = true
+				return
+		if world.rect_hits_solid(body_rect(Vector2(position.x, new_y))):
+			return  # Decke
+		position.y = new_y
+	else:
+		# runter: auf festem Boden absteigen, am Stammende loslassen
+		if world.rect_hits_solid(Rect2(position.x - HALF_W, new_y - 0.5, HALF_W * 2.0, 0.5)):
+			position.y = floorf(new_y / T) * T
+			climbing = false
+			on_ground = true
+			return
+		if not world.is_climbable(_climb_cell_x, floori((new_y - 1.0) / T)):
+			climbing = false
+			_climb_cooldown = CLIMB_REGRAB
+			return
+		position.y = minf(new_y, world.pixel_height())
 
 
 func _do_jump(speed: float) -> void:
@@ -253,6 +363,13 @@ func _move_y(dy: float) -> void:
 		else:
 			position.y = (floorf(r.position.y / T) + 1.0) * T + HEIGHT + 0.001
 		vel.y = 0.0
+	elif dy > 0.0:
+		# Baumkronen: nur von oben fest (von unten springt man hindurch)
+		var top := world.oneway_landing(r.position.x, r.end.x, position.y - dy, position.y)
+		if top >= 0.0:
+			position.y = top
+			on_ground = true
+			vel.y = 0.0
 
 
 func _update_wall() -> void:
@@ -277,6 +394,8 @@ func _update_wall() -> void:
 # --- Darstellung --------------------------------------------------------------
 
 func _frame() -> int:
+	if climbing:
+		return BodenlosArt.Frame.CLIMB
 	if not on_ground:
 		return BodenlosArt.Frame.JUMP if vel.y < 0.0 else BodenlosArt.Frame.FALL
 	if absf(vel.x) > 10.0:
@@ -292,6 +411,8 @@ func _draw() -> void:
 	var face := facing
 	if wall_side != 0 and not on_ground and vel.y > 0.0:
 		face = -wall_side  # an der Wand: Blick weg von der Wand
+	if climbing:
+		face = 1 if int(_climb_dist / 6.0) % 2 == 0 else -1  # Klettern: Arme/Beine abwechselnd
 	# Nachbilder beim Dash
 	if dashing > 0.0:
 		for i in range(1, _trail.size()):

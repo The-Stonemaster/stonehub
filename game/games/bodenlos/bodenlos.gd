@@ -6,10 +6,14 @@ extends Node
 ##   Grundpunkte × Kombo gutgeschrieben. Fällt man in einen Abgrund, ist die offene Kombo weg.
 ##   Dieselbe Wand oder Feder zählt erst wieder, nachdem eine andere Wand/Feder dazwischen lag.
 ##   Im Ziel: Zeitbonus = 100 Punkte je Sekunde unter der Zielzeit des Levels.
-## Ablauf: Levelauswahl → Spielen → Ziel-Feier → Figur geht ins Haus → Nochmal spielen / Hauptmenü.
+## Ablauf: Levelauswahl → Spielen → Ziel-Feier → Figur geht ins Haus →
+##   Nächstes Level (vorausgewählt, fehlt nach dem letzten Level) / Nochmal spielen / Hauptmenü.
+## Klettern an Baumstämmen ist punktneutral: die Kombo bleibt offen, gibt aber keine Punkte.
 
 const MAIN_MENU := "res://main.tscn"
 const MUSIC := "music_bodenlos"
+const HINT := "A Springen · X Dash · Start Pause"
+const HINT_TREES := "A Springen · X Dash · Hoch Klettern · Start Pause"
 const SAVE_FILE := "user://bodenlos.cfg"
 
 const POINTS := {"double": 100, "wall": 150, "dash": 100, "spring": 150, "coin": 50}
@@ -63,6 +67,8 @@ var bank_tween: Tween
 var menu_select: BodenlosMenu
 var menu_pause: BodenlosMenu
 var menu_end: BodenlosMenu
+var menu_root: Control
+var end_actions: Array[String] = []  ## Aktion je Eintrag im Endmenü: "next", "again", "main"
 var goal_layer: Control
 var goal_rows := {}
 var goal_record: PixelText
@@ -103,7 +109,9 @@ func _setup_input() -> void:
 	var I := StonehubInput
 	I.add("bl_left", [I.key(KEY_LEFT), I.key(KEY_A), I.joy_button(JOY_BUTTON_DPAD_LEFT), I.joy_axis(JOY_AXIS_LEFT_X, -1.0)], 0.35)
 	I.add("bl_right", [I.key(KEY_RIGHT), I.key(KEY_D), I.joy_button(JOY_BUTTON_DPAD_RIGHT), I.joy_axis(JOY_AXIS_LEFT_X, 1.0)], 0.35)
-	I.add("bl_jump", [I.key(KEY_SPACE), I.key(KEY_UP), I.key(KEY_W), I.joy_button(JOY_BUTTON_A)])
+	I.add("bl_jump", [I.key(KEY_SPACE), I.joy_button(JOY_BUTTON_A)])
+	I.add("bl_up", [I.key(KEY_UP), I.key(KEY_W), I.joy_button(JOY_BUTTON_DPAD_UP), I.joy_axis(JOY_AXIS_LEFT_Y, -1.0)], 0.35)
+	I.add("bl_down", [I.key(KEY_DOWN), I.key(KEY_S), I.joy_button(JOY_BUTTON_DPAD_DOWN), I.joy_axis(JOY_AXIS_LEFT_Y, 1.0)], 0.35)
 	I.add("bl_dash", [I.key(KEY_SHIFT), I.key(KEY_J), I.joy_button(JOY_BUTTON_X), I.joy_button(JOY_BUTTON_RIGHT_SHOULDER)])
 	I.add("bl_pause", [I.key(KEY_ESCAPE), I.key(KEY_P), I.joy_button(JOY_BUTTON_START)])
 
@@ -170,6 +178,7 @@ func _start_level(i: int) -> void:
 	state = State.PLAY
 	StonehubSound.music(MUSIC)
 	hud_intro.text = "Level %d · %s" % [i + 1, level["name"]]
+	hud_hint.text = HINT_TREES if _has_trees() else HINT
 	hud_intro.modulate.a = 1.0
 	hud_hint.modulate.a = 1.0
 	var tw := create_tween()
@@ -192,12 +201,16 @@ func _physics_process(delta: float) -> void:
 	input_block = maxf(input_block - delta, 0.0)
 	var x := Input.get_axis("bl_left", "bl_right")
 	player.input_x = signf(x) if absf(x) > 0.3 else 0.0
+	# hoch/runter (Klettern) nur, wenn der Stick deutlicher senkrecht als waagerecht steht –
+	# so greift man beim schrägen Laufen/Springen nicht aus Versehen einen Stamm
+	var y := Input.get_axis("bl_up", "bl_down")
+	player.input_y = signf(y) if absf(y) > 0.6 and absf(y) >= absf(x) * 0.8 else 0.0
 	player.input_jump_pressed = Input.is_action_just_pressed("bl_jump") and input_block <= 0.0
 	player.input_jump_held = Input.is_action_pressed("bl_jump")
 	player.input_dash_pressed = Input.is_action_just_pressed("bl_dash") and input_block <= 0.0
 
 	if state == State.PLAY and not timer_running and input_block <= 0.0:
-		if player.input_x != 0.0 or player.input_jump_pressed or player.input_dash_pressed:
+		if player.input_x != 0.0 or player.input_y != 0.0 or player.input_jump_pressed or player.input_dash_pressed:
 			timer_running = true
 	if timer_running and state == State.PLAY:
 		time += delta
@@ -228,8 +241,16 @@ func _remember_safe_spot() -> void:
 		return
 	var cx := floori(player.position.x / 16.0)
 	var cy := floori((player.position.y + 1.0) / 16.0)
-	if world.is_solid(cx, cy) and not world.is_solid(cx, cy - 1):
+	var stand := world.is_solid(cx, cy) or world.is_oneway_top(cx, cy)
+	if stand and not world.is_solid(cx, cy - 1):
 		safe_pos = Vector2(cx * 16 + 8, cy * 16)
+
+
+func _has_trees() -> bool:
+	for row: String in level["rows"]:
+		if row.contains("T"):
+			return true
+	return false
 
 
 # --- Punkte ---------------------------------------------------------------------------
@@ -474,14 +495,42 @@ func _on_pause_chosen(i: int) -> void:
 func _show_end() -> void:
 	state = State.END
 	StonehubSound.music(MUSIC, 1.0)
-	menu_end.open(0)
+	_build_end_menu()
+	menu_end.open(0)  # erster Eintrag vorausgewählt: „Nächstes Level“, falls vorhanden
 
 
 func _on_end_chosen(i: int) -> void:
-	if i == 0:
-		_start_level(level_index)
-	else:
-		_to_main_menu()
+	match end_actions[i]:
+		"next":
+			_start_level(level_index + 1)
+		"again":
+			_start_level(level_index)
+		_:
+			_to_main_menu()
+
+
+## Endmenü passend zum Level: nach dem letzten Level gibt es kein „Nächstes Level“.
+func _build_end_menu() -> void:
+	if menu_end:
+		menu_end.queue_free()
+	var items: Array = []
+	var details: Array = []
+	end_actions.clear()
+	if level_index + 1 < BodenlosLevels.count():
+		items.append("Nächstes Level")
+		details.append("%d · %s" % [level_index + 2, BodenlosLevels.NAMES[level_index + 1]])
+		end_actions.append("next")
+	items.append("Nochmal spielen")
+	details.append("")
+	end_actions.append("again")
+	items.append("Zurück zum Hauptmenü")
+	details.append("")
+	end_actions.append("main")
+	menu_end = BodenlosMenu.new()
+	menu_root.add_child(menu_end)
+	menu_end.setup("Geschafft!", "Wie geht es weiter?", items, details)
+	menu_end.set_allow_back(false)
+	menu_end.chosen.connect(_on_end_chosen)
 
 
 func _to_main_menu() -> void:
@@ -578,6 +627,7 @@ func _popup(t: String, c: Color) -> void:
 
 func _build_menus() -> void:
 	var root := _layer(10)
+	menu_root = root
 	menu_select = BodenlosMenu.new()
 	root.add_child(menu_select)
 	var names: Array = []
@@ -595,11 +645,7 @@ func _build_menus() -> void:
 	menu_pause.back.connect(_resume)
 	menu_pause.close()
 
-	menu_end = BodenlosMenu.new()
-	root.add_child(menu_end)
-	menu_end.setup("Geschafft!", "Wie geht es weiter?", ["Nochmal spielen", "Zurück zum Hauptmenü"])
-	menu_end.set_allow_back(false)
-	menu_end.chosen.connect(_on_end_chosen)
+	_build_end_menu()
 	menu_end.close()
 
 
