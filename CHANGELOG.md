@@ -1,0 +1,42 @@
+# Änderungen
+
+Ausführliches Protokoll mit Ursachen und Entscheidungen: Claude-Projekt „Vibedeck“,
+`dokumentation/entwicklungsprotokoll.md`.
+
+## v0.4.1 – 27.11.2026
+
+- **Fix:** Die Optionen-Seiten „Info“ und „Ton“ lagen sichtbar über dem Hauptmenü
+  (wurden am falschen Element eingehängt)
+- Test prüft je Bildschirm, dass nur dessen Inhalte sichtbar sind
+- Release-Automatik bricht ab, wenn Godot im Testlauf Fehler meldet
+
+## v0.4.0 – 27.11.2026
+
+- Ruhige Hintergrundmusik im Hauptmenü
+- Optionen mit Reitern „Info“ und „Ton“ (Wechsel mit L1/R1)
+- Lautstärke Musik und Effekte je 0–10, gespeichert in `einstellungen.cfg`
+- Neuer Test `tests/test_hub.gd`
+
+## v0.3.0 – 27.11.2026
+
+- **Fix Bodenlos:** Schaute die Figur nach links, wurde sie eine Kachel zu weit rechts
+  gezeichnet – an einer Wand rechts rutschte sie dadurch optisch in der Mauer
+  (gleicher Fehler bei der Münzdrehung)
+- Klänge in Bodenlos (Sprünge, Dash, Feder, Münze, Kombo, Ziel, Rekord, Tür)
+- Hintergrundmusik in Bodenlos
+- Menüklänge: weich im Hauptmenü, 8-Bit in Bodenlos
+- Alle Klänge selbst erzeugt (`tools/make_audio.py`), Autoload „Sound“
+
+## v0.2.0 – 27.11.2026
+
+- Neues Spiel **Bodenlos**: 2D-Jump-&-Run ohne Gegner, Kombo-Punkte für Luftaktionen
+  (Doppelsprung, Wandsprung, Dash, Feder, Münze), Zeitbonus, 3 Level, Rekorde,
+  Ziel-Feier und Gang ins Haus
+- Pixelgrafik und Pixelschrift im Code erzeugt
+- Physik-Interpolation und Pixel-Snapping aktiviert
+- Releases ab jetzt automatisch per GitHub Actions (`.github/workflows/release.yml`)
+
+## v0.1.0 – 26.11.2026
+
+- Hauptmenü, Optionen (Info, „Jetzt nach Updates suchen“), „Über Stonehub“
+- Zusammenspiel mit dem Starter (Version, Bereit-Signal, Exit-Code 10)
