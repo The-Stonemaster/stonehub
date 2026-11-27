@@ -35,6 +35,13 @@ static func default_design() -> GCDesign:
 	return d
 
 
+## Schiff für einen neuen Spielstand: Startschiff plus eine einfache Drone Bay hinter dem Kern.
+static func start_design() -> GCDesign:
+	var d := default_design()
+	d.place("bay", 0, 1, 0)
+	return d
+
+
 func duplicate_design() -> GCDesign:
 	var d := GCDesign.new()
 	for p in parts:

@@ -272,6 +272,9 @@ func _test_drones() -> void:
 	var s: GCShip = g.ship
 	var spot := GCWorld.CENTER + Vector2(1500, -200)
 	g.world.clear_area(spot, 900.0)
+	check(g.drones.size() == 1 and int(s.st["drones"]) == 1, "neuer Spielstand: Startschiff mit einfacher Drone Bay")
+	check(GCSave.defaults()["kristalle"] == 50, "neuer Spielstand: 50 Kristalle")
+	g.apply_design(GCDesign.default_design(), {})
 	s.place(spot)
 	check(g.send_drones() == 0 and g.hud.toast_text().contains("Drone Bay"), "ohne Drone Bay kein Abbau (Hinweis)")
 
@@ -322,6 +325,33 @@ func _test_drones() -> void:
 	g.recall()
 	check(g.drones[0].state == GCDrone.State.RETURN, "B ruft die Drohnen zurück")
 	check(GCDrone.efficiency("neutral", "neutral")["speed"] == 1.0, "Elemente vorbereitet (neutral = 1,0)")
+	_run(g, 4.0)
+
+	# Drohnen einzeln: jedes X schickt genau eine; mehrere Quellen gleichzeitig
+	g.apply_design(_design_with([["bay_2", 0, 1, 0], ["bay", 0, 2, 0]]), {})
+	var spot2 := spot + Vector2(0, 1600)
+	g.world.clear_area(spot2, 900.0)
+	s.place(spot2)
+	check(g.drones.size() == 3 and g.free_drones() == 3, "drei Drohnen bereit")
+	var ta: Dictionary = g.world.spawn_deposit_at("tree", spot2 + Vector2(160, 0))
+	var tb: Dictionary = g.world.spawn_deposit_at("rock", spot2 + Vector2(-200, 0))
+	g.step(DT, Vector2.ZERO, false)
+	check(g.marker.target == ta, "nächstes Vorkommen markiert")
+	check(g.send_drones() == 1 and g.free_drones() == 2 and g.drones_at(ta) == 1, "X schickt genau eine Drohne")
+	g._update_hud()
+	check(g.hud._prompt.text.contains("2 frei") and g.hud._prompt.text.contains("1 baut hier ab"),
+		"Hinweis zeigt freie Drohnen und wie viele hier abbauen")
+	s.position = spot2 + Vector2(-60, 0)  # näher an den Felsen
+	g.step(DT, Vector2.ZERO, false)
+	check(g.marker.target == tb, "anderes Vorkommen markiert")
+	check(g.send_drones() == 1 and g.drones_at(tb) == 1 and g.drones_at(ta) == 1, "zweite Drohne an eine zweite Quelle")
+	check(g.send_drones() == 1 and g.drones_at(tb) == 2 and g.free_drones() == 0, "dritte Drohne zur selben Quelle")
+	check(g.send_drones() == 0 and g.hud.toast_text().contains("beschäftigt"), "keine freie Drohne mehr → Hinweis")
+	var t2 := 0.0
+	while (ta["alive"] or tb["alive"]) and t2 < 30.0:
+		g.step(DT, Vector2.ZERO, false)
+		t2 += DT
+	check(not ta["alive"] and not tb["alive"], "beide Quellen gleichzeitig abgebaut (%.1f s)" % t2)
 	await _free_game(g)
 
 
@@ -356,8 +386,8 @@ func _test_economy() -> void:
 	var g := await _make_game()
 	var s: GCShip = g.ship
 	s.place(g.world.building("fountain")["interact"] + Vector2(0, 120))
-	check(g.data["kristalle"] == 500, "Start mit 500 Kristallen")
-	check(g.hud._kristalle.text == "500 Kristalle", "Anzeige: Währung Kristalle")
+	check(g.data["kristalle"] == 50, "Start mit 50 Kristallen")
+	check(g.hud._kristalle.text == "50 Kristalle", "Anzeige: Währung Kristalle")
 	check(GCParts.info("block")["price"] == 2 and GCParts.info("thr_l")["price"] == 65, "Preise in Kristallen (ein Zehntel)")
 	g.data["kristalle"] = 0
 	check(g.sell() == 0, "nichts geladen → nichts verkauft")
@@ -384,6 +414,7 @@ func _test_economy() -> void:
 func _test_garage() -> void:
 	print("Garage")
 	var g := await _make_game()
+	g.apply_design(GCDesign.default_design(), {})  # Garage-Regeln am Schiff ohne Drone Bay prüfen
 	g.data["lager"] = {"cargo": 1, "thr": 1, "block": 1}
 	g.ship.place(g.world.building("garage")["interact"])
 	g.interact()
@@ -514,7 +545,7 @@ func _test_save() -> void:
 	print("Speicherslots")
 	_remove_save()
 	var d := GCSave.defaults()
-	check(d["kristalle"] == 500 and d["version"] == GCSave.VERSION, "neuer Spielstand: 500 Kristalle, aktuelle Formatversion")
+	check(d["kristalle"] == 50 and d["version"] == GCSave.VERSION, "neuer Spielstand: 50 Kristalle, aktuelle Formatversion")
 	check(GCSave.latest_slot() == 0 and not GCSave.has_any(), "ohne Spielstände: kein neuester Slot")
 	for i in range(1, 4):
 		if GCSave.slot_info(i)["state"] != "leer":
@@ -627,8 +658,8 @@ func _test_menus() -> void:
 	g._on_slot_chosen(2)
 	check(g.state == g.State.FLY and g.current_slot == 2 and g.hud.visible and not g.slots.visible,
 		"neues Spiel in Slot 2 startet den Flug")
-	check(GCSave.slot_info(2)["state"] == "ok" and GCSave.load_slot(2)["kristalle"] == 500,
-		"neues Spiel sofort gespeichert (500 Kristalle)")
+	check(GCSave.slot_info(2)["state"] == "ok" and GCSave.load_slot(2)["kristalle"] == 50,
+		"neues Spiel sofort gespeichert (50 Kristalle)")
 
 	g.data["kristalle"] = 600
 	g._dirty = true
@@ -699,7 +730,7 @@ func _test_menus() -> void:
 	g._on_slot_chosen(2)
 	check(g.confirm_menu != null, "neues Spiel in belegtem Slot: Rückfrage")
 	g.confirm_menu.chosen.emit(1)
-	check(g.data["kristalle"] == 500 and GCSave.load_slot(2)["kristalle"] == 500 and g.state == g.State.FLY,
+	check(g.data["kristalle"] == 50 and GCSave.load_slot(2)["kristalle"] == 50 and g.state == g.State.FLY,
 		"nach Ja: neues Spiel ersetzt Slot 2")
 	await _free_game(g)
 

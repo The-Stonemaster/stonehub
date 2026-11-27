@@ -105,7 +105,7 @@ func _ready() -> void:
 	GCUi.place(self, shade, Vector2(0, 716), Vector2(1280, 84))
 	move_child(shade, 0)
 
-	var hints := GCUi.hints([["A", "Boost"], ["X", "Interagieren / Abbauen"], ["B", "Drohnen zurück"]])
+	var hints := GCUi.hints([["A", "Boost"], ["X", "Interagieren / Drohne"], ["B", "Drohnen zurück"]])
 	GCUi.place(self, hints, Vector2(24, 760))
 	hints.modulate.a = 0.75
 

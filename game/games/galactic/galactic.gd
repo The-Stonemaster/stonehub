@@ -227,7 +227,7 @@ func free_drones() -> int:
 	return n
 
 
-## X: am Gebäude interagieren, sonst Drohnen zum nächsten Vorkommen schicken.
+## X: am Gebäude interagieren, sonst eine Drohne zum nächsten Vorkommen schicken.
 func interact() -> void:
 	var b := world.building_near(ship.global_position)
 	if not b.is_empty():
@@ -244,7 +244,9 @@ func interact() -> void:
 	send_drones()
 
 
-## Schickt alle freien Drohnen zum nächsten Vorkommen in Reichweite. Gibt die Anzahl zurück.
+## Schickt EINE freie Drohne zum nächsten Vorkommen in Reichweite (markiert). Gibt 1 oder 0 zurück.
+## Mehrmals X drücken schickt weitere Drohnen – zum selben Vorkommen oder, nachdem man sich einem
+## anderen genähert hat, dorthin. So lassen sich mehrere Quellen gleichzeitig abbauen.
 func send_drones() -> int:
 	if drones.is_empty():
 		hud.toast("Für den Abbau brauchst du eine Drone Bay (Shop)", GCUi.WARN)
@@ -256,16 +258,22 @@ func send_drones() -> int:
 		_sfx("gc_error")
 		return 0
 	var homes := ship.bay_positions()
-	var n := 0
 	for d in drones:
 		if d.is_free():
 			d.send(dep, homes[d.bay_index] if d.bay_index < homes.size() else ship.global_position)
+			_sfx("gc_drone")
+			return 1
+	hud.toast("Alle Drohnen sind beschäftigt", GCUi.DIM)
+	_sfx("gc_error")
+	return 0
+
+
+## Wie viele Drohnen gerade an einem Vorkommen arbeiten oder dorthin fliegen.
+func drones_at(dep: Dictionary) -> int:
+	var n := 0
+	for d in drones:
+		if is_same(d.target, dep):
 			n += 1
-	if n == 0:
-		hud.toast("Alle Drohnen sind beschäftigt", GCUi.DIM)
-		_sfx("gc_error")
-	else:
-		_sfx("gc_drone")
 	return n
 
 
@@ -708,7 +716,9 @@ func _update_hud() -> void:
 			"site":
 				hud.set_prompt("Baustelle ansehen")
 	elif not marker.target.is_empty():
-		hud.set_prompt("Abbauen mit %d Drohne%s" % [free_drones(), "n" if free_drones() > 1 else ""])
+		var busy := drones_at(marker.target)
+		hud.set_prompt("Drohne losschicken (%d frei)%s" % [free_drones(),
+			"" if busy == 0 else ", %d baut hier ab" % busy])
 	else:
 		hud.set_prompt("")
 	# Pfeil zur Spawnzone: nur draußen und wenn ihre Mitte nicht im Bild ist

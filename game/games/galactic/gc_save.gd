@@ -22,7 +22,7 @@ extends RefCounted
 
 const VERSION := 2
 const SLOTS := 3
-const START_KRISTALLE := 500
+const START_KRISTALLE := 50
 const MAX_BYTES := 1_000_000  ## größer kann ein echter Spielstand nicht werden
 
 ## Felder, die diese Version kennt (alles andere wird aufbewahrt)
@@ -39,7 +39,7 @@ static func defaults() -> Dictionary:
 		"kristalle": START_KRISTALLE,
 		"cargo": 0,
 		"lager": {},
-		"ship": GCDesign.default_design().to_array(),
+		"ship": GCDesign.start_design().to_array(),  # mit einfacher Drone Bay
 		"stats": {"verdient": 0, "gesammelt": 0, "abgebaut": 0},
 	}
 

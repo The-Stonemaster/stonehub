@@ -3,6 +3,14 @@
 Ausführliches Protokoll mit Ursachen und Entscheidungen: Claude-Projekt „Vibedeck“,
 `dokumentation/entwicklungsprotokoll.md`.
 
+## v0.8.0 – 27.11.2026
+
+- **Galactic Crystal – Drohnen einzeln:** Jedes X schickt genau eine freie Drohne zum markierten
+  Vorkommen. So lassen sich mehrere Quellen gleichzeitig abbauen oder mehrere Drohnen auf eine
+  Quelle setzen. Hinweis unten: „Drohne losschicken (2 frei, 1 baut hier ab)“; B ruft weiter alle zurück
+- **Neuer Spielstand:** 50 Kristalle (statt 500) und Startschiff mit einfacher Drone Bay hinter dem Kern
+- **Garage:** Im Lager steht neben jedem Teil ein kleines Bild des Teils
+
 ## v0.7.1 – 27.11.2026
 
 - **Galactic Crystal – Fix Zittern:** Das Schiff sprang beim Fliegen um 1 Pixel gegen die Welt hin

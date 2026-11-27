@@ -14,6 +14,7 @@ const CELL := 40.0
 const R := GCDesign.RADIUS
 const GRID_POS := Vector2(80, 140)
 const PANEL_X := 680.0
+const ICON_SIZE := Vector2(60, 26)  ## Teilebild in der Lagerliste
 ## Werte-Anzeige: [Schlüssel, Name, Spalte, Zeile]. "load" ist die aktuelle Ladung (kein Bauwert).
 const STAT_ROWS := [
 	["cruise", "Reisetempo", 0, 0], ["boost_speed", "Boost-Tempo", 0, 1],
@@ -307,6 +308,22 @@ func _finish() -> void:
 	finished.emit(design, lager)
 
 
+## Kleines Bild eines Teils für die Lagerliste (Grundstellung, passend in ICON_SIZE skaliert).
+func _part_icon(id: String, selected: bool) -> Control:
+	var box := Control.new()
+	box.custom_minimum_size = ICON_SIZE
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var n := GCPartNode.new()
+	n.id = id
+	var s := Vector2(GCParts.size(id, 0))
+	n.cell = floorf(minf(22.0, minf(ICON_SIZE.x / s.x, ICON_SIZE.y / s.y)))
+	n.position = ICON_SIZE / 2.0
+	if not selected:
+		n.modulate = Color(1, 1, 1, 0.7)
+	box.add_child(n)
+	return box
+
+
 func _to_lager(id: String) -> void:
 	lager[id] = int(lager.get(id, 0)) + 1
 
@@ -386,9 +403,18 @@ func _refresh() -> void:
 		for k in range(first, mini(ids.size(), first + 8)):
 			var id := ids[k]
 			var mark := "›  " if k == sel and held.is_empty() else "    "
-			var l := GCUi.label("%s%s  ×%d   (%s)" % [mark, GCParts.display_name(id), int(lager[id]), GCParts.size_text(id)], 19,
+			var row := HBoxContainer.new()
+			row.add_theme_constant_override("separation", 8)
+			row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var m := GCUi.label(mark, 19, GCUi.TEXT)
+			m.custom_minimum_size = Vector2(18, 0)
+			row.add_child(m)
+			row.add_child(_part_icon(id, k == sel))
+			var l := GCUi.label("%s  ×%d   (%s)" % [GCParts.display_name(id), int(lager[id]), GCParts.size_text(id)], 19,
 				GCUi.TEXT if k == sel else GCUi.DIM)
-			_lager_box.add_child(l)
+			l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			row.add_child(l)
+			_lager_box.add_child(row)
 
 	# Werte, daneben die Vorschau: was ändert das Teil am Cursor beim Einbauen?
 	var st := design.stats()
