@@ -25,6 +25,9 @@ const ROW_H := 66.0
 const ROW_W := 560.0
 
 const UPDATE_TEXT := "Jetzt nach Updates suchen"
+const TABS := ["Info", "Ton"]
+const VOLUME_ROWS := [["musik", "Musik"], ["effekte", "Effekte"]]
+const MUSIC := "music_hub"
 
 ## Eigene Spiele, Reihenfolge = Menüreihenfolge. Eintrag: {"name": "...", "scene": "res://..."}
 var games: Array[Dictionary] = [
@@ -42,6 +45,20 @@ var menu_highlight: Panel
 
 var options_root: Control
 var update_label: Label
+var options_tab := 0     ## 0 = Info, 1 = Ton
+var options_focus := 1   ## 0 = Reiterleiste, ab 1 = Zeilen des Reiters
+var tab_labels: Array[Label] = []
+var tab_x: Array[float] = []
+var tab_underline: ColorRect
+var tab_highlight: Panel
+var row_highlight: Panel
+var info_page: Control
+var sound_page: Control
+var volume_widgets: Array[Dictionary] = []
+var options_tween: Tween
+var hold_h := 0
+var hold_h_time := 0.0
+var hold_h_next := 0.0
 var about_root: Control
 
 var hint_accept: Control
@@ -57,7 +74,7 @@ var leaving := false
 func _ready() -> void:
 	# Spiele schalten den Stromsparmodus ab; zurück im Menü gilt er wieder.
 	OS.low_processor_usage_mode = true
-	StonehubSound.stop_music(0.3)
+	StonehubSound.music(MUSIC, 1.5)
 	_setup_input()
 	version = _detect_version()
 	_build_menu()
@@ -109,6 +126,30 @@ func _process(delta: float) -> void:
 			_move(dir)
 			hold_next += REPEAT_RATE
 
+	# Waagerecht (Reiter, Lautstärke) – nur in den Optionen, ebenfalls mit Wiederholung
+	var hdir := 0
+	if screen == "options":
+		var l := Input.is_action_pressed("sh_left")
+		var r := Input.is_action_pressed("sh_right")
+		if l != r:
+			hdir = -1 if l else 1
+	if hdir != hold_h:
+		hold_h = hdir
+		hold_h_time = 0.0
+		hold_h_next = REPEAT_DELAY
+		if hdir != 0:
+			_option_horizontal(hdir)
+	elif hdir != 0:
+		hold_h_time += delta
+		while hold_h_time >= hold_h_next:
+			_option_horizontal(hdir)
+			hold_h_next += REPEAT_RATE
+	if screen == "options":
+		if Input.is_action_just_pressed("sh_tab_prev"):
+			_option_set_tab(options_tab - 1, true)
+		elif Input.is_action_just_pressed("sh_tab_next"):
+			_option_set_tab(options_tab + 1, true)
+
 	if Input.is_action_just_pressed("sh_accept"):
 		_accept()
 	elif Input.is_action_just_pressed("sh_back"):
@@ -116,6 +157,9 @@ func _process(delta: float) -> void:
 
 
 func _move(dir: int) -> void:
+	if screen == "options":
+		_option_move(dir)
+		return
 	if screen != "menu":
 		return
 	var new_index := clampi(menu_index + dir, 0, menu_items.size() - 1)
@@ -137,8 +181,13 @@ func _accept() -> void:
 			elif menu_index < games.size():
 				get_tree().change_scene_to_file(games[menu_index]["scene"])
 		"options":
-			StonehubSound.play("hub_accept")
-			_request_update_check()
+			if options_tab == 0 and options_focus == 1:
+				StonehubSound.play("hub_accept")
+				_request_update_check()
+			elif options_focus == 0:
+				options_focus = 1  # A auf der Reiterleiste: in den Reiter hinein
+				StonehubSound.play("hub_move")
+				_update_options(true)
 
 
 func _back() -> void:
@@ -158,6 +207,10 @@ func _show(name: String) -> void:
 	hint_back.visible = name != "menu"
 	if name == "options":
 		update_label.text = UPDATE_TEXT
+		options_tab = 0
+		options_focus = 1
+		_refresh_volume()
+		_update_options(false)
 
 
 func _full_rect() -> Control:
@@ -224,15 +277,29 @@ func _build_options() -> void:
 	options_root = _full_rect()
 	_build_header(options_root, "Optionen", "Einstellungen und Informationen")
 
-	# Reiter – „Info“ ist immer der erste.
-	_place(options_root, StonehubStyle.make_label("Info", 28), Vector2(LEFT, 196))
-	var underline := ColorRect.new()
-	underline.color = StonehubStyle.ACCENT
-	_place(options_root, underline, Vector2(LEFT, 238), Vector2(56, 3))
+	# Reiter – „Info“ ist immer der erste. Wechsel mit L1/R1 oder links/rechts auf der Reiterleiste.
+	tab_highlight = StonehubStyle.make_highlight()
+	_place(options_root, tab_highlight, Vector2(LEFT - 12, 190), Vector2(100, 46))
+	var x := LEFT
+	for i in TABS.size():
+		var l := StonehubStyle.make_label(TABS[i], 28)
+		_place(options_root, l, Vector2(x, 196))
+		tab_labels.append(l)
+		tab_x.append(x)
+		x += l.get_minimum_size().x + 48.0
+	tab_underline = ColorRect.new()
+	tab_underline.color = StonehubStyle.ACCENT
+	_place(options_root, tab_underline, Vector2(LEFT, 238), Vector2(56, 3))
 
 	var panel := StonehubStyle.make_panel()
 	_place(options_root, panel, Vector2(LEFT, 262), Vector2(1040, 330))
 
+	row_highlight = StonehubStyle.make_highlight()
+	_place(options_root, row_highlight, Vector2(LEFT + 20, 500), Vector2(640, ROW_H - 6))
+
+	# Reiter „Info“
+	info_page = _full_rect()
+	options_root.add_child(info_page)
 	var rows := [
 		["Installierte Version", version],
 		["Engine", "Godot " + Engine.get_version_info()["string"]],
@@ -240,17 +307,113 @@ func _build_options() -> void:
 	]
 	for i in rows.size():
 		var y := 290.0 + i * 52.0
-		_place(options_root, StonehubStyle.make_label(rows[i][0], 24, StonehubStyle.TEXT_DIM), Vector2(LEFT + 32, y))
+		_place(info_page, StonehubStyle.make_label(rows[i][0], 24, StonehubStyle.TEXT_DIM), Vector2(LEFT + 32, y))
 		var value := StonehubStyle.make_label(rows[i][1], 24)
 		value.clip_text = true
 		value.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		_place(options_root, value, Vector2(LEFT + 330, y), Vector2(690, 34))
-
-	var hl := StonehubStyle.make_highlight()
-	_place(options_root, hl, Vector2(LEFT + 20, 500), Vector2(640, ROW_H - 6))
+		_place(info_page, value, Vector2(LEFT + 330, y), Vector2(690, 34))
 	update_label = StonehubStyle.make_label(UPDATE_TEXT, 28)
 	update_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_place(options_root, update_label, Vector2(LEFT + 52, 500), Vector2(600, ROW_H - 6))
+	_place(info_page, update_label, Vector2(LEFT + 52, 500), Vector2(600, ROW_H - 6))
+
+	# Reiter „Ton“
+	sound_page = _full_rect()
+	options_root.add_child(sound_page)
+	for i in VOLUME_ROWS.size():
+		var y := 300.0 + i * 76.0
+		var name_l := StonehubStyle.make_label(VOLUME_ROWS[i][1], 28)
+		name_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_place(sound_page, name_l, Vector2(LEFT + 52, y), Vector2(240, ROW_H - 6))
+		var bar := StonehubStyle.make_progress_bar()
+		_place(sound_page, bar, Vector2(LEFT + 330, y + 22), Vector2(520, 16))
+		var value_l := StonehubStyle.make_label("", 28)
+		value_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		value_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		_place(sound_page, value_l, Vector2(LEFT + 870, y), Vector2(80, ROW_H - 6))
+		volume_widgets.append({"key": VOLUME_ROWS[i][0], "name": name_l, "bar": bar, "value": value_l})
+	_place(sound_page, StonehubStyle.make_label("Links/rechts: Lautstärke ändern  ·  L1/R1: Reiter wechseln", 20, StonehubStyle.TEXT_DIM),
+		Vector2(LEFT + 52, 540))
+	_refresh_volume()
+
+
+## Zeilen des aktuellen Reiters (ohne die Reiterleiste).
+func _option_rows() -> int:
+	return 1 if options_tab == 0 else VOLUME_ROWS.size()
+
+
+func _option_row_y(row: int) -> float:
+	return 500.0 if options_tab == 0 else 300.0 + (row - 1) * 76.0
+
+
+func _option_move(dir: int) -> void:
+	var n := clampi(options_focus + dir, 0, _option_rows())
+	if n != options_focus:
+		options_focus = n
+		StonehubSound.play("hub_move")
+		_update_options(true)
+
+
+func _option_horizontal(dir: int) -> void:
+	if options_focus == 0:
+		_option_set_tab(options_tab + dir, false)
+	elif options_tab == 1:
+		var key: String = VOLUME_ROWS[options_focus - 1][0]
+		var old := StonehubSound.get_volume(key)
+		var level := clampi(old + dir, 0, StonehubSound.VOLUME_STEPS)
+		if level != old:
+			StonehubSound.set_volume(key, level)
+			_refresh_volume()
+			StonehubSound.play("hub_move")  # hörbare Vorschau (Effekte-Lautstärke)
+
+
+func _option_set_tab(tab: int, keep_row: bool) -> void:
+	tab = clampi(tab, 0, TABS.size() - 1)
+	if tab == options_tab:
+		return
+	options_tab = tab
+	if keep_row:
+		options_focus = mini(maxi(options_focus, 1), _option_rows())
+	StonehubSound.play("hub_move")
+	_update_options(true)
+
+
+func _update_options(animate: bool) -> void:
+	info_page.visible = options_tab == 0
+	sound_page.visible = options_tab == 1
+	for i in tab_labels.size():
+		tab_labels[i].add_theme_color_override("font_color", StonehubStyle.TEXT if i == options_tab else StonehubStyle.TEXT_DIM)
+	var ul_pos := Vector2(tab_x[options_tab], 238)
+	var ul_size := Vector2(tab_labels[options_tab].get_minimum_size().x, 3)
+	tab_highlight.visible = options_focus == 0
+	tab_highlight.position = Vector2(tab_x[options_tab] - 16, 190)
+	tab_highlight.size = Vector2(ul_size.x + 32, 46)
+	row_highlight.visible = options_focus > 0
+	var row_w := 640.0 if options_tab == 0 else 940.0
+	var row_pos := Vector2(LEFT + 20, _option_row_y(maxi(options_focus, 1)))
+	for w: Dictionary in volume_widgets:
+		var sel := options_tab == 1 and options_focus - 1 == volume_widgets.find(w)
+		w["name"].add_theme_color_override("font_color", StonehubStyle.TEXT if sel else StonehubStyle.TEXT_DIM)
+		w["value"].add_theme_color_override("font_color", StonehubStyle.TEXT if sel else StonehubStyle.TEXT_DIM)
+	if options_tween:
+		options_tween.kill()
+	if animate:
+		options_tween = create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		options_tween.tween_property(tab_underline, "position", ul_pos, ANIM_TIME)
+		options_tween.tween_property(tab_underline, "size", ul_size, ANIM_TIME)
+		options_tween.tween_property(row_highlight, "position", row_pos, ANIM_TIME)
+		options_tween.tween_property(row_highlight, "size", Vector2(row_w, ROW_H - 6), ANIM_TIME)
+	else:
+		tab_underline.position = ul_pos
+		tab_underline.size = ul_size
+		row_highlight.position = row_pos
+		row_highlight.size = Vector2(row_w, ROW_H - 6)
+
+
+func _refresh_volume() -> void:
+	for w: Dictionary in volume_widgets:
+		var level := StonehubSound.get_volume(w["key"])
+		w["bar"].value = float(level) / StonehubSound.VOLUME_STEPS
+		w["value"].text = "Aus" if level == 0 else str(level)
 
 
 func _build_about() -> void:

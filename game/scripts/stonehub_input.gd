@@ -2,14 +2,19 @@ class_name StonehubInput
 extends RefCounted
 ## Gemeinsame Eingabe-Aktionen für Hauptmenü und Spiele.
 ##
-## Menü (überall gleich): sh_up, sh_down, sh_accept, sh_back
-##   Steuerkreuz / linker Stick, A = Auswählen, B = Zurück; Tastatur: Pfeile/WASD, Enter/Leertaste, Esc
+## Menü (überall gleich): sh_up, sh_down, sh_left, sh_right, sh_accept, sh_back, sh_tab_prev, sh_tab_next
+##   Steuerkreuz / linker Stick, A = Auswählen, B = Zurück, L1/R1 = Reiter wechseln
+##   Tastatur: Pfeile/WASD, Enter/Leertaste, Esc, Q/E
 ## Die Aktionen werden zur Laufzeit angelegt, damit jede Szene auch einzeln startbar ist.
 
 
 static func ensure_menu_actions() -> void:
 	add("sh_up", [key(KEY_UP), key(KEY_W), joy_button(JOY_BUTTON_DPAD_UP), joy_axis(JOY_AXIS_LEFT_Y, -1.0)])
 	add("sh_down", [key(KEY_DOWN), key(KEY_S), joy_button(JOY_BUTTON_DPAD_DOWN), joy_axis(JOY_AXIS_LEFT_Y, 1.0)])
+	add("sh_left", [key(KEY_LEFT), key(KEY_A), joy_button(JOY_BUTTON_DPAD_LEFT), joy_axis(JOY_AXIS_LEFT_X, -1.0)])
+	add("sh_right", [key(KEY_RIGHT), key(KEY_D), joy_button(JOY_BUTTON_DPAD_RIGHT), joy_axis(JOY_AXIS_LEFT_X, 1.0)])
+	add("sh_tab_prev", [key(KEY_Q), joy_button(JOY_BUTTON_LEFT_SHOULDER)])
+	add("sh_tab_next", [key(KEY_E), joy_button(JOY_BUTTON_RIGHT_SHOULDER)])
 	add("sh_accept", [key(KEY_ENTER), key(KEY_KP_ENTER), key(KEY_SPACE), joy_button(JOY_BUTTON_A)])
 	add("sh_back", [key(KEY_ESCAPE), key(KEY_BACKSPACE), joy_button(JOY_BUTTON_B)])
 

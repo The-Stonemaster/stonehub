@@ -6,11 +6,20 @@ extends Node
 ## Benutzung von überall:  StonehubSound.play("hub_move")   StonehubSound.music("music_bodenlos")
 ## Klänge liegen als WAV in res://audio/ (erzeugt von tools/make_audio.py).
 ## Ohne Autoload (z. B. in Tests) tun die Aufrufe einfach nichts.
+##
+## Lautstärke: zwei Busse „Musik“ und „Effekte“, je Stufe 0–10 (Optionen → Ton),
+## gespeichert in user://einstellungen.cfg. 0 = stumm.
 
 const POOL_SIZE := 8
 const SFX_DB := -2.0
 const MUSIC_DB := -9.0
 const MUSIC_DIM_DB := -8.0  ## zusätzlich leiser, z. B. in der Pause
+const SETTINGS_FILE := "user://einstellungen.cfg"
+const VOLUME_STEPS := 10
+const VOLUME_DEFAULT := {"musik": 7, "effekte": 8}
+const BUS := {"musik": "Musik", "effekte": "Effekte"}
+
+var volume := VOLUME_DEFAULT.duplicate()
 
 var _pool: Array[AudioStreamPlayer] = []
 var _next := 0
@@ -22,12 +31,22 @@ var _cache := {}
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	for key: String in BUS:
+		if AudioServer.get_bus_index(BUS[key]) == -1:
+			AudioServer.add_bus()
+			var idx := AudioServer.bus_count - 1
+			AudioServer.set_bus_name(idx, BUS[key])
+			AudioServer.set_bus_send(idx, "Master")
 	for i in POOL_SIZE:
 		var p := AudioStreamPlayer.new()
+		p.bus = BUS["effekte"]
 		add_child(p)
 		_pool.append(p)
 	_music = AudioStreamPlayer.new()
+	_music.bus = BUS["musik"]
 	add_child(_music)
+	_load_settings()
+	_apply_volume()
 
 
 # --- Statische Kurzformen ------------------------------------------------------------
@@ -61,6 +80,20 @@ static func dim_music(dim: bool) -> void:
 	var s := _inst()
 	if s and s._music.playing:
 		s._fade_music(MUSIC_DB + (MUSIC_DIM_DB if dim else 0.0), 0.2)
+
+
+## Lautstärke-Stufe 0–10 für "musik" oder "effekte".
+static func get_volume(key: String) -> int:
+	var s := _inst()
+	return s.volume[key] if s else VOLUME_DEFAULT[key]
+
+
+static func set_volume(key: String, level: int) -> void:
+	var s := _inst()
+	if s:
+		s.volume[key] = clampi(level, 0, VOLUME_STEPS)
+		s._apply_volume()
+		s._save_settings()
 
 
 # --- Umsetzung ------------------------------------------------------------------------
@@ -128,3 +161,28 @@ func _fade_music(db: float, time: float) -> void:
 		_music_tween.kill()
 	_music_tween = create_tween()
 	_music_tween.tween_property(_music, "volume_db", db, time)
+
+
+## Stufe → Dezibel mit quadratischer Kurve (fühlt sich gleichmäßiger an als linear): 5 ≈ −12 dB.
+func _apply_volume() -> void:
+	for key: String in BUS:
+		var idx := AudioServer.get_bus_index(BUS[key])
+		var lin := float(volume[key]) / VOLUME_STEPS
+		AudioServer.set_bus_mute(idx, volume[key] <= 0)
+		AudioServer.set_bus_volume_db(idx, linear_to_db(maxf(lin * lin, 0.0001)))
+
+
+func _load_settings() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(SETTINGS_FILE) != OK:
+		return
+	for key: String in BUS:
+		volume[key] = clampi(int(cfg.get_value("ton", key, VOLUME_DEFAULT[key])), 0, VOLUME_STEPS)
+
+
+func _save_settings() -> void:
+	var cfg := ConfigFile.new()
+	cfg.load(SETTINGS_FILE)  # andere Abschnitte behalten
+	for key: String in BUS:
+		cfg.set_value("ton", key, volume[key])
+	cfg.save(SETTINGS_FILE)

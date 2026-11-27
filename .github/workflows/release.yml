@@ -73,6 +73,7 @@ jobs:
         run: |
           G="$HOME/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64"
           "$G" --headless --path game --import > /dev/null 2>&1 || true
+          "$G" --headless --path game --script ../tests/test_hub.gd
           "$G" --headless --path game --script ../tests/test_bodenlos.gd
 
       - name: Bauen

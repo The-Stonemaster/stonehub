@@ -11,6 +11,7 @@ Stil:
   bl_menu_*   Bodenlos-Menüs – 8-Bit-Rechteck-Blips
   bl_*        Bodenlos im Spiel – Chiptune-Effekte
   music_bodenlos  Hintergrundmusik Bodenlos (Schleife)
+  music_hub       ruhige Hintergrundmusik Hauptmenü (Schleife, nahtlos)
 """
 import math
 import random
@@ -257,9 +258,65 @@ def bl_music():
     save("music_bodenlos", track, peak=0.8)
 
 
+# --- Hauptmenü: Musik --------------------------------------------------------------------
+
+def hub_music():
+    """Ruhige Schleife: weiche Akkordflächen, Arpeggio mit Echo, runder Bass. Ohne Schlagzeug.
+    Ausklänge über das Ende hinaus werden an den Anfang gelegt → nahtlose Schleife."""
+    bpm = 72
+    beat = 60 / bpm
+    bars = 8
+    total = int(bars * 4 * beat * RATE)
+    track = [0.0] * total
+
+    def put(samples, at, vol=1.0):
+        s0 = int(at * RATE)
+        for i, v in enumerate(samples):
+            track[(s0 + i) % total] += v * vol
+
+    def pad(dur, freq, vol):
+        """Weiche Fläche: Sinus + leiser, minimal verstimmter Dreieck, langsamer Ein- und Ausklang."""
+        n = int(dur * RATE)
+        out = []
+        ph1 = ph2 = 0.0
+        for i in range(n):
+            t = i / RATE
+            ph1 += freq / RATE
+            ph2 += freq * 1.004 / RATE
+            env = min(1.0, t / 1.2) * min(1.0, (dur - t) / 1.5)
+            out.append((osc("sine", ph1) * 0.75 + osc("triangle", ph2) * 0.25) * env * vol)
+        return out
+
+    # Fmaj7 – Em7 – Dm7 – Cmaj7, zweimal (zweite Runde mit anderem Arpeggio-Muster)
+    chords = [
+        (53, [65, 69, 72, 76]),   # Fmaj7
+        (52, [64, 67, 71, 74]),   # Em7
+        (50, [62, 65, 69, 72]),   # Dm7
+        (48, [64, 67, 71, 72]),   # Cmaj7
+    ] * 2
+    bar_len = 4 * beat
+    for b, (root, ch) in enumerate(chords):
+        at = b * bar_len
+        for n in ch[:3]:
+            put(pad(bar_len + 1.6, midi(n), 0.07), at)
+        put(tone(bar_len * 0.95, midi(root - 12), kind="sine", vol=0.32, attack=0.04, decay=1.6), at)
+        put(tone(bar_len * 0.45, midi(root - 12), kind="sine", vol=0.18, attack=0.04, decay=0.8), at + 2.5 * beat)
+        # Arpeggio in Achteln, mit zwei Echos (punktierte Achtel)
+        pattern = [0, 1, 2, 3, 2, 1, 2, 3] if b < 4 else [3, 2, 1, 2, 0, 2, 3, 1]
+        for k, idx in enumerate(pattern):
+            note = ch[idx] + 12
+            at_n = at + k * beat / 2
+            blip = tone(0.9, midi(note), kind="sine", vol=0.11, attack=0.005, decay=0.25)
+            put(blip, at_n)
+            put(blip, at_n + beat * 0.75, 0.45)
+            put(blip, at_n + beat * 1.5, 0.2)
+    save("music_hub", track, peak=0.6)
+
+
 if __name__ == "__main__":
     print(f"-> {OUT}")
     hub_sounds()
     bl_menu_sounds()
     bl_game_sounds()
     bl_music()
+    hub_music()
