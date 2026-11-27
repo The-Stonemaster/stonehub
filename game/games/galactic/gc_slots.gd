@@ -31,7 +31,7 @@ func setup() -> void:
 	add_child(GCUi.dim_rect())
 	var h := 150.0 + GCSave.SLOTS * ROW_H + 74.0
 	_panel = GCUi.panel(GCUi.BG_SOLID)
-	var pos := Vector2((1280 - W) / 2.0, (800 - h) / 2.0)
+	var pos := Vector2((1280 - W) / 2.0, (800 - h) / 2.0).round()
 	GCUi.place(self, _panel, pos, Vector2(W, h))
 	_title = GCUi.label("", 40, GCUi.TEXT)
 	GCUi.place(self, _title, pos + Vector2(36, 24))

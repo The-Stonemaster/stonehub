@@ -146,7 +146,7 @@ func set_prompt(text: String, key := "X") -> void:
 		_prompt_key.text = key
 		var w := clampf(_prompt.get_minimum_size().x + 80.0, 260.0, 900.0)
 		_prompt_panel.size.x = w
-		_prompt_panel.position.x = (1280.0 - w) / 2.0
+		_prompt_panel.position.x = roundf((1280.0 - w) / 2.0)  # ganze Pixel: Text bleibt scharf (kein Pixel-Snapping im Spiel)
 
 
 ## Kurze Meldung oben; gleiche Meldung wird höchstens alle 1,5 s wiederholt.
@@ -159,7 +159,7 @@ func toast(text: String, col := GCUi.TEXT) -> void:
 	_toast.text = text
 	_toast.add_theme_color_override("font_color", col)
 	_toast.reset_size()  # Pille passt sich dem Text an, bleibt mittig
-	_toast.position = Vector2((1280.0 - _toast.size.x) / 2.0, TOAST_Y)
+	_toast.position = Vector2(roundf((1280.0 - _toast.size.x) / 2.0), TOAST_Y)
 	if _toast_tween:
 		_toast_tween.kill()
 	_toast.modulate.a = 1.0

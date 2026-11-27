@@ -47,6 +47,12 @@ var seed_override := -1      ## feste Karte (Tests)
 
 func _ready() -> void:
 	OS.low_processor_usage_mode = false  # im Spiel wird jedes Bild gezeichnet (V-Sync begrenzt)
+	# Pixel-Snapping (Projekteinstellung, gedacht für Pixelgrafik wie Bodenlos) rundet jedes Teil,
+	# das Schiff und die Kamera einzeln auf ganze Pixel: Das Schiff springt dann gegen die Welt um
+	# 1 Pixel hin und her, die Welt scrollt ungleichmäßig, und beim Drehen wackeln die Teile
+	# gegeneinander. Galactic Crystal ist Vektorgrafik mit Drehung und Zoom → hier aus,
+	# beim Verlassen wieder auf den Projektwert (_exit_tree).
+	get_viewport().snap_2d_transforms_to_pixel = false
 	StonehubInput.ensure_menu_actions()
 	setup_input()
 	_imported = GCSave.import_legacy()
@@ -628,6 +634,11 @@ func to_main_menu() -> void:
 	set_physics_process(false)
 	StonehubSound.dim_music(false)
 	get_tree().change_scene_to_file(MAIN_MENU)
+
+
+func _exit_tree() -> void:
+	get_viewport().snap_2d_transforms_to_pixel = ProjectSettings.get_setting(
+		"rendering/2d/snap/snap_2d_transforms_to_pixel", true)
 
 
 func _notification(what: int) -> void:

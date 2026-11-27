@@ -208,8 +208,10 @@ func _test_world() -> void:
 
 func _test_flight() -> void:
 	print("Flug")
+	var project_snap: bool = ProjectSettings.get_setting("rendering/2d/snap/snap_2d_transforms_to_pixel")
 	var g := await _make_game()
 	var s: GCShip = g.ship
+	check(not root.snap_2d_transforms_to_pixel, "kein Pixel-Snapping im Spiel (Schiff und Welt würden um 1 Pixel springen)")
 	check(s.global_position == GCWorld.SPAWN_POINT and is_equal_approx(s.heading, -PI / 2), "Start in der Spawnzone, Blick nach oben")
 	s.set_design(_design_with([["cargo", 4, 4, 0]]))
 	check(s.cell_positions().size() == 4, "unverbundene Teile fliegen nicht mit (keine Kollision, kein Einsammeln)")
@@ -259,6 +261,7 @@ func _test_flight() -> void:
 	check(s.cargo == 10 and g.world.crystals_near(spot, 30.0) == 15, "Laderaum voll: Rest bleibt liegen")
 	check(g.hud.toast_text().begins_with("Laderaum voll"), "Hinweis „Laderaum voll“")
 	await _free_game(g)
+	check(root.snap_2d_transforms_to_pixel == project_snap, "Pixel-Snapping nach dem Verlassen wieder wie im Projekt (Bodenlos)")
 
 
 # --- Drohnen ------------------------------------------------------------------------

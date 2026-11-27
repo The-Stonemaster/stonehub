@@ -25,7 +25,7 @@ func setup(title: String, text: String, items: Array) -> void:
 	var text_h := 0.0 if text == "" else 70.0
 	var h := 120.0 + text_h + items.size() * ROW_H + 70.0
 	var p := GCUi.panel()
-	GCUi.place(self, p, Vector2((1280 - W) / 2.0, (800 - h) / 2.0), Vector2(W, h))
+	GCUi.place(self, p, Vector2((1280 - W) / 2.0, (800 - h) / 2.0).round(), Vector2(W, h))
 	var t := GCUi.label(title, 40, GCUi.TEXT)
 	GCUi.place(self, t, p.position + Vector2(36, 26))
 	if text != "":

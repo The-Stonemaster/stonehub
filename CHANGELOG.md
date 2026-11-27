@@ -3,6 +3,14 @@
 Ausführliches Protokoll mit Ursachen und Entscheidungen: Claude-Projekt „Vibedeck“,
 `dokumentation/entwicklungsprotokoll.md`.
 
+## v0.7.1 – 27.11.2026
+
+- **Galactic Crystal – Fix Zittern:** Das Schiff sprang beim Fliegen um 1 Pixel gegen die Welt hin
+  und her, die Welt scrollte ungleichmäßig (z. B. 2-2-1 Pixel je Bild) und beim Drehen wackelten die
+  Schiffsteile gegeneinander. Ursache war das Pixel-Snapping aus den Projekteinstellungen (für
+  Pixelgrafik wie Bodenlos gedacht), das Schiff, Teile und Kamera einzeln auf ganze Pixel rundet.
+  Galactic Crystal schaltet es jetzt ab und beim Verlassen wieder ein; Bodenlos bleibt unverändert
+
 ## v0.7.0 – 27.11.2026
 
 - **Galactic Crystal – Währung Kristalle:** statt Credits; ein eingesammelter Kristall bringt am
