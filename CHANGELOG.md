@@ -3,6 +3,22 @@
 Ausführliches Protokoll mit Ursachen und Entscheidungen: Claude-Projekt „Vibedeck“,
 `dokumentation/entwicklungsprotokoll.md`.
 
+## v0.5.0 – 27.11.2026
+
+- **Neues Spiel „Galactic Crystal“** (zweiter Eintrag im Hauptmenü):
+  modulares Raumschiff von oben, Kristalle farmen, verkaufen, Teile kaufen, umbauen
+- Steuerung „Drehen + Nachgleiten“, Boost mit A (begrenzt, Tanks verlängern),
+  frei drehbares Cockpit – Triebwerke wirken nur nach hinten
+- Feste Karte (9600 × 9600) mit drei Ringen: außen mehr Ertrag, zähere Vorkommen;
+  abgebaute Bäume und Felsen wachsen nach 45–90 s woanders im selben Ring nach
+- Drohnen bauen Felsen und Bäume ab; fliegt das Schiff zu weit weg, kehren sie
+  zurück (Fortschritt bleibt). Elemente sind vorbereitet (derzeit neutral)
+- Spawnzone mit Brunnen (Verkauf), Shop (13 Teile), Garage (Umbau auf 13 × 13 Raster
+  mit Lager) und Baustelle als Platzhalter; Gebäude haben Kollision
+- Eigene Klänge und Musik, Spielstand in `galactic_crystal.json`
+  (atomar gespeichert, unlesbarer Stand bleibt als `.kaputt`-Kopie erhalten)
+- Neuer Test `tests/test_galactic.gd` (99 Prüfungen), läuft in der Release-Automatik mit
+
 ## v0.4.1 – 27.11.2026
 
 - **Fix:** Die Optionen-Seiten „Info“ und „Ton“ lagen sichtbar über dem Hauptmenü

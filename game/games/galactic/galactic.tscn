@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://games/galactic/galactic.gd" id="1_galactic"]
+
+[node name="Galactic" type="Node"]
+script = ExtResource("1_galactic")

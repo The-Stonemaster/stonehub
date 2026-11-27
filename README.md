@@ -4,14 +4,15 @@ Eine Sammlung kleiner Spiele für das Steam Deck (OLED), gebaut mit Godot 4.7.2.
 Vorerst für den Eigengebrauch.
 
 Die Spezifikationen liegen im Claude-Projekt „Vibedeck“:
-`spezifikation/starter.md` (Starter / Auto-Update), `spezifikation/stonehub-technik.md` und
-`spezifikation/bodenlos.md` (Spiel Bodenlos).
+`spezifikation/starter.md` (Starter / Auto-Update), `spezifikation/stonehub-technik.md`,
+`spezifikation/bodenlos.md` (Spiel Bodenlos) und `spezifikation/galactic-crystal.md` (Spiel Galactic Crystal).
 
 ## Spiele
 
 | Spiel | Ordner | Kurz |
 |---|---|---|
 | Bodenlos | `game/games/bodenlos/` | 2D-Jump-&-Run ohne Gegner – Punkte für Aktionen in der Luft |
+| Galactic Crystal | `game/games/galactic/` | Modulares Raumschiff von oben: Kristalle farmen, verkaufen, Teile kaufen, umbauen |
 
 ## Aufbau
 
@@ -29,6 +30,7 @@ Die Spezifikationen liegen im Claude-Projekt „Vibedeck“:
 | `tests/test_starter.py` | Abnahme- und Randfalltests des Starters (ohne Bildschirm, lokale Test-Server) |
 | `tests/test_hub.gd` | Tests für das Hauptmenü (Reihenfolge, Optionen-Reiter, Lautstärke, Musik) |
 | `tests/test_bodenlos.gd` | Tests für Bodenlos (Bot spielt alle Level, Punkteregeln, Ablauf) |
+| `tests/test_galactic.gd` | Tests für Galactic Crystal (Bauregeln, Flug, Drohnen, Nachwachsen, Shop, Garage, Spielstand) |
 | `CHANGELOG.md` | Änderungen je Version |
 | `VERSION` | Version von Stonehub (Release-Tag `v<VERSION>`) |
 | `starter/VERSION` | Version des Starters |
@@ -40,6 +42,7 @@ GODOT=/pfad/zu/godot-4.7.2 tools/build.sh all
 python3 tests/test_starter.py
 $GODOT --headless --path game --script ../tests/test_hub.gd
 $GODOT --headless --path game --script ../tests/test_bodenlos.gd
+$GODOT --headless --path game --script ../tests/test_galactic.gd
 ```
 
 Voraussetzung: offizielle Linux-Export-Vorlagen 4.7.2 in

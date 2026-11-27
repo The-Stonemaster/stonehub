@@ -32,6 +32,7 @@ const MUSIC := "music_hub"
 ## Eigene Spiele, Reihenfolge = Menüreihenfolge. Eintrag: {"name": "...", "scene": "res://..."}
 var games: Array[Dictionary] = [
 	{"name": "Bodenlos", "scene": "res://games/bodenlos/bodenlos.tscn"},
+	{"name": "Galactic Crystal", "scene": "res://games/galactic/galactic.tscn"},
 ]
 
 var version := ""

@@ -12,6 +12,8 @@ Stil:
   bl_*        Bodenlos im Spiel – Chiptune-Effekte
   music_bodenlos  Hintergrundmusik Bodenlos (Schleife)
   music_hub       ruhige Hintergrundmusik Hauptmenü (Schleife, nahtlos)
+  gc_*            Galactic Crystal – weiche Weltraum-Klänge (Sinus/Dreieck, Rauschen)
+  music_galactic  Hintergrundmusik Galactic Crystal (schwebende Schleife, nahtlos)
 """
 import math
 import random
@@ -313,6 +315,93 @@ def hub_music():
     save("music_hub", track, peak=0.6)
 
 
+# --- Galactic Crystal ---------------------------------------------------------------------
+
+def gc_sounds():
+    save("gc_menu_move", tone(0.06, 1500, 1700, kind="sine", vol=0.3, decay=0.02))
+    save("gc_menu_accept", mix(tone(0.25, midi(84), kind="triangle", vol=0.3, decay=0.07),
+                               tone(0.25, midi(91), kind="sine", vol=0.2, decay=0.08), offsets=[0.0, 0.04]))
+    save("gc_menu_back", tone(0.12, 1100, 600, kind="sine", vol=0.32, decay=0.04))
+    save("gc_pickup", mix(tone(0.12, midi(96), kind="sine", vol=0.3, decay=0.035),
+                          tone(0.12, midi(103), kind="sine", vol=0.14, decay=0.03)))
+    save("gc_boost", mix(noise(0.5, vol=0.4, decay=0.2, lowpass=0.16),
+                         tone(0.45, 90, 240, kind="saw", vol=0.1, curve=0.5)))
+    save("gc_drone", concat(tone(0.06, midi(79), kind="square", duty=0.25, vol=0.14),
+                            tone(0.1, midi(86), kind="square", duty=0.25, vol=0.14, decay=0.05)))
+    save("gc_break", mix(noise(0.35, vol=0.45, decay=0.09, lowpass=0.3),
+                         tone(0.3, 220, 60, kind="triangle", vol=0.35, curve=0.6),
+                         concat(silence(0.06), *[tone(0.06, midi(n), kind="sine", vol=0.16, decay=0.03)
+                                                 for n in (91, 96, 100)])))
+    save("gc_sell", mix(concat(*[tone(0.05, midi(n), kind="sine", vol=0.25, decay=0.03) for n in (84, 88, 91, 96)],
+                               tone(0.32, midi(100), kind="sine", vol=0.25, decay=0.12)),
+                        noise(0.08, vol=0.12, decay=0.02, lowpass=0.9)))
+    save("gc_buy", mix(tone(0.2, midi(76), kind="triangle", vol=0.3, decay=0.07),
+                       tone(0.25, midi(83), kind="triangle", vol=0.28, decay=0.08), offsets=[0.0, 0.07]))
+    save("gc_place", mix(noise(0.05, vol=0.3, decay=0.012, lowpass=0.4),
+                         tone(0.08, 300, 180, kind="triangle", vol=0.35, decay=0.03)))
+    save("gc_rotate", tone(0.07, 600, 900, kind="triangle", vol=0.25, decay=0.03))
+    save("gc_remove", tone(0.1, 500, 250, kind="triangle", vol=0.3, decay=0.04))
+    save("gc_error", concat(tone(0.07, 200, kind="square", duty=0.5, vol=0.12), silence(0.02),
+                            tone(0.09, 160, kind="square", duty=0.5, vol=0.12)))
+
+
+def gc_music():
+    """Schwebende Weltraum-Schleife: Flächen, pulsierender Bass, Kristall-Glöckchen mit Echo.
+    Ausklänge über das Ende hinaus werden an den Anfang gelegt → nahtlose Schleife."""
+    bpm = 84
+    beat = 60 / bpm
+    bars = 8
+    total = int(bars * 4 * beat * RATE)
+    track = [0.0] * total
+
+    def put(samples, at, vol=1.0):
+        s0 = int(at * RATE)
+        for i, v in enumerate(samples):
+            track[(s0 + i) % total] += v * vol
+
+    def pad(dur, freq, vol):
+        n = int(dur * RATE)
+        out = []
+        ph1 = ph2 = 0.0
+        for i in range(n):
+            t = i / RATE
+            ph1 += freq / RATE
+            ph2 += freq * 1.006 / RATE
+            env = min(1.0, t / 1.6) * min(1.0, (dur - t) / 1.8)
+            wob = 1.0 + 0.15 * math.sin(2 * math.pi * 0.25 * t)
+            out.append((osc("sine", ph1) * 0.6 + osc("triangle", ph2) * 0.4) * env * vol * wob)
+        return out
+
+    # Dm9 – Bbmaj7 – Fmaj7 – C(add9), zweimal
+    chords = [
+        (50, [62, 65, 69, 76]),
+        (46, [62, 65, 69, 70]),
+        (53, [60, 65, 69, 72]),
+        (48, [60, 64, 67, 74]),
+    ] * 2
+    bar_len = 4 * beat
+    bells = [[2, 3, 1, 3, 2, 0, 3, 1], [3, 1, 2, 0, 3, 2, 1, 3]]
+    for b, (root, ch) in enumerate(chords):
+        at = b * bar_len
+        for n in ch[:3]:
+            put(pad(bar_len + 1.8, midi(n), 0.065), at)
+        for k in range(8):  # weicher Bass in Achteln
+            put(tone(beat * 0.45, midi(root - 12), kind="triangle", vol=0.2 if k % 2 == 0 else 0.11,
+                     attack=0.01, decay=0.18), at + k * beat / 2)
+        pattern = bells[b // 4]
+        for k, idx in enumerate(pattern):
+            if (k + b) % 3 == 2:
+                continue
+            note = ch[idx] + 12
+            t0 = at + k * beat / 2
+            bell = mix(tone(1.0, midi(note), kind="sine", vol=0.1, attack=0.003, decay=0.35),
+                       tone(1.0, midi(note) * 2.01, kind="sine", vol=0.03, attack=0.003, decay=0.18))
+            put(bell, t0)
+            put(bell, t0 + beat * 0.75, 0.4)
+            put(bell, t0 + beat * 1.5, 0.16)
+    save("music_galactic", track, peak=0.6)
+
+
 if __name__ == "__main__":
     print(f"-> {OUT}")
     hub_sounds()
@@ -320,3 +409,5 @@ if __name__ == "__main__":
     bl_game_sounds()
     bl_music()
     hub_music()
+    gc_sounds()
+    gc_music()
