@@ -3,6 +3,16 @@
 Ausführliches Protokoll mit Ursachen und Entscheidungen: Claude-Projekt „Vibedeck“,
 `dokumentation/entwicklungsprotokoll.md`.
 
+## v0.6.0 – 27.11.2026
+
+- **Galactic Crystal – Garage:** Vorschau vor dem Einbauen – neben den Werten steht, was das Teil
+  am Cursor ändert (z. B. „+25“ beim Laderaum); Hinweis, wenn es nicht passt, keine Verbindung
+  zum Kern hat, als Triebwerk nicht nach hinten zeigt oder ein Wert schon am Höchstwert ist
+- **Galactic Crystal – Flug:** Kleiner Pfeil am Bildschirmrand zeigt außerhalb der Spawnzone
+  die Richtung zurück (rückt an der Anzeige oben links vorbei)
+- Brunnen-Hinweis jetzt „4 Kristalle verkaufen (+40 Credits)“; Pfeil- und Dreieckszeichen ersetzt,
+  die in der eingebauten Schrift fehlen (wären nur über Systemschriften sichtbar gewesen)
+
 ## v0.5.0 – 27.11.2026
 
 - **Neues Spiel „Galactic Crystal“** (zweiter Eintrag im Hauptmenü):

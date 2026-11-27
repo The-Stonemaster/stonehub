@@ -1,6 +1,7 @@
 class_name GCHud
 extends Control
-## Anzeige im Flug: Credits, Laderaum, Boost, Drohnen, Interaktionshinweis, kurze Meldungen.
+## Anzeige im Flug: Credits, Laderaum, Boost, Drohnen, Interaktionshinweis, kurze Meldungen,
+## Pfeil am Bildschirmrand Richtung Spawnzone.
 
 var _credits: Label
 var _cargo_text: Label
@@ -14,8 +15,13 @@ var _toast: Label
 var _toast_tween: Tween
 var _toast_text := ""
 var _toast_ms := 0
+var _home: _HomeArrow
+var _home_label: Label
 
 const TOAST_Y := 212.0  ## unter der Anzeige oben links (endet bei 192)
+const SCREEN := Vector2(1280, 800)
+const ARROW_AREA := Rect2(44, 44, 1192, 646)  ## auf dessen Rand sitzt der Pfeil (unten frei für Hinweis und Tasten)
+const HUD_BOX := Rect2(0, 0, 372, 214)       ## Anzeige oben links – dort nie ein Pfeil
 
 
 func _ready() -> void:
@@ -103,6 +109,17 @@ func _ready() -> void:
 	GCUi.place(self, hints, Vector2(24, 760))
 	hints.modulate.a = 0.75
 
+	# Pfeil zur Spawnzone (unter den Meldungen, damit diese lesbar bleiben)
+	_home = _HomeArrow.new()
+	_home.visible = false
+	add_child(_home)
+	_home_label = GCUi.label("Spawn", 15, GCUi.ACCENT, 5)
+	_home_label.visible = false
+	add_child(_home_label)
+	_home_label.reset_size()
+	move_child(_home, _toast.get_index())
+	move_child(_home_label, _toast.get_index())
+
 
 func set_values(credits: int, cargo: int, capacity: int, boost: float, boost_max: float,
 		drones_free: int, drones_total: int) -> void:
@@ -153,6 +170,74 @@ func toast(text: String, col := GCUi.TEXT) -> void:
 
 func toast_text() -> String:
 	return _toast_text
+
+
+## Pfeil zur Spawnzone. target/origin: Bildschirmpositionen von Spawnzone und Schiff; show = false blendet aus.
+func set_home_arrow(show: bool, target := Vector2.ZERO, origin := SCREEN / 2.0) -> void:
+	if _home.visible != show:
+		_home.visible = show
+		_home_label.visible = show
+	if not show:
+		return
+	var p := edge_point(target, origin)
+	var dir := (target - p).normalized()
+	_home.position = p
+	_home.rotation = dir.angle()
+	_home_label.position = (p - dir * 34.0 - _home_label.size / 2.0).round()
+
+
+func home_arrow_visible() -> bool:
+	return _home.visible
+
+
+func home_arrow_pos() -> Vector2:
+	return _home.position
+
+
+func home_arrow_angle() -> float:
+	return _home.rotation
+
+
+## Punkt auf dem Rand von ARROW_AREA in Richtung target, vom Schiff (origin) aus gesehen;
+## landet er in der Anzeige oben links, rückt er auf derselben Kante daneben.
+static func edge_point(target: Vector2, origin: Vector2) -> Vector2:
+	var r := ARROW_AREA
+	var o := origin.clamp(r.position, r.end)
+	var d := target - o
+	if d.length_squared() < 1.0:
+		return o
+	var t := INF
+	if d.x > 0.0:
+		t = minf(t, (r.end.x - o.x) / d.x)
+	elif d.x < 0.0:
+		t = minf(t, (r.position.x - o.x) / d.x)
+	if d.y > 0.0:
+		t = minf(t, (r.end.y - o.y) / d.y)
+	elif d.y < 0.0:
+		t = minf(t, (r.position.y - o.y) / d.y)
+	var p := o + d * t
+	if HUD_BOX.has_point(p):
+		if p.y <= r.position.y + 0.5:
+			p.x = HUD_BOX.end.x + 14.0  # obere Kante: rechts neben die Anzeige
+		else:
+			p.y = HUD_BOX.end.y + 14.0  # linke Kante: unter die Anzeige
+	return p
+
+
+## Kleiner Pfeil, zeigt nach rechts (Drehung 0); die Spitze liegt knapp vor dem Ursprung.
+class _HomeArrow extends Control:
+	const PTS := [Vector2(6, 0), Vector2(-16, -13), Vector2(-10, 0), Vector2(-16, 13)]
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var pts := PackedVector2Array(PTS)
+		var shadow := PackedVector2Array()
+		for p in pts:
+			shadow.append(p + Vector2(2, 3))
+		GCArt.fill(self, shadow, Color(0, 0, 0, 0.35))
+		GCArt.shape(self, pts, GCUi.ACCENT, 2.5)
 
 
 class _CrystalIcon extends Control:

@@ -6,6 +6,7 @@ extends Control
 ## einbauen) · Y drehen · X ins Lager · L1/R1 Lager-Teil wählen · B zurück/verlassen.
 ## Beim Verlassen: genau ein Cockpit nötig; Teile ohne Verbindung zum Kern kommen (nach Rückfrage)
 ## ins Lager; der Laderaum darf nicht kleiner als die aktuelle Ladung werden.
+## Vorschau: Für das Teil am Cursor zeigt „WERTE“ vorab, was sich beim Einbauen ändert (+25 Laderaum …).
 
 signal finished(design: GCDesign, lager: Dictionary)
 
@@ -13,6 +14,17 @@ const CELL := 40.0
 const R := GCDesign.RADIUS
 const GRID_POS := Vector2(80, 140)
 const PANEL_X := 680.0
+## Werte-Anzeige: [Schlüssel, Name, Spalte, Zeile]. "load" ist die aktuelle Ladung (kein Bauwert).
+const STAT_ROWS := [
+	["cruise", "Reisetempo", 0, 0], ["boost_speed", "Boost-Tempo", 0, 1],
+	["boost_time", "Boost-Dauer", 0, 2], ["turn", "Wendigkeit", 0, 3],
+	["cargo", "Laderaum", 1, 0], ["load", "Ladung", 1, 1],
+	["drones", "Drohnen", 1, 2], ["thrusters_ok", "Triebwerke", 1, 3],
+]
+## je Spalte: [x, Versatz Wert, Breite Wert] – die Änderung steht rechts neben dem Wert
+const STAT_COLS := [[PANEL_X + 20.0, 120.0, 80.0], [PANEL_X + 296.0, 104.0, 70.0]]
+## Werte, deren Änderung die Vorschau zeigt
+const DELTA_KEYS := ["cruise", "boost_speed", "boost_time", "turn", "cargo", "drones", "thrusters_ok"]
 
 var active := false
 var design: GCDesign
@@ -27,8 +39,12 @@ var _grid: _Grid
 var _overlay: _Grid
 var _parts_layer: Control
 var _ghost: GCPartNode
+var preview_delta := {}  ## Vorschau: Schlüssel → Änderung beim Einbauen des Teils am Cursor
+
 var _lager_box: VBoxContainer
-var _stats: Label
+var _preview: Label      ## Hinweis zur Vorschau rechts neben „WERTE“
+var _stat_values := {}   ## Schlüssel → Label mit dem Wert
+var _stat_deltas := {}   ## Schlüssel → Label mit der Änderung
 var _warn: Label
 var _msg: Label
 var _msg_tween: Tween
@@ -73,8 +89,20 @@ func _ready() -> void:
 	var sp := GCUi.panel(Color(1, 1, 1, 0.04), Color(1, 1, 1, 0.1))
 	GCUi.place(self, sp, Vector2(PANEL_X, 444), Vector2(540, 222))
 	GCUi.place(self, GCUi.label("WERTE", 24, GCUi.ACCENT), Vector2(PANEL_X + 20, 454))
-	_stats = GCUi.label("", 19)
-	GCUi.place(self, _stats, Vector2(PANEL_X + 20, 488), Vector2(500, 170))
+	_preview = GCUi.label("", 16, GCUi.ACCENT)
+	_preview.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	GCUi.place(self, _preview, Vector2(PANEL_X + 130, 461), Vector2(390, 24))
+	for row in STAT_ROWS:
+		var col: Array = STAT_COLS[row[2]]
+		var y: float = 498.0 + row[3] * 38.0
+		GCUi.place(self, GCUi.label(row[1], 18, GCUi.DIM), Vector2(col[0], y))
+		var v := GCUi.label("", 19)
+		v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		GCUi.place(self, v, Vector2(col[0] + col[1], y - 1), Vector2(col[2], 26))
+		var dl := GCUi.label("", 19, GCUi.GOOD)
+		GCUi.place(self, dl, Vector2(col[0] + col[1] + col[2] + 6, y - 1), Vector2(64, 26))
+		_stat_values[row[0]] = v
+		_stat_deltas[row[0]] = dl
 	_warn = GCUi.label("", 18, GCUi.WARN)
 	_warn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	GCUi.place(self, _warn, Vector2(PANEL_X, 676), Vector2(540, 50))
@@ -357,21 +385,92 @@ func _refresh() -> void:
 		var first := clampi(sel - 4, 0, maxi(0, ids.size() - 8))
 		for k in range(first, mini(ids.size(), first + 8)):
 			var id := ids[k]
-			var mark := "▶ " if k == sel and held.is_empty() else "   "
+			var mark := "›  " if k == sel and held.is_empty() else "    "
 			var l := GCUi.label("%s%s  ×%d   (%s)" % [mark, GCParts.display_name(id), int(lager[id]), GCParts.size_text(id)], 19,
 				GCUi.TEXT if k == sel else GCUi.DIM)
 			_lager_box.add_child(l)
 
-	# Werte
+	# Werte, daneben die Vorschau: was ändert das Teil am Cursor beim Einbauen?
 	var st := design.stats()
-	_stats.text = "Reisetempo  %d   ·   Boost-Tempo  %d\nBoost-Dauer  %s s   ·   Wendigkeit  %d °/s\nLaderaum  %d  (geladen %d)   ·   Drohnen  %d\nTriebwerke wirksam  %d / %d" % [
-		int(st["cruise"]), int(st["boost_speed"]), str(snappedf(st["boost_time"], 0.1)).replace(".", ","),
-		int(st["turn"]), st["cargo"], cargo, st["drones"], st["thrusters_ok"], st["thrusters_all"]]
+	_update_preview(st, gid, grot, ganchor)
+	_set_stat("cruise", "%d" % int(st["cruise"]))
+	_set_stat("boost_speed", "%d" % int(st["boost_speed"]))
+	_set_stat("boost_time", "%s s" % _dec(st["boost_time"]))
+	_set_stat("turn", "%d °/s" % int(st["turn"]))
+	_set_stat("cargo", "%d" % st["cargo"])
+	_set_stat("load", "%d" % cargo, GCUi.BAD if cargo > int(st["cargo"]) else GCUi.TEXT)
+	_set_stat("drones", "%d" % st["drones"])
+	_set_stat("thrusters_ok", "%d / %d" % [st["thrusters_ok"], st["thrusters_all"]])
 	var w: Array[String] = design.problems()
 	w.append_array(design.warnings())
 	_warn.text = "\n".join(w)
 	_grid.queue_redraw()
 	_overlay.queue_redraw()
+
+
+## Vorschau berechnen: Teil gid probeweise an ganchor einbauen und die Werte vergleichen.
+func _update_preview(st: Dictionary, gid: String, grot: int, ganchor: Vector2i) -> void:
+	preview_delta = {}
+	var note := ""
+	var col := GCUi.ACCENT
+	if gid != "":
+		var pname := GCParts.display_name(gid)
+		if not design.can_place(gid, ganchor.x, ganchor.y, grot):
+			note = "%s passt hier nicht" % pname
+			col = GCUi.BAD
+		else:
+			var d2 := design.duplicate_design()
+			d2.place(gid, ganchor.x, ganchor.y, grot)
+			var st2 := d2.stats()
+			for k in DELTA_KEYS:
+				var diff := float(st2[k]) - float(st[k])
+				if absf(diff) > 0.001:
+					preview_delta[k] = diff
+			var i := d2.parts.size() - 1
+			if not d2.connected_indices().has(i):
+				note = "Ohne Verbindung zum Kern – keine Wirkung"
+				col = GCUi.WARN
+			elif GCParts.is_thruster(gid) and not d2.thruster_effective(d2.parts[i]):
+				note = "Zeigt nicht nach hinten – kein Schub"
+				col = GCUi.WARN
+			elif preview_delta.is_empty():
+				if _has_effect(gid):
+					note = "Schon am Höchstwert – keine Verbesserung"
+					col = GCUi.WARN
+				else:
+					note = "%s ändert keine Werte" % pname
+					col = GCUi.DIM
+			else:
+				note = "Vorschau: %s" % pname
+	_preview.text = note
+	_preview.add_theme_color_override("font_color", col)
+
+
+func _set_stat(key: String, value: String, col := GCUi.TEXT) -> void:
+	var v: Label = _stat_values[key]
+	v.text = value
+	v.add_theme_color_override("font_color", col)
+	var dl: Label = _stat_deltas[key]
+	if preview_delta.has(key):
+		var diff: float = preview_delta[key]
+		var amount := ("%s s" % _dec(absf(diff))) if key == "boost_time" else str(roundi(absf(diff)))
+		dl.text = ("+" if diff > 0.0 else "−") + amount
+		dl.add_theme_color_override("font_color", GCUi.GOOD if diff > 0.0 else GCUi.BAD)
+	else:
+		dl.text = ""
+
+
+## Hat das Teil überhaupt einen Wert (Wendigkeit, Laderaum, Drohnen, Boost, Schub)?
+static func _has_effect(id: String) -> bool:
+	for k in ["turn", "cargo", "drones", "boost", "thrust"]:
+		if GCParts.stat(id, k) != 0.0:
+			return true
+	return false
+
+
+## Eine Nachkommastelle mit Komma (3,0).
+static func _dec(v: float) -> String:
+	return ("%.1f" % v).replace(".", ",")
 
 
 class _Grid extends Control:

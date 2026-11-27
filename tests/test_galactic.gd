@@ -22,6 +22,7 @@ func _initialize() -> void:
 	await _test_regrow()
 	await _test_economy()
 	await _test_garage()
+	await _test_home_arrow()
 	_test_save()
 	_test_sounds()
 	_remove_save()
@@ -367,6 +368,37 @@ func _test_garage() -> void:
 	g.interact()
 	var ga: GCGarage = g.garage
 	check(g.state == g.State.GARAGE and ga.active, "X an der Garage öffnet den Umbau")
+
+	# Vorschau: was ändert das Teil am Cursor beim Einbauen?
+	ga.cursor = Vector2i(0, 1)
+	ga.sel = ga.lager_ids().find("cargo")
+	ga._refresh()
+	check(ga.preview_delta == {"cargo": 25.0} and ga._stat_deltas["cargo"].text == "+25"
+		and ga._stat_deltas["turn"].text == "", "Vorschau: Cargo-Behälter zeigt +25 beim Laderaum")
+	ga.cursor = Vector2i(5, 5)
+	ga._refresh()
+	check(ga.preview_delta.is_empty() and ga._preview.text.contains("Verbindung"), "Vorschau: ohne Verbindung keine Wirkung")
+	ga.cursor = Vector2i(0, 1)
+	ga.sel = ga.lager_ids().find("thr")
+	ga.place_rot = 0
+	ga._refresh()
+	check(ga.preview_delta == {"cruise": 12.0, "boost_speed": 55.0, "thrusters_ok": 1.0}
+		and ga._stat_deltas["boost_speed"].text == "+55", "Vorschau: Triebwerk nach hinten +12 Tempo, +55 Boost-Tempo")
+	ga.place_rot = 2
+	ga._refresh()
+	check(ga.preview_delta.is_empty() and ga._preview.text.contains("nicht nach hinten"), "Vorschau: falsch gedrehtes Triebwerk ohne Schub")
+	ga.place_rot = 0
+	ga.cursor = Vector2i(1, -1)
+	ga._refresh()
+	check(ga._preview.text.contains("passt hier nicht"), "Vorschau: Teil passt nicht")
+	ga.sel = ga.lager_ids().find("block")
+	ga.cursor = Vector2i(0, 1)
+	ga._refresh()
+	check(ga.preview_delta.is_empty() and ga._preview.text.contains("ändert keine Werte"), "Vorschau: Block ändert keine Werte")
+	ga.cursor = Vector2i(0, -1)
+	ga._refresh()
+	check(ga._preview.text == "" and ga.preview_delta.is_empty(), "Cursor auf einem Teil: keine Vorschau")
+
 	ga.cursor = Vector2i(0, 1)
 	ga.sel = ga.lager_ids().find("cargo")
 	ga.accept_action()
@@ -405,6 +437,41 @@ func _test_garage() -> void:
 	ga.place_rot = 0
 	ga.accept_action()
 	check(ga.try_leave(), "Cargo wieder eingebaut → Verlassen möglich")
+	await _free_game(g)
+
+
+# --- Pfeil zur Spawnzone --------------------------------------------------------------
+
+func _test_home_arrow() -> void:
+	print("Pfeil zur Spawnzone")
+	var g := await _make_game()
+	var s: GCShip = g.ship
+	g.step(DT, Vector2.ZERO, false)
+	check(not g.hud.home_arrow_visible(), "in der Spawnzone kein Pfeil")
+	var far := GCWorld.CENTER + Vector2(2000, 0)
+	g.world.clear_area(far, 400.0)
+	s.place(far)
+	g.step(DT, Vector2.ZERO, false)
+	check(g.hud.home_arrow_visible(), "außerhalb der Spawnzone: Pfeil sichtbar")
+	check(absf(wrapf(g.hud.home_arrow_angle() - PI, -PI, PI)) < 0.05 and g.hud.home_arrow_pos().x < 80.0,
+		"Pfeil sitzt am linken Rand und zeigt zur Spawnzone")
+	var diag := GCWorld.CENTER + Vector2(1500, 1500)
+	g.world.clear_area(diag, 400.0)
+	s.place(diag)
+	g.step(DT, Vector2.ZERO, false)
+	var p: Vector2 = g.hud.home_arrow_pos()
+	check(g.hud.home_arrow_visible() and not GCHud.HUD_BOX.has_point(p) and GCHud.ARROW_AREA.grow(1.0).has_point(p),
+		"Pfeil oben links rückt neben die Anzeige")
+	var corner := Vector2(GCWorld.SIZE - 250, GCWorld.SIZE - 250)
+	g.world.clear_area(corner, 300.0)
+	s.place(corner)
+	g.step(DT, Vector2.ZERO, false)
+	var want := (GCWorld.CENTER - corner).angle()
+	check(g.hud.home_arrow_visible() and absf(wrapf(g.hud.home_arrow_angle() - want, -PI, PI)) < 0.05
+		and g.to_screen(s.global_position).x > 700.0, "am Kartenrand (Kamera begrenzt) zeigt der Pfeil weiter richtig")
+	s.place(GCWorld.CENTER + Vector2(700, 0))
+	g.step(DT, Vector2.ZERO, false)
+	check(not g.hud.home_arrow_visible(), "zurück in der Spawnzone: Pfeil weg")
 	await _free_game(g)
 
 

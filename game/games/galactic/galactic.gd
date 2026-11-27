@@ -11,6 +11,7 @@ const CRYSTAL_VALUE := 10
 const DRONE_RANGE := 300.0   ## Vorkommen-Rand höchstens so weit vom Schiff entfernt
 const DRONE_LEASH := 360.0   ## weiter weg → Drohnen brechen ab
 const AUTOSAVE := 20.0
+const SCREEN := Vector2(1280, 800)
 
 enum State { FLY, SHOP, GARAGE, PAUSE }
 
@@ -400,10 +401,22 @@ func _update_camera(snap: bool) -> void:
 		camera.reset_physics_interpolation()
 
 
+## Mitte des sichtbaren Ausschnitts: Kameraposition, am Kartenrand begrenzt (wie die Camera2D-Grenzen).
+func view_center() -> Vector2:
+	var half := SCREEN / 2.0 / camera.zoom
+	return Vector2(clampf(camera.position.x, half.x, GCWorld.SIZE - half.x),
+		clampf(camera.position.y, half.y, GCWorld.SIZE - half.y))
+
+
 ## Sichtbarer Weltausschnitt (dort wächst nichts nach).
 func view_rect() -> Rect2:
-	var vs := Vector2(1280, 800) / camera.zoom
-	return Rect2(camera.position - vs / 2.0, vs)
+	var vs := SCREEN / camera.zoom
+	return Rect2(view_center() - vs / 2.0, vs)
+
+
+## Bildschirmposition eines Weltpunkts.
+func to_screen(world_pos: Vector2) -> Vector2:
+	return (world_pos - view_center()) * camera.zoom + SCREEN / 2.0
 
 
 func _update_hud() -> void:
@@ -413,7 +426,11 @@ func _update_hud() -> void:
 	if not b.is_empty():
 		match b["kind"]:
 			"fountain":
-				hud.set_prompt("Kristalle verkaufen (%d → %s Credits)" % [ship.cargo, GCUi.fmt(ship.cargo * CRYSTAL_VALUE)])
+				if ship.cargo > 0:
+					hud.set_prompt("%d Kristall%s verkaufen (+%s Credits)" % [ship.cargo, "e" if ship.cargo > 1 else "",
+						GCUi.fmt(ship.cargo * CRYSTAL_VALUE)])
+				else:
+					hud.set_prompt("Kristalle verkaufen")
 			"shop":
 				hud.set_prompt("Shop betreten")
 			"garage":
@@ -424,6 +441,10 @@ func _update_hud() -> void:
 		hud.set_prompt("Abbauen mit %d Drohne%s" % [free_drones(), "n" if free_drones() > 1 else ""])
 	else:
 		hud.set_prompt("")
+	# Pfeil zur Spawnzone: nur draußen und wenn ihre Mitte nicht im Bild ist
+	var home := to_screen(GCWorld.CENTER)
+	var outside := ship.global_position.distance_to(GCWorld.CENTER) > GCWorld.SPAWN_RADIUS
+	hud.set_home_arrow(outside and not GCHud.ARROW_AREA.has_point(home), home, to_screen(ship.global_position))
 
 
 func _layer(n: int) -> Control:
