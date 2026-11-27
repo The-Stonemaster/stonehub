@@ -2,7 +2,8 @@ extends SceneTree
 ## Tests für Galactic Crystal (ohne Bildschirm):
 ##   godot --headless --path game --script ../tests/test_galactic.gd
 ## Teile und Bauregeln, Karte, Flug (Drehen + Nachgleiten, Boost, Kollision), Einsammeln,
-## Drohnen (Abbau, Reichweite, Rückruf), Nachwachsen, Brunnen/Shop, Garage, Spielstand, Klänge.
+## Drohnen (Abbau, Reichweite, Rückruf), Nachwachsen, Brunnen/Shop, Garage, Speicherslots
+## (Format, Übernahme, Versionen), Startbildschirm und Pause-Menü, Klänge.
 
 const DT := 1.0 / 90.0
 
@@ -12,7 +13,8 @@ var checks := 0
 
 func _initialize() -> void:
 	await process_frame
-	GCSave.path = "user://test_galactic.json"
+	GCSave.dir = "user://test_galactic"
+	GCSave.legacy_path = "user://test_galactic_alt.json"
 	_remove_save()
 	_test_parts()
 	_test_design()
@@ -24,6 +26,7 @@ func _initialize() -> void:
 	await _test_garage()
 	await _test_home_arrow()
 	_test_save()
+	await _test_menus()
 	_test_sounds()
 	_remove_save()
 	print("")
@@ -41,7 +44,15 @@ func check(ok: bool, msg: String) -> void:
 
 
 func _remove_save() -> void:
-	for f in [GCSave.path, GCSave.path + ".tmp", GCSave.path + ".kaputt"]:
+	var files := []
+	for i in range(1, GCSave.SLOTS + 1):
+		files.append(GCSave.slot_path(i))
+	files.append(GCSave.legacy_path)
+	files.append(GCSave.legacy_path + ".uebernommen")
+	for f in files.duplicate():
+		files.append(f + ".tmp")
+		files.append(f + ".kaputt")
+	for f in files:
 		if FileAccess.file_exists(f):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(f))
 
@@ -54,6 +65,7 @@ func _make_game() -> Node:
 	root.add_child(g)
 	await process_frame
 	g.set_physics_process(false)  # Tests steuern selbst
+	g.current_slot = 1  # wie nach „Neues Spiel“ in Slot 1 (Testmodus überspringt den Startbildschirm)
 	return g
 
 
@@ -341,15 +353,21 @@ func _test_economy() -> void:
 	var g := await _make_game()
 	var s: GCShip = g.ship
 	s.place(g.world.building("fountain")["interact"] + Vector2(0, 120))
+	check(g.data["kristalle"] == 500, "Start mit 500 Kristallen")
+	check(g.hud._kristalle.text == "500 Kristalle", "Anzeige: Währung Kristalle")
+	check(GCParts.info("block")["price"] == 2 and GCParts.info("thr_l")["price"] == 65, "Preise in Kristallen (ein Zehntel)")
+	g.data["kristalle"] = 0
 	check(g.sell() == 0, "nichts geladen → nichts verkauft")
 	s.cargo = 7
+	g._update_hud()
+	check(g.hud._prompt.text.contains("7 Kristalle verkaufen (+7)"), "Hinweis am Brunnen: 7 Kristalle verkaufen (+7)")
 	g.interact()
-	check(g.data["credits"] == 70 and s.cargo == 0, "X am Brunnen verkauft (7 Kristalle = 70 Credits)")
-	check(GCSave.load_game()["credits"] == 70, "Verkauf wird gespeichert")
-	check(not g.buy("cargo"), "zu wenig Credits → kein Kauf")
+	check(g.data["kristalle"] == 7 and s.cargo == 0, "X am Brunnen verkauft (7 eingesammelte = 7 Kristalle)")
+	check(GCSave.load_slot(1)["kristalle"] == 7, "Verkauf wird gespeichert")
+	check(not g.buy("cargo"), "zu wenig Kristalle → kein Kauf")
 	check(not g.buy("core") and not g.buy("cockpit"), "Kern/Cockpit nicht kaufbar")
-	g.data["credits"] = 1000
-	check(g.buy("cargo") and g.data["credits"] == 910 and g.data["lager"]["cargo"] == 1, "Kauf landet im Lager")
+	g.data["kristalle"] = 1000
+	check(g.buy("cargo") and g.data["kristalle"] == 991 and g.data["lager"]["cargo"] == 1, "Kauf landet im Lager")
 	s.place(g.world.building("shop")["interact"])
 	g.interact()
 	check(g.state == g.State.SHOP and g.shop.visible, "X am Shop öffnet den Katalog")
@@ -426,7 +444,7 @@ func _test_garage() -> void:
 	check(g.state == g.State.FLY and not ga.active, "nach Bestätigung zurück im Flug")
 	check(g.ship.st["cargo"] == 35 and g.ship.st["thrusters_ok"] == 1, "neues Schiff: Laderaum 35, Triebwerk wirksam")
 	check(int(g.data["lager"].get("block", 0)) == 1, "Block liegt wieder im Lager")
-	check(GCDesign.from_array(GCSave.load_game()["ship"]).stats()["cargo"] == 35, "Umbau gespeichert")
+	check(GCDesign.from_array(GCSave.load_slot(1)["ship"]).stats()["cargo"] == 35, "Umbau gespeichert")
 
 	g.ship.cargo = 30
 	g.interact()
@@ -477,29 +495,226 @@ func _test_home_arrow() -> void:
 
 # --- Spielstand, Klänge ----------------------------------------------------------------
 
+func _write_json(path: String, content) -> void:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path.get_base_dir()))
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string(content if typeof(content) == TYPE_STRING else JSON.stringify(content))
+	f.close()
+
+
+func _read_json(path: String) -> Dictionary:
+	var v = JSON.parse_string(FileAccess.get_file_as_string(path))
+	return v if typeof(v) == TYPE_DICTIONARY else {}
+
+
 func _test_save() -> void:
-	print("Spielstand")
+	print("Speicherslots")
+	_remove_save()
 	var d := GCSave.defaults()
-	d["credits"] = 1234
-	d["lager"] = {"wing_m": 2, "core": 5, "quatsch": 1}
+	check(d["kristalle"] == 500 and d["version"] == GCSave.VERSION, "neuer Spielstand: 500 Kristalle, aktuelle Formatversion")
+	check(GCSave.latest_slot() == 0 and not GCSave.has_any(), "ohne Spielstände: kein neuester Slot")
+	for i in range(1, 4):
+		if GCSave.slot_info(i)["state"] != "leer":
+			check(false, "Slot %d sollte leer sein" % i)
+	d["kristalle"] = 1234
+	d["lager"] = {"wing_m": 2, "core": 5}
 	d["ship"] = _design_with([["tank", 0, 1, 0]]).to_array()
-	check(GCSave.save_game(d), "Speichern klappt")
-	var l := GCSave.load_game()
-	check(l["credits"] == 1234 and l["lager"] == {"wing_m": 2}, "Laden: Credits und gültiges Lager (Kern/Unbekanntes entfernt)")
+	check(GCSave.save_slot(2, d), "Speichern in Slot 2 klappt")
+	check(not GCSave.save_slot(0, d) and not GCSave.save_slot(4, d), "nur Slots 1 bis 3")
+	var info := GCSave.slot_info(2)
+	var name_ok := RegEx.create_from_string("^\\d\\d\\.\\d\\d\\.\\d{4} \\d\\d:\\d\\d$").search(str(info["name"])) != null
+	check(info["state"] == "ok" and name_ok, "Slot benannt nach Datum und Uhrzeit (%s)" % info["name"])
+	var now := Time.get_datetime_dict_from_system()
+	check(str(info["name"]).begins_with("%02d.%02d.%04d" % [now["day"], now["month"], now["year"]]), "Datum ist heute (Ortszeit)")
+	check(info["kristalle"] == 1234 and info["spielversion"] == GCSave.game_version(), "Slot-Info: Kristalle und Spielversion")
+	var l := GCSave.load_slot(2)
+	check(l["kristalle"] == 1234 and l["lager"] == {"wing_m": 2}, "Laden: Kristalle und gültiges Lager (Kern entfernt)")
 	check(is_equal_approx(GCDesign.from_array(l["ship"]).stats()["boost_time"], 3.0), "Laden: Schiff mit Boost-Tank")
-	var f := FileAccess.open(GCSave.path, FileAccess.WRITE)
-	f.store_string("{kaputt")
-	f.close()
-	check(GCSave.load_game()["credits"] == 0, "kaputter Spielstand → Neustart statt Absturz")
-	check(FileAccess.file_exists(GCSave.path + ".kaputt"), "kaputter Spielstand bleibt als Kopie erhalten")
-	f = FileAccess.open(GCSave.path, FileAccess.WRITE)
-	f.store_string(JSON.stringify({"credits": [1, 2], "cargo": "12", "lager": {"cargo": {"x": 1}, "block": -3, "tank": 2.0},
-		"stats": "nein", "ship": {"kaputt": true}}))
-	f.close()
-	var odd := GCSave.load_game()
-	check(odd["credits"] == 0 and odd["cargo"] == 12 and odd["lager"] == {"tank": 2}
-		and odd["stats"]["kristalle"] == 0 and GCDesign.from_array(odd["ship"]).problems().is_empty(),
+	check(GCSave.load_slot(1).is_empty() and GCSave.load_slot(3).is_empty(), "leere Slots laden nichts")
+	check(GCSave.latest_slot() == 2, "neuester Slot: 2")
+	# Älterer Stand in Slot 3
+	var older := GCSave.to_file(GCSave.defaults())
+	older["gespeichert_unix"] = 1000
+	older["gespeichert"] = "2026-01-05T08:03:00"
+	_write_json(GCSave.slot_path(3), older)
+	check(GCSave.slot_info(3)["name"] == "05.01.2026 08:03", "Anzeigename „05.01.2026 08:03“")
+	check(GCSave.latest_slot() == 2, "neuester Slot nach Zeitstempel, nicht nach Nummer")
+	check(GCSave.delete_slot(2) and GCSave.slot_info(2)["state"] == "leer", "Slot löschen")
+	check(not FileAccess.file_exists(GCSave.slot_path(2)), "gelöschter Slot: Datei weg")
+	check(not GCSave.delete_slot(2), "leeren Slot löschen: nichts passiert")
+	check(GCSave.latest_slot() == 3, "nach dem Löschen ist Slot 3 der neueste")
+
+	# Unlesbar
+	_write_json(GCSave.slot_path(1), "{kaputt")
+	check(GCSave.slot_info(1)["state"] == "kaputt", "unlesbarer Slot wird erkannt")
+	check(GCSave.load_slot(1).is_empty(), "unlesbarer Slot lädt nicht (kein Absturz)")
+	check(GCSave.save_slot(1, GCSave.defaults()) and GCSave.slot_info(1)["state"] == "ok", "unlesbaren Slot überschreiben")
+	check(FileAccess.file_exists(GCSave.slot_path(1) + ".kaputt"), "unlesbarer Stand bleibt als Kopie erhalten")
+	_write_json(GCSave.slot_path(1), {"version": 2, "kristalle": [1, 2], "cargo": "12",
+		"lager": {"cargo": {"x": 1}, "block": -3, "tank": 2.0}, "stats": "nein", "ship": {"kaputt": true}})
+	var odd := GCSave.load_slot(1)
+	check(odd["kristalle"] == 0 and odd["cargo"] == 12 and odd["lager"] == {"tank": 2}
+		and odd["stats"]["gesammelt"] == 0 and GCDesign.from_array(odd["ship"]).problems().is_empty(),
 		"falsche Datentypen im Spielstand werden abgefangen")
+
+	print("Spielstand aus älteren Versionen")
+	_remove_save()
+	var old_ship := _design_with([["cargo", 0, 1, 0]]).to_array()
+	_write_json(GCSave.legacy_path, {"version": 1, "credits": 1234, "cargo": 3, "lager": {"bay": 1},
+		"ship": old_ship, "stats": {"verdient": 5000, "kristalle": 42, "abgebaut": 3}})
+	check(GCSave.import_legacy() == 1, "alter Spielstand (0.5/0.6) wird in Slot 1 übernommen")
+	var mig := GCSave.load_slot(1)
+	check(mig["kristalle"] == 123, "Credits → Kristalle (÷ 10, gleicher Wert bei Preisen ÷ 10)")
+	check(mig["cargo"] == 3 and mig["lager"] == {"bay": 1} and GCDesign.from_array(mig["ship"]).stats()["cargo"] == 35,
+		"Ladung, Lager und Schiff übernommen")
+	check(mig["stats"]["verdient"] == 500 and mig["stats"]["gesammelt"] == 42 and mig["stats"]["abgebaut"] == 3
+		and not mig["stats"].has("kristalle"), "Statistik übernommen")
+	check(_read_json(GCSave.slot_path(1))["version"] == GCSave.VERSION and not _read_json(GCSave.slot_path(1)).has("credits"),
+		"Slot im aktuellen Format gespeichert")
+	check(GCSave.slot_info(1)["name"] != "Ohne Datum", "übernommener Stand hat Datum und Uhrzeit")
+	check(not FileAccess.file_exists(GCSave.legacy_path) and FileAccess.file_exists(GCSave.legacy_path + ".uebernommen"),
+		"alte Datei bleibt als .uebernommen erhalten")
+	_write_json(GCSave.legacy_path, {"version": 1, "credits": 50})
+	check(GCSave.import_legacy() == 0 and GCSave.load_slot(1)["kristalle"] == 123,
+		"keine Übernahme, wenn schon ein Slot belegt ist")
+	# Format-1-Inhalt direkt in einem Slot (z. B. von Hand kopiert) wird ebenfalls umgewandelt
+	_write_json(GCSave.slot_path(2), {"version": 1, "credits": 990})
+	check(GCSave.load_slot(2)["kristalle"] == 99, "Format 1 in einem Slot wird beim Laden umgewandelt")
+	_write_json(GCSave.slot_path(2), {"credits": 80})
+	check(GCSave.load_slot(2)["kristalle"] == 8, "ohne Versionsangabe gilt Format 1")
+
+	print("Spielstand aus neueren Versionen")
+	var ship_new := GCDesign.default_design().to_array()
+	ship_new.append({"id": "zukunftsteil", "x": 0, "y": 2, "rot": 0})
+	_write_json(GCSave.slot_path(3), {"version": 99, "kristalle": 77, "lager": {"block": 1, "zukunftsteil": 2},
+		"ship": ship_new, "stats": {"gesammelt": 5, "neue_statistik": 9}, "neues_feld": {"a": 1}})
+	var fut := GCSave.load_slot(3)
+	check(fut["kristalle"] == 77 and fut["lager"] == {"block": 1}, "neuere Version: Bekanntes wird geladen")
+	check(GCDesign.from_array(fut["ship"]).problems().is_empty(), "neuere Version: Schiff ohne unbekannte Teile spielbar")
+	fut["kristalle"] = 80
+	GCSave.save_slot(3, fut)
+	var raw := _read_json(GCSave.slot_path(3))
+	check(int(raw["version"]) == 99, "neuere Version behält ihre Versionsnummer")
+	check(raw.has("neues_feld") and int(raw["lager"].get("zukunftsteil", 0)) == 2 and int(raw["kristalle"]) == 80,
+		"unbekannte Felder und Teile im Lager bleiben erhalten")
+	var kept := false
+	for e in raw["ship"]:
+		if typeof(e) == TYPE_DICTIONARY and e.get("id", "") == "zukunftsteil":
+			kept = true
+	check(kept and int(raw["stats"].get("neue_statistik", 0)) == 9, "unbekannte Schiffsteile und Statistiken bleiben erhalten")
+	check(not raw.has("_extra") and not raw.has("_lager_extra") and not raw.has("_version"), "keine internen Felder in der Datei")
+	_remove_save()
+
+
+# --- Startbildschirm, Pause-Menü --------------------------------------------------------
+
+func _test_menus() -> void:
+	print("Startbildschirm und Pause-Menü")
+	var g := await _make_game()
+	g.current_slot = 0
+	g.open_title()
+	check(g.state == g.State.TITLE and not g.hud.visible and g.title_menu.visible, "Startbildschirm über der Spawnzone")
+	check(g._title_items == ["Neues Spiel", "Zurück zum Hauptmenü"], "ohne Spielstand: Neues Spiel, Zurück")
+	g._on_title_chosen(0)
+	check(g.slots.visible and g._slots_mode == "new" and not g.title_menu.visible, "Neues Spiel öffnet die Slot-Liste")
+	check(g.slots.index == 0, "Auswahl auf dem ersten freien Slot")
+	g._on_slots_back()
+	check(g.title_menu.visible and not g.slots.visible, "B in der Slot-Liste: zurück zum Startbildschirm")
+	g._on_title_chosen(0)
+	g._on_slot_chosen(2)
+	check(g.state == g.State.FLY and g.current_slot == 2 and g.hud.visible and not g.slots.visible,
+		"neues Spiel in Slot 2 startet den Flug")
+	check(GCSave.slot_info(2)["state"] == "ok" and GCSave.load_slot(2)["kristalle"] == 500,
+		"neues Spiel sofort gespeichert (500 Kristalle)")
+
+	g.data["kristalle"] = 600
+	g._dirty = true
+	g._autosave_t = g.AUTOSAVE
+	g.step(DT, Vector2.ZERO, false)
+	check(GCSave.load_slot(2)["kristalle"] == 600, "Autospeichern in den aktuellen Slot")
+
+	g._pause()
+	check(g.pause_menu._text.text.begins_with("Slot 2, zuletzt gespeichert"), "Pause zeigt den aktuellen Slot")
+	g._on_pause_chosen(1)
+	check(g.slots.visible and g._slots_mode == "save" and not g.pause_menu.visible, "Speichern öffnet die Slot-Liste")
+	check(g.slots.index == 1 and g.slots._rows[1]["tag"].text != "", "aktueller Slot ist vorausgewählt und markiert")
+	g._on_slot_chosen(1)
+	check(g.current_slot == 1 and GCSave.load_slot(1)["kristalle"] == 600, "Speichern in freien Slot 1")
+	check(g.pause_menu.active and g.pause_menu._text.text.begins_with("Gespeichert in Slot 1"),
+		"zurück im Pause-Menü mit Bestätigung")
+	g.data["kristalle"] = 650
+	g._on_pause_chosen(1)
+	g._on_slot_chosen(2)
+	check(g.confirm_menu != null and g.confirm_menu.visible and not g.slots.active, "belegten Slot überschreiben: Rückfrage")
+	check(g.confirm_menu.index == 0, "Rückfrage: „Nein“ vorausgewählt")
+	g.confirm_menu.chosen.emit(0)
+	check(GCSave.load_slot(2)["kristalle"] == 600 and g.slots.active and g.confirm_menu == null, "Nein: nichts überschrieben")
+	g._on_slot_chosen(2)
+	g.confirm_menu.chosen.emit(1)
+	check(GCSave.load_slot(2)["kristalle"] == 650 and g.current_slot == 2, "Ja: Slot 2 überschrieben und aktuell")
+
+	g._on_pause_chosen(2)
+	check(g._slots_mode == "load" and g.slots.visible, "Laden öffnet die Slot-Liste")
+	g._on_slot_chosen(3)
+	check(g.slots.visible and g.state == g.State.PAUSE, "leeren Slot laden: nichts passiert")
+	g.data["kristalle"] = 1
+	g._dirty = true
+	g.ship.place(GCWorld.SPAWN_POINT + Vector2(3000, 0))
+	g._on_slot_chosen(1)
+	check(g.state == g.State.FLY and g.current_slot == 1 and g.data["kristalle"] == 600, "Slot 1 geladen")
+	check(g.ship.global_position.distance_to(GCWorld.SPAWN_POINT) < 1.0, "nach dem Laden in der Spawnzone")
+	check(GCSave.load_slot(2)["kristalle"] == 1, "vorher wurde das laufende Spiel in seinen Slot gesichert")
+
+	g._pause()
+	g._on_pause_chosen(2)
+	g._on_slot_delete(3)
+	check(g.confirm_menu == null, "leeren Slot löschen: keine Rückfrage")
+	g._on_slot_delete(1)
+	check(g.confirm_menu != null and g.confirm_menu._rows[1].text == "Ja, löschen", "Löschen fragt nach")
+	g.confirm_menu.chosen.emit(1)
+	check(GCSave.slot_info(1)["state"] == "leer" and g.current_slot == 0, "aktuellen Slot gelöscht")
+	check(g.slots.visible and g.slots._rows[0]["name"].text == "Leer", "Slot-Liste zeigt „Leer“")
+	g._on_slots_back()
+	g._pause()
+	check(g.pause_menu._text.text == "Noch nicht gespeichert", "ohne Slot: „Noch nicht gespeichert“")
+	check(not g.save(), "ohne Slot kein Autospeichern")
+	g._on_pause_chosen(2)
+	g._on_slot_chosen(2)
+	check(g.confirm_menu != null and g.state == g.State.PAUSE, "Laden ohne gesicherten Stand fragt nach")
+	g.confirm_menu.chosen.emit(1)
+	check(g.state == g.State.FLY and g.current_slot == 2, "nach Ja geladen")
+
+	g.open_title()
+	check(g._title_items == ["Weiterspielen", "Neues Spiel", "Laden", "Zurück zum Hauptmenü"],
+		"mit Spielstand: Weiterspielen, Neues Spiel, Laden, Zurück")
+	check(g.title_menu._text.text.begins_with("Weiterspielen: Slot 2"), "Startbildschirm nennt den neuesten Slot")
+	g.data["kristalle"] = 5
+	g._on_title_chosen(0)
+	check(g.state == g.State.FLY and g.current_slot == 2 and g.data["kristalle"] == 1, "Weiterspielen lädt den neuesten Stand")
+	g.open_title()
+	g._on_title_chosen(1)
+	g._on_slot_chosen(2)
+	check(g.confirm_menu != null, "neues Spiel in belegtem Slot: Rückfrage")
+	g.confirm_menu.chosen.emit(1)
+	check(g.data["kristalle"] == 500 and GCSave.load_slot(2)["kristalle"] == 500 and g.state == g.State.FLY,
+		"nach Ja: neues Spiel ersetzt Slot 2")
+	await _free_game(g)
+
+	# Alter Spielstand beim Start übernommen
+	_remove_save()
+	_write_json(GCSave.legacy_path, {"version": 1, "credits": 300})
+	var g2: Node = load("res://games/galactic/galactic.tscn").instantiate()
+	g2._test_mode = true
+	g2.seed_override = 42
+	root.add_child(g2)
+	await process_frame
+	g2.set_physics_process(false)
+	g2.open_title()
+	check(g2._imported == 1 and g2.title_menu._text.text.contains("Slot 1"), "Startbildschirm meldet den übernommenen Stand")
+	g2._on_title_chosen(0)
+	check(g2.data["kristalle"] == 30 and g2.current_slot == 1, "übernommener Stand spielbar (300 Credits = 30 Kristalle)")
+	await _free_game(g2)
+	_remove_save()
 
 
 func _test_sounds() -> void:

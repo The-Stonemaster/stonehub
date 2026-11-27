@@ -3,6 +3,20 @@
 Ausführliches Protokoll mit Ursachen und Entscheidungen: Claude-Projekt „Vibedeck“,
 `dokumentation/entwicklungsprotokoll.md`.
 
+## v0.7.0 – 27.11.2026
+
+- **Galactic Crystal – Währung Kristalle:** statt Credits; ein eingesammelter Kristall bringt am
+  Brunnen 1 Kristall, alle Preise sind ein Zehntel (Block 2, Boost-Triebwerk groß 65).
+  Neue Spiele starten mit 500 Kristallen
+- **Galactic Crystal – drei Speicherslots:** Startbildschirm mit Weiterspielen (neuester Stand),
+  Neues Spiel, Laden; im Pause-Menü Speichern und Laden. Slots sind nach Datum und Uhrzeit
+  benannt und lassen sich mit X löschen; Überschreiben und Löschen fragen nach.
+  Automatisch gespeichert wird weiterhin, und zwar in den aktuellen Slot
+- **Versionsübergreifende Spielstände:** Jede Datei trägt ihre Formatversion, ältere Formate werden
+  beim Laden umgewandelt; Unbekanntes aus neueren Versionen bleibt beim Speichern erhalten
+- Der bisherige Spielstand (`galactic_crystal.json`) wird beim ersten Start in Slot 1 übernommen
+  (Credits ÷ 10, gleicher Wert); die alte Datei bleibt als `.uebernommen` liegen
+
 ## v0.6.0 – 27.11.2026
 
 - **Galactic Crystal – Garage:** Vorschau vor dem Einbauen – neben den Werten steht, was das Teil

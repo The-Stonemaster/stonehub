@@ -2,18 +2,18 @@ extends Node
 ## Galactic Crystal – Kristalle farmen, verkaufen, Teile kaufen, das beste Schiff bauen.
 ## Beschreibung: spezifikation/galactic-crystal.md (Projekt „Vibedeck“).
 ##
-## Ablauf: Spawnzone → hinausfliegen → lose Kristalle einsammeln / Vorkommen mit Drohnen abbauen →
+## Ablauf: Startbildschirm (Weiterspielen, Neues Spiel, Laden) → Spawnzone → hinausfliegen → lose Kristalle einsammeln / Vorkommen mit Drohnen abbauen →
 ## am Brunnen verkaufen → im Shop Teile kaufen → in der Garage umbauen.
 
 const MAIN_MENU := "res://main.tscn"
 const MUSIC := "music_galactic"
-const CRYSTAL_VALUE := 10
+const CRYSTAL_VALUE := 1     ## ein eingesammelter Kristall bringt am Brunnen so viele Kristalle
 const DRONE_RANGE := 300.0   ## Vorkommen-Rand höchstens so weit vom Schiff entfernt
 const DRONE_LEASH := 360.0   ## weiter weg → Drohnen brechen ab
 const AUTOSAVE := 20.0
 const SCREEN := Vector2(1280, 800)
 
-enum State { FLY, SHOP, GARAGE, PAUSE }
+enum State { TITLE, FLY, SHOP, GARAGE, PAUSE }
 
 var state := State.FLY
 var data := {}               ## Spielstand (siehe GCSave)
@@ -26,6 +26,16 @@ var marker: _Marker
 var shop: GCShop
 var garage: GCGarage
 var pause_menu: GCMenu
+var title_menu: GCMenu
+var slots: GCSlots
+var confirm_menu: GCMenu
+var current_slot := 0        ## Slot des laufenden Spielstands (0 = noch keiner, dann kein Autospeichern)
+var _slots_mode := ""        ## "new" | "load" | "save"
+var _slots_from := ""        ## "title" | "pause"
+var _title_items: Array = []
+var _imported := 0           ## Slot, in den ein alter Spielstand übernommen wurde
+var _menu_root: Control
+var _confirm_root: Control
 var _drone_layer: Node2D
 var _dirty := false
 var _autosave_t := 0.0
@@ -39,7 +49,8 @@ func _ready() -> void:
 	OS.low_processor_usage_mode = false  # im Spiel wird jedes Bild gezeichnet (V-Sync begrenzt)
 	StonehubInput.ensure_menu_actions()
 	setup_input()
-	data = GCSave.load_game()
+	_imported = GCSave.import_legacy()
+	data = GCSave.defaults()
 
 	world = GCWorld.new()
 	add_child(world)
@@ -78,15 +89,24 @@ func _ready() -> void:
 	garage = GCGarage.new()
 	_layer(9).add_child(garage)
 	garage.finished.connect(_on_garage_finished)
+	_menu_root = _layer(10)
 	pause_menu = GCMenu.new()
-	_layer(10).add_child(pause_menu)
-	pause_menu.setup("Pause", "", ["Weiter", "Zurück zum Hauptmenü"])
+	_menu_root.add_child(pause_menu)
+	pause_menu.setup("Pause", " ", ["Weiter", "Speichern", "Laden", "Zurück zum Hauptmenü"])
 	pause_menu.chosen.connect(_on_pause_chosen)
 	pause_menu.back.connect(_resume)
+	slots = GCSlots.new()
+	_layer(11).add_child(slots)
+	slots.setup()
+	slots.chosen.connect(_on_slot_chosen)
+	slots.delete_requested.connect(_on_slot_delete)
+	slots.back.connect(_on_slots_back)
+	_confirm_root = _layer(12)
 
 	_update_hud()
 	if not _test_mode:
 		StonehubSound.music(MUSIC)
+		open_title()
 
 
 static func setup_input() -> void:
@@ -107,7 +127,10 @@ static func setup_input() -> void:
 
 func _physics_process(delta: float) -> void:
 	if state == State.PAUSE:
-		if Input.is_action_just_pressed("gc_pause"):  # Start schließt die Pause wieder
+		# Start schließt die Pause wieder – nur im Pause-Menü selbst (nicht in Slot-Liste oder Rückfrage)
+		# und nicht im selben Bild, in dem es geöffnet wurde (Esc ist auch „Zurück“)
+		if Input.is_action_just_pressed("gc_pause") and pause_menu.active \
+				and Engine.get_process_frames() != pause_menu._opened:
 			_resume()
 		return
 	if state != State.FLY:
@@ -148,7 +171,7 @@ func _pickup() -> void:
 		got += world.take_crystals(p, GCShip.CELL_RADIUS, free)
 	if got > 0:
 		ship.cargo += got
-		data["stats"]["kristalle"] += got
+		data["stats"]["gesammelt"] += got
 		_dirty = true
 		var now := Time.get_ticks_msec()
 		if now - _pickup_sound_ms > 60 and not _test_mode:
@@ -273,7 +296,7 @@ func _dock_all_drones() -> void:
 
 # --- Brunnen, Shop, Garage ----------------------------------------------------------
 
-## Verkauft die ganze Ladung. Gibt die Credits zurück.
+## Verkauft die ganze Ladung. Gibt die erhaltenen Kristalle zurück.
 func sell() -> int:
 	if ship.cargo <= 0:
 		hud.toast("Keine Kristalle geladen", GCUi.DIM)
@@ -281,10 +304,10 @@ func sell() -> int:
 		return 0
 	var n := ship.cargo
 	var earned := n * CRYSTAL_VALUE
-	data["credits"] += earned
+	data["kristalle"] += earned
 	data["stats"]["verdient"] += earned
 	ship.cargo = 0
-	hud.toast("%d Kristalle verkauft: +%s Credits" % [n, GCUi.fmt(earned)], GCUi.GOLD)
+	hud.toast("%d Kristall%s verkauft: +%s" % [n, "e" if n > 1 else "", GCUi.fmt(earned)], GCUi.GOLD)
 	_sfx("gc_sell")
 	save()
 	_update_hud()
@@ -297,7 +320,7 @@ func _open_shop() -> void:
 	ship.velocity = Vector2.ZERO
 	hud.visible = false
 	_sfx("gc_menu_accept")
-	shop.open(data["credits"], data["lager"])
+	shop.open(data["kristalle"], data["lager"])
 
 
 func _close_shop() -> void:
@@ -312,14 +335,14 @@ func buy(id: String) -> bool:
 	var price := int(info.get("price", 0))
 	if not info.get("buy", false):
 		return false
-	if data["credits"] < price:
+	if data["kristalle"] < price:
 		_sfx("gc_error")
 		return false
-	data["credits"] -= price
+	data["kristalle"] -= price
 	data["lager"][id] = int(data["lager"].get(id, 0)) + 1
 	_sfx("gc_buy")
 	save()
-	shop.refresh(data["credits"], data["lager"])
+	shop.refresh(data["kristalle"], data["lager"])
 	return true
 
 
@@ -348,12 +371,237 @@ func apply_design(d: GCDesign, lager: Dictionary) -> void:
 	_update_hud()
 
 
+# --- Startbildschirm ------------------------------------------------------------------
+
+## Startbildschirm über der Spawnzone: Weiterspielen (neuester Stand), Neues Spiel, Laden, Zurück.
+func open_title() -> void:
+	state = State.TITLE
+	_close_slots()
+	pause_menu.close()
+	hud.visible = false
+	ship.velocity = Vector2.ZERO
+	if title_menu:
+		title_menu.queue_free()
+	var latest := GCSave.latest_slot()
+	var text := ""
+	_title_items = []
+	if latest > 0:
+		_title_items.append("Weiterspielen")
+		var info := GCSave.slot_info(latest)
+		text = "Weiterspielen: Slot %d, %s" % [latest, info["name"]]
+		if _imported > 0:
+			text = "Dein bisheriger Spielstand liegt jetzt in Slot %d." % _imported
+	_title_items.append("Neues Spiel")
+	if latest > 0:
+		_title_items.append("Laden")
+	_title_items.append("Zurück zum Hauptmenü")
+	title_menu = GCMenu.new()
+	_menu_root.add_child(title_menu)
+	title_menu.setup("Galactic Crystal", text, _title_items)
+	title_menu.chosen.connect(_on_title_chosen)
+	title_menu.back.connect(to_main_menu)
+	title_menu.open(0)
+
+
+func _on_title_chosen(i: int) -> void:
+	match str(_title_items[i]):
+		"Weiterspielen":
+			load_slot(GCSave.latest_slot())
+		"Neues Spiel":
+			_open_slots("new", "title")
+		"Laden":
+			_open_slots("load", "title")
+		_:
+			to_main_menu()
+
+
+# --- Speicherslots ------------------------------------------------------------------
+
+func _open_slots(mode: String, from: String) -> void:
+	_slots_mode = mode
+	_slots_from = from
+	if from == "title":
+		title_menu.close()
+	else:
+		pause_menu.close()
+	slots.open(mode, GCSave.all_infos(), current_slot)
+
+
+func _close_slots() -> void:
+	slots.close()
+	if confirm_menu:
+		confirm_menu.queue_free()
+		confirm_menu = null
+
+
+func _on_slots_back() -> void:
+	_close_slots()
+	if _slots_from == "title":
+		open_title()
+	else:
+		pause_menu.open(1 if _slots_mode == "save" else 2)
+
+
+func _on_slot_chosen(slot: int) -> void:
+	var info := GCSave.slot_info(slot)
+	match _slots_mode:
+		"new":
+			if info["state"] == "leer":
+				start_new_game(slot)
+			else:
+				_ask("Slot %d überschreiben?" % slot, _replace_text(info, "ein neues Spiel"), "Ja, neu starten",
+					start_new_game.bind(slot))
+		"load":
+			if info["state"] != "ok":
+				_sfx("gc_error")
+				return
+			if current_slot == 0 and _slots_from == "pause":
+				_ask("Spielstand laden?", "Dein aktuelles Spiel ist noch nicht gespeichert und geht verloren.",
+					"Ja, laden", load_slot.bind(slot))
+			else:
+				load_slot(slot)
+		"save":
+			if info["state"] == "leer" or slot == current_slot:
+				save_to_slot(slot)
+			else:
+				_ask("Slot %d überschreiben?" % slot, _replace_text(info, "den aktuellen Stand"), "Ja, überschreiben",
+					save_to_slot.bind(slot))
+
+
+func _replace_text(info: Dictionary, by: String) -> String:
+	if info["state"] == "kaputt":
+		return "Der unlesbare Spielstand wird durch %s ersetzt." % by
+	return "Der Spielstand vom %s wird durch %s ersetzt." % [info["name"], by]
+
+
+func _on_slot_delete(slot: int) -> void:
+	var info := GCSave.slot_info(slot)
+	if info["state"] == "leer":
+		_sfx("gc_error")
+		return
+	var what := "Der unlesbare Spielstand" if info["state"] == "kaputt" else "Der Spielstand vom %s" % info["name"]
+	_ask("Slot %d löschen?" % slot, "%s wird endgültig gelöscht." % what, "Ja, löschen", delete_slot.bind(slot))
+
+
+## Rückfrage über der Slot-Liste: „Nein“ ist vorausgewählt.
+func _ask(title: String, text: String, yes: String, on_yes: Callable) -> void:
+	slots.active = false
+	if confirm_menu:
+		confirm_menu.queue_free()
+	var m := GCMenu.new()
+	confirm_menu = m
+	_confirm_root.add_child(m)
+	m.setup(title, text, ["Nein", yes])
+	m.chosen.connect(func(i: int) -> void:
+		_end_ask(m)
+		if i == 1:
+			on_yes.call()
+		else:
+			slots.resume())
+	m.back.connect(func() -> void:
+		_end_ask(m)
+		slots.resume())
+	m.open(0)
+
+
+func _end_ask(m: GCMenu) -> void:
+	m.close()
+	m.queue_free()
+	if confirm_menu == m:
+		confirm_menu = null
+
+
+## Neues Spiel in einem Slot: Start mit 500 Kristallen und dem Startschiff, sofort gespeichert.
+func start_new_game(slot: int) -> void:
+	data = GCSave.defaults()
+	current_slot = slot
+	_apply_data()
+	save()
+	_sfx("gc_menu_accept")
+	_play()
+
+
+## Lädt einen Slot und spielt in der Spawnzone weiter. Gibt false zurück, wenn er leer/unlesbar ist.
+func load_slot(slot: int) -> bool:
+	var d := GCSave.load_slot(slot)
+	if d.is_empty():
+		_sfx("gc_error")
+		return false
+	if _dirty and current_slot > 0 and current_slot != slot:
+		save()  # laufendes Spiel sichern wie beim Autospeichern
+	data = d
+	current_slot = slot
+	_apply_data()
+	_sfx("gc_menu_accept")
+	_play()
+	return true
+
+
+## Speichert den laufenden Stand in einen Slot; dieser wird zum aktuellen (Autospeichern dorthin).
+func save_to_slot(slot: int) -> bool:
+	current_slot = slot
+	var ok := save()
+	_close_slots()
+	if ok:
+		_sfx("gc_buy")
+		pause_menu.open(1)
+		pause_menu.set_text("Gespeichert in Slot %d (%s)" % [slot, GCSave.display_name(str(data.get("gespeichert", "")))])
+	else:
+		_sfx("gc_error")
+		pause_menu.open(1)
+		pause_menu.set_text("Speichern fehlgeschlagen")
+	return ok
+
+
+func delete_slot(slot: int) -> void:
+	GCSave.delete_slot(slot)
+	if slot == current_slot:
+		current_slot = 0
+	_sfx("gc_menu_back")
+	slots.refresh(GCSave.all_infos(), current_slot)
+	slots.resume()
+
+
+## Spielstand (data) auf Schiff und Drohnen übertragen; man startet in der Spawnzone.
+func _apply_data() -> void:
+	_dock_all_drones()
+	ship.set_design(GCDesign.from_array(data["ship"]))
+	ship.cargo = mini(int(data["cargo"]), ship.cargo_capacity())
+	ship.place(GCWorld.SPAWN_POINT)
+	ship.reset_physics_interpolation()
+	_rebuild_drones()
+	_dirty = false
+	_autosave_t = 0.0
+	_update_camera(true)
+	_update_hud()
+
+
+func _play() -> void:
+	_close_slots()
+	if title_menu:
+		title_menu.close()
+	pause_menu.close()
+	StonehubSound.dim_music(false)
+	hud.visible = true
+	state = State.FLY
+
+
 # --- Pause / Hauptmenü ----------------------------------------------------------------
 
 func _pause() -> void:
 	state = State.PAUSE
 	StonehubSound.dim_music(true)
 	pause_menu.open(0)
+	pause_menu.set_text(_slot_status())
+
+
+func _slot_status() -> String:
+	if current_slot == 0:
+		return "Noch nicht gespeichert"
+	var info := GCSave.slot_info(current_slot)
+	if info["state"] != "ok":
+		return "Noch nicht gespeichert"
+	return "Slot %d, zuletzt gespeichert %s" % [current_slot, info["name"]]
 
 
 func _resume() -> void:
@@ -363,32 +611,43 @@ func _resume() -> void:
 
 
 func _on_pause_chosen(i: int) -> void:
-	if i == 0:
-		_resume()
-	else:
-		to_main_menu()
+	match i:
+		0:
+			_resume()
+		1:
+			_open_slots("save", "pause")
+		2:
+			_open_slots("load", "pause")
+		_:
+			to_main_menu()
 
 
 func to_main_menu() -> void:
-	save()
+	if state != State.TITLE:
+		save()
 	set_physics_process(false)
 	StonehubSound.dim_music(false)
 	get_tree().change_scene_to_file(MAIN_MENU)
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and state != State.TITLE:
 		save()
 
 
 # --- Speichern ----------------------------------------------------------------------
 
-func save() -> void:
+## Speichert in den aktuellen Slot (ohne Slot nichts – dann gibt es auch kein Autospeichern).
+func save() -> bool:
 	data["cargo"] = ship.cargo
 	data["ship"] = ship.design.to_array()
-	GCSave.save_game(data)
-	_dirty = false
 	_autosave_t = 0.0
+	if current_slot == 0:
+		return false
+	var ok := GCSave.save_slot(current_slot, data)
+	if ok:
+		_dirty = false
+	return ok
 
 
 # --- Kamera, Anzeige ------------------------------------------------------------------
@@ -420,14 +679,14 @@ func to_screen(world_pos: Vector2) -> Vector2:
 
 
 func _update_hud() -> void:
-	hud.set_values(data["credits"], ship.cargo, ship.cargo_capacity(), ship.boost_fuel, ship.st["boost_time"],
+	hud.set_values(data["kristalle"], ship.cargo, ship.cargo_capacity(), ship.boost_fuel, ship.st["boost_time"],
 		free_drones(), drones.size())
 	var b := world.building_near(ship.global_position)
 	if not b.is_empty():
 		match b["kind"]:
 			"fountain":
 				if ship.cargo > 0:
-					hud.set_prompt("%d Kristall%s verkaufen (+%s Credits)" % [ship.cargo, "e" if ship.cargo > 1 else "",
+					hud.set_prompt("%d Kristall%s verkaufen (+%s)" % [ship.cargo, "e" if ship.cargo > 1 else "",
 						GCUi.fmt(ship.cargo * CRYSTAL_VALUE)])
 				else:
 					hud.set_prompt("Kristalle verkaufen")

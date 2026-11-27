@@ -13,12 +13,12 @@ const LIST_Y := 170.0
 var active := false
 var index := 0
 var items: Array[String] = []
-var credits := 0
+var kristalle := 0
 var lager := {}
 
 var _rows: Array = []  ## [{name, size, price}]
 var _hl: Panel
-var _credits: Label
+var _kristalle: Label
 var _preview_holder: Control
 var _preview: GCPartNode
 var _d_name: Label
@@ -43,9 +43,9 @@ func _ready() -> void:
 	GCUi.place(self, p, Vector2(90, 60), Vector2(1100, 680))
 	GCUi.place(self, GCUi.label("SHOP", 46, GCUi.TEXT), Vector2(130, 82))
 	GCUi.place(self, GCUi.label("Teilekatalog – gekaufte Teile kommen ins Lager der Garage", 19, GCUi.DIM), Vector2(132, 136))
-	_credits = GCUi.label("", 28, GCUi.GOLD)
-	_credits.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	GCUi.place(self, _credits, Vector2(760, 90), Vector2(390, 40))
+	_kristalle = GCUi.label("", 28, GCUi.GOLD)
+	_kristalle.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	GCUi.place(self, _kristalle, Vector2(760, 90), Vector2(390, 40))
 
 	_hl = GCUi.highlight()
 	GCUi.place(self, _hl, Vector2(LIST_X - 12, LIST_Y), Vector2(520, ROW_H - 4))
@@ -89,22 +89,22 @@ func _ready() -> void:
 	visible = false
 
 
-func open(p_credits: int, p_lager: Dictionary) -> void:
+func open(p_kristalle: int, p_lager: Dictionary) -> void:
 	active = true
 	visible = true
 	_opened = Engine.get_process_frames()
 	_repeat.reset()
-	refresh(p_credits, p_lager)
+	refresh(p_kristalle, p_lager)
 
 
-func refresh(p_credits: int, p_lager: Dictionary) -> void:
-	credits = p_credits
+func refresh(p_kristalle: int, p_lager: Dictionary) -> void:
+	kristalle = p_kristalle
 	lager = p_lager
-	_credits.text = "%s Credits" % GCUi.fmt(credits)
+	_kristalle.text = "%s Kristalle" % GCUi.fmt(kristalle)
 	for i in items.size():
 		var price := int(GCParts.info(items[i])["price"])
-		_rows[i]["price"].text = "%s Cr" % GCUi.fmt(price)
-		_rows[i]["price"].add_theme_color_override("font_color", GCUi.GOLD if credits >= price else GCUi.BAD)
+		_rows[i]["price"].text = "%s Kr" % GCUi.fmt(price)
+		_rows[i]["price"].add_theme_color_override("font_color", GCUi.GOLD if kristalle >= price else GCUi.BAD)
 	_update()
 
 
@@ -153,10 +153,10 @@ func _update() -> void:
 	_d_effect.text = GCParts.effect_text(id)
 	_d_owned.text = "Im Lager: %d" % int(lager.get(id, 0))
 	var price := int(d["price"])
-	_d_price.text = "%s Credits" % GCUi.fmt(price)
-	if credits >= price:
+	_d_price.text = "%s Kristalle" % GCUi.fmt(price)
+	if kristalle >= price:
 		_d_action.text = "A  Kaufen"
 		_d_action.add_theme_color_override("font_color", GCUi.GOOD)
 	else:
-		_d_action.text = "Zu wenig Credits"
+		_d_action.text = "Zu wenig Kristalle"
 		_d_action.add_theme_color_override("font_color", GCUi.BAD)

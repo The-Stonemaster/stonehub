@@ -30,7 +30,7 @@ Die Spezifikationen liegen im Claude-Projekt „Vibedeck“:
 | `tests/test_starter.py` | Abnahme- und Randfalltests des Starters (ohne Bildschirm, lokale Test-Server) |
 | `tests/test_hub.gd` | Tests für das Hauptmenü (Reihenfolge, Optionen-Reiter, Lautstärke, Musik) |
 | `tests/test_bodenlos.gd` | Tests für Bodenlos (Bot spielt alle Level, Punkteregeln, Ablauf) |
-| `tests/test_galactic.gd` | Tests für Galactic Crystal (Bauregeln, Flug, Drohnen, Nachwachsen, Shop, Garage, Spielstand) |
+| `tests/test_galactic.gd` | Tests für Galactic Crystal (Bauregeln, Flug, Drohnen, Nachwachsen, Shop, Garage, Speicherslots, Startbildschirm) |
 | `CHANGELOG.md` | Änderungen je Version |
 | `VERSION` | Version von Stonehub (Release-Tag `v<VERSION>`) |
 | `starter/VERSION` | Version des Starters |

@@ -1,9 +1,9 @@
 class_name GCHud
 extends Control
-## Anzeige im Flug: Credits, Laderaum, Boost, Drohnen, Interaktionshinweis, kurze Meldungen,
+## Anzeige im Flug: Kristalle (Währung), Laderaum, Boost, Drohnen, Interaktionshinweis, kurze Meldungen,
 ## Pfeil am Bildschirmrand Richtung Spawnzone.
 
-var _credits: Label
+var _kristalle: Label
 var _cargo_text: Label
 var _cargo_bar: GCUi.Bar
 var _boost_bar: GCUi.Bar
@@ -33,8 +33,8 @@ func _ready() -> void:
 	GCUi.place(self, p, Vector2(20, 20), Vector2(330, 172))
 	var icon := _CrystalIcon.new()
 	GCUi.place(self, icon, Vector2(48, 50))
-	_credits = GCUi.label("0 Credits", 28, GCUi.GOLD)
-	GCUi.place(self, _credits, Vector2(68, 30))
+	_kristalle = GCUi.label("500 Kristalle", 28, GCUi.GOLD)
+	GCUi.place(self, _kristalle, Vector2(68, 30))
 
 	GCUi.place(self, GCUi.label("Laderaum", 17, GCUi.DIM), Vector2(40, 78))
 	_cargo_text = GCUi.label("0 / 10", 17, GCUi.TEXT)
@@ -121,11 +121,11 @@ func _ready() -> void:
 	move_child(_home_label, _toast.get_index())
 
 
-func set_values(credits: int, cargo: int, capacity: int, boost: float, boost_max: float,
+func set_values(kristalle: int, cargo: int, capacity: int, boost: float, boost_max: float,
 		drones_free: int, drones_total: int) -> void:
-	var c := "%s Credits" % GCUi.fmt(credits)
-	if _credits.text != c:
-		_credits.text = c
+	var c := "%s Kristalle" % GCUi.fmt(kristalle)
+	if _kristalle.text != c:
+		_kristalle.text = c
 	var ct := "%d / %d" % [cargo, capacity]
 	if _cargo_text.text != ct:
 		_cargo_text.text = ct
