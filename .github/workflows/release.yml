@@ -76,8 +76,11 @@ jobs:
           # Tests müssen bestehen UND dürfen keine Godot-Fehlermeldungen ausgeben
           # (z. B. „Can't add child“ – solche Fehler fallen sonst nicht auf).
           # Ausgenommen: harmlose Meldungen beim Beenden.
-          for t in test_hub test_bodenlos test_galactic; do
-            "$G" --headless --path game --script "../tests/$t.gd" 2>&1 | tee "/tmp/$t.log"
+          for t in test_hub test_bodenlos test_galactic test_tractioneer; do
+            # Tractioneer nutzt die Physik-Engine: ein Physikschritt pro Bild statt Echtzeit
+            extra=""
+            [ "$t" = "test_tractioneer" ] && extra="--fixed-fps 90"
+            "$G" --headless $extra --path game --script "../tests/$t.gd" 2>&1 | tee "/tmp/$t.log"
             [ "${PIPESTATUS[0]}" -eq 0 ] || exit 1
             if grep -E "SCRIPT ERROR|Parse Error|^ERROR:" "/tmp/$t.log" \
                 | grep -vE "still in use at exit|ObjectDB instances"; then

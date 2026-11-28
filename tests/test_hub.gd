@@ -24,6 +24,7 @@ func _initialize() -> void:
 	var items: Array = main.menu_items
 	check(items[0] == "Bodenlos", "erster Eintrag: Bodenlos")
 	check(items[1] == "Galactic Crystal", "zweiter Eintrag: Galactic Crystal")
+	check(items[2] == "Tractioneer", "dritter Eintrag: Tractioneer")
 	check(items[-2] == "Optionen" and items[-1] == "Über Stonehub", "vorletzter Optionen, letzter Über Stonehub")
 	check(snd._music.playing and snd._music_name == "music_hub", "Hub-Musik läuft")
 	check(_only_screen_visible(main, "menu"), "Hauptmenü: nur das Menü sichtbar, keine Optionen-Inhalte")

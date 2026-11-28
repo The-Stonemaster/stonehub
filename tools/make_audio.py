@@ -14,6 +14,9 @@ Stil:
   music_hub       ruhige Hintergrundmusik Hauptmenü (Schleife, nahtlos)
   gc_*            Galactic Crystal – weiche Weltraum-Klänge (Sinus/Dreieck, Rauschen)
   music_galactic  Hintergrundmusik Galactic Crystal (schwebende Schleife, nahtlos)
+  tr_*            Tractioneer – Diesel (zwei nahtlose Schleifen für die Drehzahl), Schalter, Druckluft,
+                  Schlamm, Wasser, Naturkulisse; Menüklicks mechanisch
+  music_tractioneer  ruhige Folk-Schleife (gezupfte Gitarre, Bass, Shaker) für Fahrzeugwahl und Pause
 """
 import math
 import random
@@ -405,6 +408,230 @@ def gc_music():
     save("music_galactic", track, peak=0.6)
 
 
+# --- Tractioneer ----------------------------------------------------------------------------
+
+trng = random.Random(2026)  # eigener Zufall, damit die übrigen Klänge unverändert bleiben
+
+
+def lowpass(data, a):
+    """Einpoliger Tiefpass (a klein = dumpfer)."""
+    out = []
+    y = 0.0
+    for v in data:
+        y += (v - y) * a
+        out.append(y)
+    return out
+
+
+def circular(total, events):
+    """Legt Klangstücke ringförmig in eine Schleife der Länge total (Samples) → nahtlos."""
+    track = [0.0] * total
+    for samples, at in events:
+        s0 = int(at) % total
+        for i, v in enumerate(samples):
+            track[(s0 + i) % total] += v
+    return track
+
+
+def periodic_lowpass(loop, a):
+    """Tiefpass auf eine Schleife, ohne Sprung an der Nahtstelle (zweimal durchlaufen, zweite Runde nehmen)."""
+    y = 0.0
+    out = [0.0] * len(loop)
+    for rnd in range(2):
+        for i, v in enumerate(loop):
+            y += (v - y) * a
+            if rnd == 1:
+                out[i] = y
+    return out
+
+
+def diesel_loop(firing_hz, firings, bright):
+    """Sechszylinder-Diesel: Verbrennungsstöße mit Resonanz und Nagelgeräusch, je Zylinder leicht
+    verschieden; nahtlos (ganze Arbeitsspiele, ringförmig gemischt)."""
+    per = int(round(RATE / firing_hz))
+    total = per * firings
+    amps = [1.0, 0.9, 1.06, 0.94, 1.03, 0.88]
+    shift = [0, 3, -2, 4, -3, 1]
+    events = []
+    for k in range(firings):
+        cyl = k % 6
+        n = int(per * 2.2)
+        burst = []
+        ph = 0.0
+        f_res = 210.0 + 40.0 * bright
+        last = 0.0
+        for i in range(n):
+            t = i / RATE
+            env = math.exp(-t / (0.0065 - 0.0015 * bright))
+            ph += f_res * (1.0 - 0.25 * min(1.0, t * 60)) / RATE
+            last += (trng.uniform(-1, 1) - last) * (0.16 + 0.18 * bright)
+            knock = math.exp(-t / 0.0016) * trng.uniform(-1, 1) * (0.1 + 0.16 * bright)
+            burst.append((math.sin(2 * math.pi * ph) * 0.8 + last * 0.45 + knock) * env * amps[cyl])
+        events.append((burst, k * per + shift[cyl]))
+    loop = circular(total, events)
+    # Brummen der Kurbelwelle (halbe Zündfrequenz) und Auspuffwummern
+    crank = firing_hz / 3.0
+    for i in range(total):
+        t = i / RATE
+        loop[i] += 0.16 * math.sin(2 * math.pi * crank * 1.5 * t) + 0.12 * math.sin(2 * math.pi * firing_hz * t)
+    loop = periodic_lowpass(loop, 0.15 + 0.13 * bright)
+    if bright > 0.5:  # leises Turbopfeifen (ganzzahlige Perioden in der Schleife)
+        cycles = round(2300.0 * total / RATE)
+        for i in range(total):
+            loop[i] += 0.025 * math.sin(2 * math.pi * cycles * i / total)
+    return loop
+
+
+def noise_loop(dur, blob_fn, count, bed=0.0, bed_lp=0.05):
+    total = int(dur * RATE)
+    events = [(blob_fn(), trng.uniform(0, total)) for _ in range(count)]
+    loop = circular(total, events)
+    if bed > 0.0:
+        floor = periodic_lowpass([trng.uniform(-1, 1) for _ in range(total)], bed_lp)
+        for i in range(total):
+            loop[i] += floor[i] * bed
+    return loop
+
+
+def mud_blob():
+    n = int(trng.uniform(0.05, 0.16) * RATE)
+    f0 = trng.uniform(90, 220)
+    out = []
+    ph = 0.0
+    last = 0.0
+    for i in range(n):
+        t = i / RATE
+        env = math.sin(math.pi * i / n) ** 2
+        ph += (f0 * (1.0 + 1.5 * t / (n / RATE))) / RATE
+        last += (trng.uniform(-1, 1) - last) * 0.12
+        out.append((math.sin(2 * math.pi * ph) * 0.5 + last * 1.2) * env * trng.uniform(0.3, 0.6))
+    return out
+
+
+def water_blob():
+    n = int(trng.uniform(0.04, 0.14) * RATE)
+    out = []
+    a = 0.0
+    b = 0.0
+    for i in range(n):
+        env = math.exp(-i / (n * 0.35))
+        x = trng.uniform(-1, 1)
+        a += (x - a) * 0.55
+        b += (a - b) * 0.25
+        out.append((a - b) * env * trng.uniform(0.4, 0.8))
+    return out
+
+
+def chirp(f0, f1, dur, vol):
+    n = int(dur * RATE)
+    out = []
+    ph = 0.0
+    for i in range(n):
+        k = i / max(n - 1, 1)
+        f = f0 + (f1 - f0) * k
+        ph += f / RATE
+        env = math.sin(math.pi * k) ** 1.5
+        out.append(math.sin(2 * math.pi * ph) * env * vol)
+    return out
+
+
+def pluck(freq, dur, vol, damp=0.996):
+    """Gezupfte Saite (Karplus-Strong)."""
+    period = max(2, int(RATE / freq))
+    buf = [trng.uniform(-1, 1) for _ in range(period)]
+    out = []
+    idx = 0
+    n = int(dur * RATE)
+    last = 0.0
+    for i in range(n):
+        v = buf[idx]
+        nxt = buf[(idx + 1) % period]
+        buf[idx] = (v + nxt) * 0.5 * damp
+        idx = (idx + 1) % period
+        last += (v - last) * 0.6
+        out.append(last * vol * min(1.0, i / 40.0))
+    return out
+
+
+def tr_sounds():
+    # Menü: mechanische Kippschalter
+    save("tr_menu_move", mix(noise(0.03, vol=0.35, decay=0.004, lowpass=0.7),
+                             tone(0.04, 1400, 900, kind="triangle", vol=0.18, decay=0.008)))
+    save("tr_menu_accept", mix(noise(0.05, vol=0.45, decay=0.006, lowpass=0.6),
+                               tone(0.08, 520, 380, kind="triangle", vol=0.3, decay=0.02),
+                               concat(silence(0.05), tone(0.12, 784, kind="sine", vol=0.18, decay=0.04))))
+    save("tr_menu_back", mix(noise(0.05, vol=0.4, decay=0.006, lowpass=0.5),
+                             tone(0.09, 420, 260, kind="triangle", vol=0.3, decay=0.025)))
+    hiss = lowpass([trng.uniform(-1, 1) for _ in range(int(0.32 * RATE))], 0.55)
+    hiss = [v * math.exp(-i / (0.09 * RATE)) * 0.35 for i, v in enumerate(hiss)]
+    clunk = mix(noise(0.06, vol=0.6, decay=0.01, lowpass=0.25), tone(0.12, 140, 70, kind="triangle", vol=0.6, decay=0.03))
+    save("tr_toggle_on", mix(clunk, hiss, offsets=[0.0, 0.03]))
+    save("tr_toggle_off", mix(hiss, clunk, offsets=[0.0, 0.12]))
+    save("tr_shift", mix(noise(0.08, vol=0.55, decay=0.012, lowpass=0.3),
+                         tone(0.1, 180, 90, kind="triangle", vol=0.45, decay=0.025),
+                         concat(silence(0.03), noise(0.05, vol=0.25, decay=0.008, lowpass=0.8))))
+    pss = lowpass([trng.uniform(-1, 1) for _ in range(int(0.6 * RATE))], 0.7)
+    pss = [v * min(1.0, i / 300.0) * math.exp(-i / (0.16 * RATE)) * 0.5 for i, v in enumerate(pss)]
+    save("tr_handbrake", mix(noise(0.05, vol=0.5, decay=0.01, lowpass=0.3), pss, offsets=[0.0, 0.02]))
+    # Anlasser: schnelles Orgeln, dann springt der Diesel an
+    crank = []
+    for k in range(9):
+        crank.extend(mix(noise(0.07, vol=0.3, decay=0.02, lowpass=0.35),
+                         tone(0.07, 95 + k * 4, kind="saw", vol=0.12, decay=0.03)))
+    run = diesel_loop(35.0, 30, 0.2)
+    ramp = [v * min(1.0, i / (0.5 * RATE)) * (1.0 - max(0.0, (i - 0.6 * RATE) / (0.3 * RATE))) for i, v in enumerate(run[:int(0.9 * RATE)])]
+    save("tr_start", concat(crank, mix(noise(0.12, vol=0.5, decay=0.04, lowpass=0.2), ramp)), peak=0.85)
+    # Motor (Schleifen): Leerlauf 700/min, hohe Drehzahl 1500/min
+    save("tr_engine_low", diesel_loop(35.0, 36, 0.0), peak=0.8)
+    save("tr_engine_high", diesel_loop(75.0, 72, 1.0), peak=0.8)
+    save("tr_mud_loop", periodic_lowpass(noise_loop(2.0, mud_blob, 26, bed=0.25, bed_lp=0.04), 0.2), peak=0.7)
+    save("tr_water_loop", periodic_lowpass(noise_loop(2.0, water_blob, 40, bed=0.18, bed_lp=0.3), 0.5), peak=0.7)
+    save("tr_bump", mix(tone(0.25, 90, 45, kind="sine", vol=0.6, decay=0.06), noise(0.12, vol=0.4, decay=0.03, lowpass=0.15)))
+    # Naturkulisse: Wind und vereinzelte Vögel (16 s, nahtlos)
+    total = int(16.0 * RATE)
+    wind = periodic_lowpass([trng.uniform(-1, 1) for _ in range(total)], 0.025)
+    for i in range(total):
+        wind[i] *= 0.55 + 0.45 * math.sin(2 * math.pi * 2 * i / total) * math.sin(2 * math.pi * 3 * i / total + 1.0)
+    events = []
+    for _ in range(9):
+        at = trng.uniform(0, total)
+        base = trng.uniform(2600, 4200)
+        for j in range(trng.randint(2, 5)):
+            events.append((chirp(base, base * trng.uniform(0.75, 1.25), trng.uniform(0.05, 0.12), 0.12),
+                           at + j * trng.uniform(0.09, 0.16) * RATE))
+    birds = circular(total, events)
+    save("tr_ambient", [w * 0.9 + b for w, b in zip(wind, birds)], peak=0.6)
+
+
+def tr_music():
+    """Ruhige Folk-Schleife: gezupfte Gitarre (Picking), weicher Bass, leiser Shaker. G – Em – C – D."""
+    bpm = 92
+    beat = 60 / bpm
+    bars = 8
+    total = int(bars * 4 * beat * RATE)
+    events = []
+    chords = [(43, [55, 59, 62, 67]), (40, [52, 55, 59, 64]), (36, [48, 55, 60, 64]), (38, [50, 54, 57, 62])] * 2
+    pick = [0, 2, 1, 3, 0, 2, 1, 3]
+    for b, (root, ch) in enumerate(chords):
+        at = b * 4 * beat
+        events.append((pluck(midi(root), 2.4, 0.32, 0.997), at * RATE))
+        events.append((pluck(midi(root + 7), 1.2, 0.18, 0.996), (at + 2 * beat) * RATE))
+        for k, idx in enumerate(pick):
+            note = ch[idx] + (12 if (b % 4 == 3 and k >= 6) else 0)
+            events.append((pluck(midi(note), 1.4, 0.16, 0.995), (at + k * beat / 2) * RATE))
+        for k in range(8):  # Shaker in Achteln
+            v = 0.05 if k % 2 == 0 else 0.03
+            events.append((noise(0.05, vol=v, decay=0.012, lowpass=0.9), (at + k * beat / 2) * RATE))
+    # einfache Melodie in der zweiten Hälfte (weiches Dreieck mit Vibrato)
+    mel = [(4, 71), (4.5, 74), (5, 76), (6, 74), (6.5, 71), (7, 69), (8, 67), (9, 69), (10, 71), (11, 67),
+           (12, 64), (12.5, 67), (13, 69), (14, 66), (15, 62)]
+    for k, (pos, note) in enumerate(mel):
+        dur = (mel[k + 1][0] - pos) * beat if k + 1 < len(mel) else 1.5 * beat
+        events.append((tone(dur * 0.95, midi(note), kind="triangle", vol=0.07, attack=0.03, decay=0.6,
+                            vibrato=0.006, vib_rate=5.0), (16 * beat + pos * beat) * RATE))
+    save("music_tractioneer", circular(total, events), peak=0.6)
+
+
 if __name__ == "__main__":
     print(f"-> {OUT}")
     hub_sounds()
@@ -414,3 +641,5 @@ if __name__ == "__main__":
     hub_music()
     gc_sounds()
     gc_music()
+    tr_sounds()
+    tr_music()

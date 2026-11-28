@@ -3,6 +3,29 @@
 Ausführliches Protokoll mit Ursachen und Entscheidungen: Claude-Projekt „Vibedeck“,
 `dokumentation/entwicklungsprotokoll.md`.
 
+## v0.10.0 – 28.11.2026
+
+- **Neues Spiel „Tractioneer“** (dritter Eintrag im Hauptmenü): Low-Poly-Offroad-Simulation mit LKW,
+  angelehnt an bekannte Offroad-Simulationen. Vorerst gibt es nur das Fahren, Aufgaben kommen später
+- **Zwei LKW zur Wahl:** Bison 6×6 (schwer, drei Achsen, Pritsche) und Dachs 4×4 (kompakt, wendig).
+  Fahrzeugwahl vor der Fahrt, dabei kreist die Kamera um den LKW
+- **Fahrphysik:** Einzelradaufhängung an jedem Rad (Feder, Dämpfer, Anschlag, Stabilisator), Reifen mit
+  Haft- und Gleitreibung je Untergrund, Dieselmotor mit Leerlaufregler, automatische Kupplung,
+  Automatik mit Untersetzung (Low), zuschaltbarer Allrad und Differentialsperre. Offene Differentiale
+  lassen ein entlastetes Rad durchdrehen, die Sperre zwingt beide Räder einer Achse auf dieselbe Drehzahl
+- **Verformbarer Schlamm:** Räder sinken je nach Gewicht ein, graben sich beim Durchdrehen bis auf den
+  festen Boden, neben der Spur entsteht ein Wall. Die Spuren bleiben, solange man im Spiel ist; im tiefen
+  Schlamm sitzt der Unterboden auf
+- **Karte** (288 × 288 m): drei Hügel (Rundhügel, Steilhang bis 32°, Felskuppe), Feldweg-Rundkurs mit zwei
+  Schlammpfützen, Tal mit Matschteich und Schlammpiste, Bach mit Furt, Buckelpiste, Bäume und Felsen
+- Steuerung wie in gängigen Offroad-Simulationen: RT Gas, LT Bremse (im Stand halten: rückwärts), X Allrad, Y Sperre,
+  LB Untersetzung, RB Handbremse, rechter Stick Kamera, R3 nah/fern, Start Pause
+- Anzeige mit Drehzahlmesser, Gang, Tempo und Kontrollleuchten; Pause mit „LKW aufrichten“,
+  „Zurück zum Start“, „Fahrzeug wechseln“ und einer Übersicht der Steuerung
+- Eigene Klänge: Diesel (zwei Schleifen je nach Drehzahl), Anlasser, Schalter, Druckluft, Schlamm, Wasser,
+  Naturkulisse; ruhige Folk-Musik in der Fahrzeugwahl und in der Pause
+- Technik: 3D-Physik mit Jolt (betrifft nur 3D, die 2D-Spiele bleiben unverändert)
+
 ## v0.9.0 – 27.11.2026
 
 - **Bodenlos – „Nächstes Level“:** Im Endmenü steht nach dem Ziel jetzt „Nächstes Level“

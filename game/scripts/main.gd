@@ -33,6 +33,7 @@ const MUSIC := "music_hub"
 var games: Array[Dictionary] = [
 	{"name": "Bodenlos", "scene": "res://games/bodenlos/bodenlos.tscn"},
 	{"name": "Galactic Crystal", "scene": "res://games/galactic/galactic.tscn"},
+	{"name": "Tractioneer", "scene": "res://games/tractioneer/tractioneer.tscn"},
 ]
 
 var version := ""
