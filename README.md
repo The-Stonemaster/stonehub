@@ -5,8 +5,8 @@ Vorerst für den Eigengebrauch.
 
 Die Spezifikationen liegen im Claude-Projekt „Vibedeck“:
 `spezifikation/starter.md` (Starter / Auto-Update), `spezifikation/stonehub-technik.md`,
-`spezifikation/bodenlos.md` (Spiel Bodenlos), `spezifikation/galactic-crystal.md` (Spiel Galactic Crystal) und
-`spezifikation/tractioneer.md` (Spiel Tractioneer).
+`spezifikation/bodenlos.md` (Spiel Bodenlos), `spezifikation/galactic-crystal.md` (Spiel Galactic Crystal),
+`spezifikation/tractioneer.md` (Spiel Tractioneer) und `spezifikation/wuerfelwelt.md` (Spiel Würfelwelt).
 
 ## Spiele
 
@@ -15,6 +15,7 @@ Die Spezifikationen liegen im Claude-Projekt „Vibedeck“:
 | Bodenlos | `game/games/bodenlos/` | 2D-Jump-&-Run ohne Gegner – Punkte für Aktionen in der Luft |
 | Galactic Crystal | `game/games/galactic/` | Modulares Raumschiff von oben: Kristalle farmen, verkaufen, Teile kaufen, umbauen |
 | Tractioneer | `game/games/tractioneer/` | Low-Poly-Offroad-LKW (3D): Allrad, Differentialsperre, verformbarer Schlamm |
+| Würfelwelt | `game/games/wuerfelwelt/` | Würfel-Sandbox (3D, endlose Welt): abbauen, setzen, craften, farmen, freundliche Tiere; Überleben oder Kreativ |
 
 ## Aufbau
 
@@ -34,6 +35,7 @@ Die Spezifikationen liegen im Claude-Projekt „Vibedeck“:
 | `tests/test_bodenlos.gd` | Tests für Bodenlos (Bot spielt alle Level, Punkteregeln, Ablauf) |
 | `tests/test_galactic.gd` | Tests für Galactic Crystal (Bauregeln, Flug, Drohnen, Nachwachsen, Shop, Garage, Speicherslots, Startbildschirm) |
 | `tests/test_tractioneer.gd` | Tests für Tractioneer (Antriebsstrang, Fahrwerk, Traktion, Schlamm, Karte, Fahrten auf der Karte, Ablauf) |
+| `tests/test_wuerfelwelt.gd` | Tests für Würfelwelt (Generator, Licht, Mesher, Nachladen, Wasser, Spieler, Hunger, Abbauen, Rezepte, Ofen, Farmen, Tiere, Spielstände, Ablauf) |
 | `CHANGELOG.md` | Änderungen je Version |
 | `VERSION` | Version von Stonehub (Release-Tag `v<VERSION>`) |
 | `starter/VERSION` | Version des Starters |
@@ -47,6 +49,7 @@ $GODOT --headless --path game --script ../tests/test_hub.gd
 $GODOT --headless --path game --script ../tests/test_bodenlos.gd
 $GODOT --headless --path game --script ../tests/test_galactic.gd
 $GODOT --headless --fixed-fps 90 --path game --script ../tests/test_tractioneer.gd
+$GODOT --headless --path game --script ../tests/test_wuerfelwelt.gd
 ```
 
 `--fixed-fps 90` bei Tractioneer: Die Fahrphysik läuft über die Physik-Engine – so gibt es einen

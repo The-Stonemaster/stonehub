@@ -3,6 +3,30 @@
 Ausführliches Protokoll mit Ursachen und Entscheidungen: Claude-Projekt „Vibedeck“,
 `dokumentation/entwicklungsprotokoll.md`.
 
+## v0.11.0 – 29.11.2026
+
+- **Neues Spiel „Würfelwelt“** (vierter Eintrag im Hauptmenü): Würfel-Sandbox wie eine frühe Version des
+  großen Vorbilds – mit eigenen Texturen, nur der Oberwelt und ganz ohne feindselige Monster
+- **Endlose Welt:** Kontinente und Meere, Hügel und Berge mit Schneegipfeln, Wiese, Wald, Birkenwald,
+  Tannenwald, Schneeland, Wüste, Strand; Höhlen mit Kohle, Eisen, Gold und Kristall; Bäume, Blumen,
+  wilde Karotten. Chunks werden um den Spieler nachgeladen (Erzeugen, Licht und Darstellung in
+  Worker-Threads)
+- **Abbauen und Setzen** mit Werkzeugen (Holz, Stein, Eisen, Kristall: Spitzhacke, Axt, Schaufel, Hacke),
+  Abnutzung, Rissen und Bruchstücken; Ertrag fällt heraus und wird eingesammelt
+- **Rezeptliste** wie in Konsolenfassungen klassischer Würfel-Sandboxspiele (X), an der Werkbank alle Rezepte; **Ofen** zum Schmelzen
+  und Braten, **Truhen**, Inventar mit Cursor fürs Gamepad
+- **Farmen:** Hacke macht Acker, Weizen und Karotten wachsen (schneller auf feuchtem Acker), Setzlinge
+  werden zu Bäumen, Heuballen und Brot
+- **Freundliche Tiere:** Schaf (scheren, Wolle wächst nach), Kuh (melken), Huhn (legt Eier), Schwein.
+  Mit dem passenden Futter in der Hand folgen sie (Anlocken), zwei gefütterte Tiere bekommen ein Junges;
+  besiegt geben sie Fleisch
+- **Überleben** mit Leben und langsam sinkendem Hunger, Fallschaden und Ertrinken – oder **Kreativ** mit
+  Fliegen und allen Blöcken. Umschaltbar jederzeit im Pause-Menü
+- Tag und Nacht (20 Minuten, Nacht mit Mondlicht), Fackeln, fließendes Wasser, fallender Sand und Kies,
+  blockige Wolken
+- Drei Welten (Slots), versionsübergreifende Spielstände; alle besuchten Chunks werden gespeichert
+- Eigene Klänge (Abbauen je Material, Essen, Eimer, Truhe, Tierlaute) und ruhige Musik
+
 ## v0.10.0 – 28.11.2026
 
 - **Neues Spiel „Tractioneer“** (dritter Eintrag im Hauptmenü): Low-Poly-Offroad-Simulation mit LKW,

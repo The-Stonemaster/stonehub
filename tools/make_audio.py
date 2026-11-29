@@ -17,6 +17,10 @@ Stil:
   tr_*            Tractioneer – Diesel (zwei nahtlose Schleifen für die Drehzahl), Schalter, Druckluft,
                   Schlamm, Wasser, Naturkulisse; Menüklicks mechanisch
   music_tractioneer  ruhige Folk-Schleife (gezupfte Gitarre, Bass, Shaker) für Fahrzeugwahl und Pause
+  ww_*            Würfelwelt – Abbauen je Material, Setzen, Essen, Eimer, Truhe, Tierlaute (Schaf, Kuh,
+                  Huhn, Schwein), Menüklicks hölzern
+  music_wuerfelwelt  ruhiges Klavierstück (Glockenklavier + weiche Flächen), wird im Spiel ab und zu
+                  einmal gespielt
 """
 import math
 import random
@@ -632,6 +636,198 @@ def tr_music():
     save("music_tractioneer", circular(total, events), peak=0.6)
 
 
+# --- Würfelwelt ------------------------------------------------------------------------------
+
+wrng = random.Random(1717)  # eigener Zufall, damit alle übrigen Klänge bitgleich bleiben
+
+
+def wnoise(dur, vol=0.4, decay=0.05, lp=1.0, attack=0.001):
+    n = int(dur * RATE)
+    out = []
+    last = 0.0
+    for i in range(n):
+        t = i / RATE
+        last += (wrng.uniform(-1, 1) - last) * lp
+        out.append(last * min(1.0, t / attack) * math.exp(-t / decay) * vol)
+    return out
+
+
+def wband(dur, vol, decay, lp_a, lp_b):
+    """Rauschen durch zwei Tiefpässe, Differenz = einfacher Bandpass."""
+    n = int(dur * RATE)
+    a = b = 0.0
+    out = []
+    for i in range(n):
+        t = i / RATE
+        x = wrng.uniform(-1, 1)
+        a += (x - a) * lp_a
+        b += (x - b) * lp_b
+        out.append((a - b) * math.exp(-t / decay) * vol)
+    return out
+
+
+def wpluck(freq, dur, vol, damp=0.996, bright=0.5):
+    period = max(2, int(RATE / freq))
+    buf = [wrng.uniform(-1, 1) for _ in range(period)]
+    out = []
+    idx = 0
+    last = 0.0
+    for i in range(int(dur * RATE)):
+        v = buf[idx]
+        nxt = buf[(idx + 1) % period]
+        buf[idx] = (v * bright + nxt * (1.0 - bright)) * damp
+        idx = (idx + 1) % period
+        last += (v - last) * 0.5
+        out.append(last * vol * min(1.0, i / 30.0))
+    return out
+
+
+def formant_saw(dur, f0, f1, vol, vib=0.0, vib_rate=5.0, lp=0.15, attack=0.03, release=0.15):
+    """Sägezahn mit Tiefpass und Hüllkurve – für Tierlaute."""
+    n = int(dur * RATE)
+    out = []
+    ph = 0.0
+    y = 0.0
+    for i in range(n):
+        t = i / RATE
+        k = i / max(1, n - 1)
+        f = f0 + (f1 - f0) * k
+        f *= 1.0 + vib * math.sin(2 * math.pi * vib_rate * t)
+        ph += f / RATE
+        x = 2.0 * (ph % 1.0) - 1.0
+        y += (x - y) * lp
+        env = min(1.0, t / attack) * min(1.0, (dur - t) / release)
+        out.append(y * env * vol)
+    return out
+
+
+def ww_sounds():
+    # Menü: hölzerne Klicks
+    save("ww_menu_move", mix(tone(0.05, 740, 620, kind="triangle", vol=0.3, decay=0.012),
+                             wband(0.03, 0.15, 0.006, 0.6, 0.1)))
+    save("ww_menu_accept", concat(tone(0.07, midi(79), kind="triangle", vol=0.3, decay=0.03),
+                                  tone(0.16, midi(86), kind="triangle", vol=0.28, decay=0.06)))
+    save("ww_menu_back", concat(tone(0.06, midi(79), kind="triangle", vol=0.28, decay=0.025),
+                                tone(0.12, midi(72), kind="triangle", vol=0.28, decay=0.05)))
+    save("ww_nope", tone(0.12, 160, 130, kind="triangle", vol=0.35, decay=0.05))
+    save("ww_craft", mix(concat(*[tone(0.06, midi(n), kind="triangle", vol=0.22, decay=0.04) for n in (72, 76, 79)],
+                                tone(0.25, midi(84), kind="sine", vol=0.24, decay=0.1)),
+                         wband(0.08, 0.12, 0.02, 0.5, 0.05)))
+    save("ww_pickup", tone(0.09, 600, 1400, kind="sine", vol=0.3, decay=0.03, curve=0.5))
+    # Abbauen und Setzen je Material
+    save("ww_dig_stone", mix(wband(0.12, 0.6, 0.025, 0.7, 0.08), tone(0.06, 180, 120, kind="triangle", vol=0.25, decay=0.015)))
+    save("ww_dig_wood", mix(tone(0.12, 220, 160, kind="triangle", vol=0.5, decay=0.03),
+                            tone(0.1, 440, 330, kind="sine", vol=0.15, decay=0.02), wband(0.06, 0.25, 0.012, 0.4, 0.05)))
+    save("ww_dig_gravel", mix(*[wband(0.05, 0.35, 0.012, 0.45, 0.05) for _ in range(1)],
+                              concat(silence(0.04), wband(0.06, 0.3, 0.015, 0.35, 0.04)),
+                              concat(silence(0.08), wband(0.05, 0.25, 0.012, 0.4, 0.05))))
+    save("ww_dig_sand", mix(wnoise(0.2, vol=0.3, decay=0.06, lp=0.35), concat(silence(0.05), wnoise(0.12, vol=0.2, decay=0.04, lp=0.4))))
+    save("ww_dig_grass", mix(wband(0.22, 0.4, 0.06, 0.5, 0.15), concat(silence(0.06), wband(0.14, 0.3, 0.04, 0.6, 0.2))))
+    save("ww_dig_wool", wnoise(0.16, vol=0.45, decay=0.05, lp=0.08))
+    save("ww_dig_snow", mix(wnoise(0.16, vol=0.3, decay=0.045, lp=0.25), concat(silence(0.05), wnoise(0.1, vol=0.25, decay=0.03, lp=0.3))))
+    save("ww_dig_glass", mix(wband(0.08, 0.3, 0.02, 0.9, 0.3), tone(0.1, 2400, kind="sine", vol=0.1, decay=0.03)))
+    save("ww_glass", mix(wband(0.3, 0.45, 0.07, 0.95, 0.4),
+                         *[concat(silence(0.02 * k), tone(0.25, f, kind="sine", vol=0.12, decay=0.06))
+                           for k, f in enumerate((2600, 3300, 2900, 3900, 3100))]))
+    save("ww_place_soft", mix(wnoise(0.08, vol=0.35, decay=0.02, lp=0.15), tone(0.08, 130, 90, kind="sine", vol=0.3, decay=0.03)))
+    save("ww_tool_break", mix(wband(0.18, 0.5, 0.04, 0.8, 0.1), tone(0.3, 900, 200, kind="square", duty=0.25, vol=0.12, curve=0.6)))
+    save("ww_hoe", mix(wband(0.2, 0.45, 0.05, 0.3, 0.03), tone(0.08, 300, 180, kind="triangle", vol=0.2, decay=0.03)))
+    # Spieler
+    save("ww_hurt", mix(tone(0.18, 260, 140, kind="triangle", vol=0.45, decay=0.07, curve=0.6),
+                        wnoise(0.08, vol=0.25, decay=0.02, lp=0.3)))
+    save("ww_splash", mix(wnoise(0.45, vol=0.5, decay=0.12, lp=0.35), wband(0.3, 0.3, 0.08, 0.6, 0.15)))
+    save("ww_eat", concat(*[mix(wband(0.06, 0.5, 0.015, 0.55, 0.08), tone(0.04, 200, 150, kind="triangle", vol=0.15, decay=0.01))
+                            for _ in range(2)]))
+    save("ww_drink", concat(tone(0.09, 300, 520, kind="sine", vol=0.35, decay=0.04), tone(0.09, 280, 480, kind="sine", vol=0.3, decay=0.04)))
+    save("ww_burp", formant_saw(0.32, 120, 95, 0.4, vib=0.08, vib_rate=22.0, lp=0.08, attack=0.02, release=0.08))
+    # Eimer, Truhe
+    slosh = lambda up: mix(wnoise(0.35, vol=0.35, decay=0.1, lp=0.25),
+                          tone(0.3, 300 if up else 700, 700 if up else 300, kind="sine", vol=0.12, decay=0.1))
+    save("ww_bucket_fill", slosh(True))
+    save("ww_bucket_empty", slosh(False))
+    save("ww_milk", mix(slosh(True), tone(0.15, 600, 800, kind="sine", vol=0.1, decay=0.05)))
+    save("ww_chest_open", mix(formant_saw(0.35, 180, 260, 0.18, lp=0.05, attack=0.05, release=0.1),
+                              concat(silence(0.28), tone(0.1, 160, 110, kind="triangle", vol=0.35, decay=0.03))))
+    save("ww_chest_close", mix(formant_saw(0.25, 240, 170, 0.15, lp=0.05, attack=0.03, release=0.08),
+                               concat(silence(0.18), mix(tone(0.12, 140, 90, kind="triangle", vol=0.5, decay=0.03),
+                                                         wnoise(0.06, vol=0.3, decay=0.015, lp=0.2)))))
+    # Tiere (eigene, verspielte Laute)
+    save("ww_schaf", formant_saw(0.65, 330, 300, 0.45, vib=0.06, vib_rate=7.5, lp=0.12, attack=0.04, release=0.2))
+    save("ww_kuh", formant_saw(1.0, 118, 100, 0.55, vib=0.015, vib_rate=4.0, lp=0.05, attack=0.12, release=0.3))
+    save("ww_huhn", concat(tone(0.07, 620, 800, kind="square", duty=0.3, vol=0.12, decay=0.03), silence(0.05),
+                           tone(0.08, 700, 900, kind="square", duty=0.3, vol=0.12, decay=0.03), silence(0.04),
+                           tone(0.12, 560, 640, kind="square", duty=0.3, vol=0.1, decay=0.05)))
+    grunt = []
+    for i in range(int(0.45 * RATE)):
+        t = i / RATE
+        am = 0.5 + 0.5 * math.sin(2 * math.pi * 28 * t)
+        grunt.append(math.sin(2 * math.pi * (140 - 40 * t) * t) * am * math.exp(-t / 0.2) * 0.4)
+    save("ww_schwein", mix(grunt, wnoise(0.4, vol=0.25, decay=0.15, lp=0.12)))
+    save("ww_shear", concat(wband(0.04, 0.5, 0.008, 0.95, 0.4), silence(0.07), wband(0.04, 0.5, 0.008, 0.95, 0.4)))
+    save("ww_egg", tone(0.12, 520, 180, kind="sine", vol=0.4, decay=0.04, curve=0.6))
+    save("ww_poof", wnoise(0.4, vol=0.4, decay=0.12, lp=0.1, attack=0.02))
+
+
+def ww_music():
+    """Ruhiges Stück (ca. 64 s): Glockenklavier über weichen Flächen, viel Raum, ohne Schlagzeug.
+    Fmaj7 – Am7 – Dm9 – G(sus) – Cmaj7 – Em7 – Fmaj7 – G. Wird im Spiel einmal gespielt, dann Stille."""
+    bpm = 60
+    beat = 60 / bpm
+    bars = 16
+    total = int(bars * 4 * beat * RATE) + int(4 * RATE)
+    track = [0.0] * total
+
+    def put(samples, at, vol=1.0):
+        s0 = int(at * RATE)
+        for i, v in enumerate(samples):
+            if s0 + i < total:
+                track[s0 + i] += v * vol
+
+    def piano(freq, dur, vol):
+        n = int(dur * RATE)
+        out = []
+        for i in range(n):
+            t = i / RATE
+            env = min(1.0, t / 0.006) * math.exp(-t / 1.1)
+            v = math.sin(2 * math.pi * freq * t) + 0.35 * math.sin(2 * math.pi * freq * 2.0 * t) * math.exp(-t / 0.4) \
+                + 0.12 * math.sin(2 * math.pi * freq * 3.01 * t) * math.exp(-t / 0.2)
+            out.append(v * env * vol)
+        return out
+
+    def pad(freq, dur, vol):
+        n = int(dur * RATE)
+        out = []
+        for i in range(n):
+            t = i / RATE
+            env = min(1.0, t / 2.0) * min(1.0, (dur - t) / 2.0)
+            out.append((math.sin(2 * math.pi * freq * t) * 0.7 + math.sin(2 * math.pi * freq * 1.003 * t) * 0.3) * env * vol)
+        return out
+
+    chords = [(53, [65, 69, 72, 76]), (57, [64, 67, 69, 72]), (50, [62, 65, 69, 76]), (55, [62, 67, 72, 74]),
+              (48, [64, 67, 71, 74]), (52, [62, 64, 67, 71]), (53, [65, 69, 72, 76]), (55, [62, 65, 67, 71])] * 2
+    melody = [
+        [(0, 76), (1.5, 74), (2, 72)], [(0, 69), (2, 72)], [(0, 74), (1, 76), (2, 77), (3, 76)], [(0, 74), (2.5, 72)],
+        [(0, 71), (1, 72), (2, 76)], [(0, 74), (2, 71)], [(0, 72), (1.5, 69), (2, 72), (3, 77)], [(0, 76), (2, 74)],
+        [(0, 81), (1, 79), (2, 76)], [(0, 76), (1, 77), (2, 76), (3, 72)], [(0, 74), (2, 69)], [(0, 71), (1, 74), (2, 79)],
+        [(0, 79), (1.5, 76), (2, 74)], [(0, 72), (2, 74)], [(0, 76), (1, 72), (2, 69)], [(0, 71), (2, 74), (3, 72)],
+    ]
+    for b, (root, ch) in enumerate(chords):
+        at = b * 4 * beat
+        put(pad(midi(root - 12), 4 * beat + 1.5, 0.08), at)
+        for n in ch[:3]:
+            put(pad(midi(n), 4 * beat + 1.5, 0.035), at)
+        # gebrochene Begleitung, leise
+        for k, idx in enumerate([0, 2, 1, 3]):
+            put(piano(midi(ch[idx]), 2.5, 0.05), at + k * beat + 0.5 * beat)
+        for pos, note in melody[b]:
+            put(piano(midi(note), 3.0, 0.13), at + pos * beat)
+    # sanft ausblenden
+    fade = int(4 * RATE)
+    for i in range(fade):
+        track[total - fade + i] *= 1.0 - i / fade
+    save("music_wuerfelwelt", track, peak=0.55)
+
+
 if __name__ == "__main__":
     print(f"-> {OUT}")
     hub_sounds()
@@ -643,3 +839,5 @@ if __name__ == "__main__":
     gc_music()
     tr_sounds()
     tr_music()
+    ww_sounds()
+    ww_music()
