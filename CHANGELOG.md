@@ -3,6 +3,23 @@
 Ausführliches Protokoll mit Ursachen und Entscheidungen: Claude-Projekt „Vibedeck“,
 `dokumentation/entwicklungsprotokoll.md`.
 
+## v0.17.0 – 30.11.2026
+
+- **CS:NO – Zielen mit jeder Waffe (LT halten):** Vergrößerung je Waffenklasse – Pistolen und
+  Maschinenpistolen 1,25-fach, Schrotflinten 1,0 (kein Zoom), Sturm- und Maschinengewehre 2,0-fach,
+  Scharfschützengewehre 4,0-fach mit Zielfernrohr. Beim Zielen weniger Streuung und Rückstoß, dafür
+  langsameres Gehen (je stärker der Zoom, desto deutlicher); der Zoom blendet weich ein, die Waffe rückt
+  mittig vor das Auge, Umsehen wird im Verhältnis langsamer
+- **Kaufmenü mit 8 Reitern:** Pistolen · MPs · Schrot · Gewehre · MGs · Scharfschützen · Ausrüstung · Granaten;
+  jede Seite hat in jeder Waffenklasse mindestens 3 Waffen, sortiert nach Preis; zu jeder Waffe Klasse und Zoom
+- **18 neue Waffen** (eigene Low-Poly-Modelle, Werte an klassische Taktik-Shooter angelehnt):
+  Pistolen Hornisse 9 (T), Otter 57 (CT) · Maschinenpistolen Igel 10 (T), Frettchen 9 (CT), Biber 45 ·
+  Schrotflinten Eber (T, abgesägt), Grizzly (CT, Steckmagazin), Bulle (Selbstlader) ·
+  Sturmgewehre Schakal und Gepard (T), Puma und Uhu (CT) · Maschinengewehre Nashorn (150 Schuss), Elch, Büffel ·
+  Scharfschützengewehre Sperber (leicht), Kondor (T) und Bussard (CT) als Selbstlader – diese bleiben nach dem Schuss im Zielfernrohr
+- Bots kaufen die neuen Waffen (je nach Geld, manchmal MG oder Scharfschützengewehr) und zielen mit Gewehren und MGs auf Entfernung
+- `test_csno`: 168 Prüfungen (u. a. je Seite mindestens 3 Waffen pro Klasse, vollständige Werte und Modelle, Zoom je Klasse, Zielen mit allen Klassen)
+
 ## v0.16.0 – 30.11.2026
 
 - **Hauptmenü:** Die Spieleliste bleibt groß – Zeilen wieder 66 px, Schrift 34 px, egal wie viele Spiele

@@ -521,9 +521,8 @@ func _look(dt: float) -> void:
 		_mouse = Vector2.ZERO
 		return
 	var sens := lerpf(0.45, 1.9, float(CSSettings.sensitivity - CSSettings.SENS_MIN) / float(CSSettings.SENS_MAX - CSSettings.SENS_MIN))
-	var zoom := 1.0
-	if p.scoped:
-		zoom = float(CSWeapons.get_def(p.weapon_id()).get("zoom_fov", FOV)) / FOV
+	# beim Zielen langsamer umsehen – im Verhältnis des Sichtfelds
+	var zoom := _view_fov(p) / FOV
 	var stick := Input.get_vector("cs_look_left", "cs_look_right", "cs_look_up", "cs_look_down", 0.1)
 	var mag := stick.length()
 	var curved := Vector2.ZERO
@@ -547,6 +546,12 @@ func _look(dt: float) -> void:
 	p.yaw = wrapf(p.yaw + dyaw, -PI, PI)
 	p.pitch = clampf(p.pitch + dpitch, -1.5, 1.5)
 	_look_delta = Vector2(dyaw, dpitch)
+
+
+## Sichtfeld der Ich-Ansicht: beim Zielen weich auf die Vergrößerung der Waffe (Pistole 1,25 … Scharfschützengewehr 4).
+func _view_fov(p: CSAgent) -> float:
+	var z := lerpf(1.0, CSWeapons.zoom(p.weapon_id()), clampf(p.aim_amt, 0.0, 1.0))
+	return CSWeapons.zoomed_fov(FOV, z)
 
 
 ## Zielhilfe: Vector2(Abbremsen 0..1, zusätzliche Drehung in Bogenmaß zum Mitziehen).
@@ -614,14 +619,13 @@ func _update_camera(dt: float) -> void:
 		var py := p.pitch + deg_to_rad(p.punch.y)
 		var yy := p.yaw - deg_to_rad(p.punch.x)
 		cam.global_transform.basis = Basis.from_euler(Vector3(py, yy, 0), EULER_ORDER_YXZ)
-		var want_fov := FOV
-		if p.scoped:
-			want_fov = float(CSWeapons.get_def(p.weapon_id()).get("zoom_fov", FOV))
-		cam.fov = want_fov
+		cam.fov = _view_fov(p)
+		hud.fov = cam.fov
 		_cam_yaw = yy
 		_cam_pitch = py
 		return
 	cam.fov = FOV
+	hud.fov = FOV
 	_death_t += dt
 	if _death_t < 1.8:
 		# Blick zum Gegner, der einen ausgeschaltet hat

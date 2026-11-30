@@ -12,7 +12,7 @@ const ROWS := [
 	["L-Stick", "W A S D", "Laufen (leicht gedrückt: leise gehen)"],
 	["R-Stick", "Maus", "Umsehen (Gyro über Steam Input als Maus möglich)"],
 	["RT", "Linke Maust.", "Schießen · Granate werfen · Messer"],
-	["LT", "Rechte Maust.", "Zielfernrohr (Adler, halten) · Granate kurz werfen"],
+	["LT", "Rechte Maust.", "Zielen mit Zoom (halten) · Granate kurz werfen"],
 	["A", "Leertaste", "Springen"],
 	["B", "Strg", "Ducken (halten)"],
 	["X", "R / E", "Nachladen · halten: Bombe legen / entschärfen"],

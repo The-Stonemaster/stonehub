@@ -53,6 +53,20 @@ static func weapon_mesh(id: String) -> ArrayMesh:
 		"marder": _pistol(m, METAL, METAL, 0.17, 0.038)
 		"falke": _pistol(m, Color8(120, 122, 126), METAL, 0.2, 0.036)
 		"kobra": _pistol(m, Color8(176, 176, 182), Color8(40, 36, 32), 0.25, 0.05)
+		"hornisse": _pistol_front_mag(m)
+		"otter": _pistol(m, Color8(70, 72, 66), Color8(30, 30, 32), 0.21, 0.04)
+		"igel", "frettchen", "biber": _smg_kind(m, id)
+		"eber", "grizzly", "bulle": _shotgun_kind(m, id)
+		"schakal": _rifle_classic(m, Color8(70, 52, 36), Color8(40, 40, 42))
+		"puma": _rifle_bullpup(m, Color8(52, 54, 56), false)
+		"uhu": _rifle_bullpup(m, Color8(86, 98, 70), true)
+		"gepard": _rifle_marksman(m)
+		"nashorn": _mg(m, Color8(52, 52, 54), false, true)
+		"elch": _mg(m, Color8(96, 88, 64), true, false)
+		"bueffel": _mg(m, Color8(44, 46, 42), false, false)
+		"sperber": _sniper_kind(m, Color8(40, 40, 42), false)
+		"kondor": _sniper_kind(m, Color8(120, 104, 74), true)
+		"bussard": _sniper_kind(m, Color8(56, 58, 62), true)
 		"messer": _knife(m)
 		"he", "blend", "rauch": _nade(m, id)
 		"bombe": _bomb(m)
@@ -173,35 +187,192 @@ static func _kit(m: CSMesh) -> void:
 	m.box(Vector3(0, 0.06, 0), Vector3(0.08, 0.01, 0.05), Color8(220, 190, 60))
 
 
-## Länge vom Griff bis zur Mündung (für Mündungsfeuer).
+## Mündung je Waffe: Vector2(Länge vom Griff bis zur Mündung (−z), Höhe) – für das Mündungsfeuer.
+const MUZZLE := {
+	"wolf": Vector2(-0.78, 0.07), "luchs": Vector2(-0.68, 0.06), "adler": Vector2(-0.9, 0.06),
+	"wiesel": Vector2(-0.32, 0.06), "keiler": Vector2(-0.82, 0.075),
+	"marder": Vector2(-0.16, 0.055), "falke": Vector2(-0.19, 0.055), "kobra": Vector2(-0.24, 0.055),
+	"hornisse": Vector2(-0.28, 0.05), "otter": Vector2(-0.19, 0.055),
+	"igel": Vector2(-0.25, 0.055), "frettchen": Vector2(-0.29, 0.06), "biber": Vector2(-0.34, 0.06),
+	"eber": Vector2(-0.45, 0.075), "grizzly": Vector2(-0.55, 0.07), "bulle": Vector2(-0.77, 0.075),
+	"schakal": Vector2(-0.77, 0.07), "puma": Vector2(-0.48, 0.06), "uhu": Vector2(-0.48, 0.06),
+	"gepard": Vector2(-0.72, 0.06), "nashorn": Vector2(-0.99, 0.06), "elch": Vector2(-0.99, 0.06),
+	"bueffel": Vector2(-0.99, 0.06), "sperber": Vector2(-0.86, 0.065), "kondor": Vector2(-0.86, 0.065),
+	"bussard": Vector2(-0.86, 0.065),
+}
+
+
 static func muzzle_z(id: String) -> float:
-	match id:
-		"wolf": return -0.78
-		"luchs": return -0.68
-		"adler": return -0.9
-		"wiesel": return -0.32
-		"keiler": return -0.82
-		"marder": return -0.16
-		"falke": return -0.19
-		"kobra": return -0.24
-	return -0.2
+	return (MUZZLE[id] as Vector2).x if MUZZLE.has(id) else -0.2
 
 
 static func muzzle_y(id: String) -> float:
-	match id:
-		"wolf": return 0.07
-		"luchs", "adler", "wiesel": return 0.06
-		"keiler": return 0.075
-	return 0.055
+	return (MUZZLE[id] as Vector2).y if MUZZLE.has(id) else 0.055
 
 
 ## Art des Haltens: "rifle", "pistol", "knife", "nade".
 static func hold_kind(id: String) -> String:
-	match id:
-		"wolf", "luchs", "adler", "wiesel", "keiler": return "rifle"
-		"marder", "falke", "kobra": return "pistol"
-		"messer": return "knife"
+	var cls := CSWeapons.weapon_class(id)
+	if cls == "pistol":
+		return "pistol"
+	if cls != "":
+		return "rifle"
+	if id == "messer":
+		return "knife"
 	return "nade"
+
+
+# --- weitere Waffen (eigene Low-Poly-Formen) ----------------------------------------------------
+
+## Pistole mit Magazin vor dem Abzug (Hornisse).
+static func _pistol_front_mag(m: CSMesh) -> void:
+	var body := Color8(58, 58, 52)
+	m.box(Vector3(0, 0.05, -0.1), Vector3(0.04, 0.05, 0.24), body)                       # Gehäuse
+	m.box(Vector3(0, 0.05, -0.25), Vector3(0.02, 0.02, 0.06), METAL)                      # Lauf
+	m.box(Vector3(0, 0.08, -0.1), Vector3(0.026, 0.012, 0.2), METAL)                      # Schiene
+	m.box(Vector3(0, -0.04, 0.0), Vector3(0.032, 0.11, 0.05), Color8(30, 30, 30), Basis(Vector3.RIGHT, 0.25))  # Griff
+	m.box(Vector3(0, -0.05, -0.1), Vector3(0.026, 0.13, 0.04), METAL)                     # Magazin vorn
+	m.box(Vector3(0, 0.0, -0.05), Vector3(0.008, 0.04, 0.04), METAL)                      # Abzugsbügel
+
+
+## Maschinenpistole: kompakt (Igel), mit Vordermagazin (Frettchen) oder groß mit Schaft (Biber).
+static func _smg_kind(m: CSMesh, kind: String) -> void:
+	var dark := Color8(30, 30, 32)
+	match kind:
+		"igel":
+			m.box(Vector3(0, 0.05, -0.07), Vector3(0.05, 0.08, 0.2), Color8(46, 46, 48))
+			m.box(Vector3(0, 0.055, -0.21), Vector3(0.02, 0.02, 0.08), METAL)
+			m.box(Vector3(0, -0.07, -0.02), Vector3(0.034, 0.17, 0.045), dark, Basis(Vector3.RIGHT, 0.1))  # Griff mit Magazin
+			m.box(Vector3(0, 0.03, 0.08), Vector3(0.01, 0.01, 0.1), METAL)                    # Drahtschaft
+			m.box(Vector3(0, 0.0, 0.13), Vector3(0.03, 0.07, 0.01), METAL)
+		"frettchen":
+			m.box(Vector3(0, 0.05, -0.08), Vector3(0.05, 0.08, 0.26), dark)
+			m.box(Vector3(0, 0.06, -0.25), Vector3(0.02, 0.02, 0.08), METAL)
+			m.box(Vector3(0, 0.1, -0.08), Vector3(0.02, 0.018, 0.2), METAL)                   # Schiene
+			m.box(Vector3(0, -0.05, 0.0), Vector3(0.034, 0.1, 0.045), dark, Basis(Vector3.RIGHT, 0.22))
+			m.box(Vector3(0, -0.07, -0.1), Vector3(0.03, 0.16, 0.04), METAL)                 # langes Magazin vorn
+			m.box(Vector3(0, -0.02, -0.18), Vector3(0.026, 0.06, 0.03), dark)                # Frontgriff
+			m.box(Vector3(0, 0.04, 0.13), Vector3(0.03, 0.05, 0.14), dark)                   # Klappschaft
+		_:
+			var tan := Color8(118, 106, 78)
+			m.box(Vector3(0, 0.05, -0.09), Vector3(0.058, 0.09, 0.3), Color8(40, 40, 42))
+			m.box(Vector3(0, 0.06, -0.29), Vector3(0.022, 0.022, 0.1), METAL)
+			m.box(Vector3(0, 0.11, -0.09), Vector3(0.02, 0.02, 0.22), METAL)
+			m.box(Vector3(0, -0.05, 0.0), Vector3(0.036, 0.1, 0.05), dark, Basis(Vector3.RIGHT, 0.25))
+			m.box(Vector3(0, -0.07, -0.13), Vector3(0.034, 0.13, 0.06), tan, Basis(Vector3.RIGHT, -0.1))  # gerades Magazin
+			m.box(Vector3(0, 0.03, 0.17), Vector3(0.045, 0.07, 0.2), dark)                   # Schaft
+			m.box(Vector3(0, 0.02, 0.27), Vector3(0.05, 0.1, 0.02), dark)
+
+
+## Schrotflinte: abgesägt (Eber), mit Steckmagazin (Grizzly) oder Selbstlader (Bulle).
+static func _shotgun_kind(m: CSMesh, kind: String) -> void:
+	match kind:
+		"eber":
+			m.box(Vector3(0, 0.05, -0.08), Vector3(0.06, 0.08, 0.22), Color8(44, 44, 46))
+			m.box(Vector3(0, 0.075, -0.3), Vector3(0.036, 0.036, 0.3), METAL)
+			m.box(Vector3(0, 0.035, -0.28), Vector3(0.03, 0.03, 0.26), METAL)
+			m.box(Vector3(0, 0.035, -0.28), Vector3(0.062, 0.052, 0.14), WOOD)            # Pumpe
+			m.box(Vector3(0, -0.05, 0.02), Vector3(0.04, 0.11, 0.06), WOOD, Basis(Vector3.RIGHT, 0.45))  # Pistolengriff aus Holz
+		"grizzly":
+			var green := Color8(70, 80, 66)
+			m.box(Vector3(0, 0.05, -0.12), Vector3(0.065, 0.09, 0.36), green)
+			m.box(Vector3(0, 0.07, -0.42), Vector3(0.036, 0.036, 0.26), METAL)
+			m.box(Vector3(0, 0.02, -0.36), Vector3(0.06, 0.06, 0.14), Color8(40, 40, 42))   # Pumpe
+			m.box(Vector3(0, -0.07, -0.02), Vector3(0.04, 0.16, 0.06), Color8(40, 40, 42), Basis(Vector3.RIGHT, 0.1))  # Magazin im Griff
+			m.box(Vector3(0, 0.04, 0.17), Vector3(0.05, 0.08, 0.22), green)
+			m.box(Vector3(0, 0.03, 0.29), Vector3(0.055, 0.11, 0.02), Color8(30, 30, 30))
+		_:
+			var black := Color8(34, 34, 36)
+			m.box(Vector3(0, 0.05, -0.12), Vector3(0.062, 0.085, 0.34), black)
+			m.box(Vector3(0, 0.075, -0.52), Vector3(0.032, 0.032, 0.5), METAL)
+			m.box(Vector3(0, 0.035, -0.47), Vector3(0.03, 0.03, 0.42), METAL)
+			m.box(Vector3(0, 0.035, -0.4), Vector3(0.062, 0.05, 0.2), black)
+			m.box(Vector3(0, 0.105, -0.12), Vector3(0.022, 0.018, 0.24), METAL)
+			m.box(Vector3(0, -0.05, 0.0), Vector3(0.035, 0.1, 0.05), black, Basis(Vector3.RIGHT, 0.3))
+			m.box(Vector3(0, 0.03, 0.2), Vector3(0.05, 0.085, 0.3), black, Basis(Vector3.RIGHT, -0.08))
+
+
+## Klassisches Sturmgewehr mit Holz und Magazin in eigener Farbe (Schakal).
+static func _rifle_classic(m: CSMesh, wood: Color, mag: Color) -> void:
+	m.box(Vector3(0, 0.05, -0.13), Vector3(0.055, 0.085, 0.36), METAL)
+	m.box(Vector3(0, 0.1, -0.12), Vector3(0.05, 0.02, 0.3), Color8(60, 60, 58))
+	m.box(Vector3(0, 0.045, -0.4), Vector3(0.062, 0.07, 0.2), wood)
+	m.box(Vector3(0, 0.07, -0.62), Vector3(0.022, 0.022, 0.3), METAL)
+	m.box(Vector3(0, 0.1, -0.7), Vector3(0.012, 0.04, 0.02), METAL)
+	m.box(Vector3(0, 0.03, 0.18), Vector3(0.045, 0.07, 0.3), METAL, Basis(Vector3.RIGHT, -0.08))   # Metallschaft
+	m.box(Vector3(0, 0.0, 0.33), Vector3(0.05, 0.11, 0.03), Color8(30, 30, 30))
+	m.box(Vector3(0, -0.05, 0.0), Vector3(0.035, 0.1, 0.05), wood, Basis(Vector3.RIGHT, 0.3))
+	m.box(Vector3(0, -0.05, -0.2), Vector3(0.04, 0.12, 0.07), mag, Basis(Vector3.RIGHT, -0.22))
+	m.box(Vector3(0, -0.14, -0.24), Vector3(0.038, 0.08, 0.065), mag, Basis(Vector3.RIGHT, -0.45))
+
+
+## Bullpup-Gewehr (Magazin hinter dem Griff): Puma mit Tragegriff, Uhu mit Zielaufsatz.
+static func _rifle_bullpup(m: CSMesh, body: Color, scope: bool) -> void:
+	m.box(Vector3(0, 0.05, 0.02), Vector3(0.065, 0.1, 0.5), body)                       # Gehäuse bis zur Schulter
+	m.box(Vector3(0, 0.06, -0.36), Vector3(0.022, 0.022, 0.24), METAL)
+	m.box(Vector3(0, 0.04, -0.22), Vector3(0.06, 0.06, 0.1), body.darkened(0.2))        # Vorderteil
+	m.box(Vector3(0, -0.05, -0.12), Vector3(0.034, 0.1, 0.05), Color8(30, 30, 30), Basis(Vector3.RIGHT, 0.25))  # Griff
+	m.box(Vector3(0, -0.06, 0.08), Vector3(0.034, 0.13, 0.06), METAL, Basis(Vector3.RIGHT, -0.1))  # Magazin hinten
+	if scope:
+		m.cylinder(Vector3(0, 0.13, -0.06), Vector3(0, 0, 1), 0.024, 0.2, 8, Color8(30, 30, 32))
+		m.box(Vector3(0, 0.105, -0.06), Vector3(0.02, 0.03, 0.1), body)
+	else:
+		m.box(Vector3(0, 0.125, -0.02), Vector3(0.02, 0.05, 0.34), Color8(30, 30, 32))   # Tragegriff
+		m.box(Vector3(0, 0.1, -0.2), Vector3(0.02, 0.02, 0.02), Color8(30, 30, 32))
+
+
+## Präzises Sturmgewehr mit kleinem Zielfernrohr (Gepard).
+static func _rifle_marksman(m: CSMesh) -> void:
+	var tan := Color8(150, 128, 92)
+	m.box(Vector3(0, 0.055, -0.1), Vector3(0.06, 0.09, 0.34), tan)
+	m.box(Vector3(0, 0.055, -0.38), Vector3(0.066, 0.066, 0.24), Color8(40, 40, 42))
+	m.box(Vector3(0, 0.06, -0.6), Vector3(0.02, 0.02, 0.24), METAL)
+	m.cylinder(Vector3(0, 0.135, -0.1), Vector3(0, 0, 1), 0.022, 0.18, 8, Color8(30, 30, 32))
+	m.box(Vector3(0, 0.105, -0.1), Vector3(0.02, 0.03, 0.08), METAL)
+	m.box(Vector3(0, 0.04, 0.18), Vector3(0.045, 0.07, 0.26), tan)
+	m.box(Vector3(0, 0.03, 0.31), Vector3(0.05, 0.11, 0.03), Color8(30, 30, 30))
+	m.box(Vector3(0, -0.05, 0.0), Vector3(0.034, 0.1, 0.05), Color8(30, 30, 30), Basis(Vector3.RIGHT, 0.3))
+	m.box(Vector3(0, -0.06, -0.17), Vector3(0.034, 0.14, 0.065), Color8(40, 40, 42), Basis(Vector3.RIGHT, -0.14))
+
+
+## Maschinengewehr: langer Lauf, Zweibein, Kasten- oder Trommelmagazin.
+static func _mg(m: CSMesh, body: Color, drum: bool, handle: bool) -> void:
+	m.box(Vector3(0, 0.05, -0.12), Vector3(0.075, 0.1, 0.42), body)
+	m.box(Vector3(0, 0.11, -0.12), Vector3(0.06, 0.025, 0.34), body.darkened(0.25))     # Deckel
+	m.box(Vector3(0, 0.055, -0.46), Vector3(0.07, 0.07, 0.24), Color8(40, 40, 42))      # Handschutz
+	m.box(Vector3(0, 0.06, -0.78), Vector3(0.028, 0.028, 0.42), METAL)                  # Lauf
+	m.box(Vector3(0, 0.095, -0.94), Vector3(0.012, 0.035, 0.02), METAL)                 # Korn
+	m.box(Vector3(0, 0.03, 0.22), Vector3(0.05, 0.085, 0.28), body)                     # Schaft
+	m.box(Vector3(0, 0.02, 0.36), Vector3(0.055, 0.12, 0.03), Color8(30, 30, 30))
+	m.box(Vector3(0, -0.05, 0.02), Vector3(0.035, 0.1, 0.05), Color8(30, 30, 30), Basis(Vector3.RIGHT, 0.3))
+	if drum:
+		m.cylinder(Vector3(0.0, -0.06, -0.14), Vector3(1, 0, 0), 0.075, 0.07, 10, METAL)  # Trommel
+	else:
+		m.box(Vector3(0, -0.07, -0.16), Vector3(0.09, 0.12, 0.12), OLIVE)               # Patronenkasten
+		m.box(Vector3(0.05, 0.03, -0.16), Vector3(0.02, 0.06, 0.05), Color8(170, 140, 70))  # Gurt
+	if handle:
+		m.box(Vector3(0, 0.15, -0.3), Vector3(0.02, 0.05, 0.1), Color8(30, 30, 32))      # Tragegriff
+	# Zweibein (eingeklappt)
+	m.box(Vector3(0.025, 0.02, -0.72), Vector3(0.012, 0.012, 0.2), METAL)
+	m.box(Vector3(-0.025, 0.02, -0.72), Vector3(0.012, 0.012, 0.2), METAL)
+
+
+## Scharfschützengewehr: leicht (Sperber) oder Selbstlader mit Kastenmagazin (Kondor, Bussard).
+static func _sniper_kind(m: CSMesh, body: Color, auto: bool) -> void:
+	m.box(Vector3(0, 0.05, -0.1), Vector3(0.06 if not auto else 0.07, 0.09, 0.46), body)
+	m.box(Vector3(0, 0.065, -0.6), Vector3(0.026, 0.026, 0.52), METAL)
+	m.cylinder(Vector3(0, 0.14, -0.1), Vector3(0, 0, 1), 0.03, 0.3, 8, Color8(30, 30, 32))
+	m.cylinder(Vector3(0, 0.14, -0.26), Vector3(0, 0, 1), 0.038, 0.05, 8, Color8(30, 30, 32))
+	m.box(Vector3(0, 0.14, 0.06), Vector3(0.05, 0.05, 0.02), Color8(60, 120, 150))
+	m.box(Vector3(0, 0.1, -0.1), Vector3(0.02, 0.03, 0.08), METAL)
+	m.box(Vector3(0, 0.03, 0.25), Vector3(0.055, 0.11, 0.28), body)
+	m.box(Vector3(0, -0.05, -0.02), Vector3(0.035, 0.09, 0.05), body.darkened(0.3), Basis(Vector3.RIGHT, 0.3))
+	if auto:
+		m.box(Vector3(0, -0.06, -0.16), Vector3(0.04, 0.12, 0.08), Color8(36, 36, 38), Basis(Vector3.RIGHT, -0.05))
+		m.box(Vector3(0, 0.03, -0.42), Vector3(0.07, 0.06, 0.16), Color8(40, 40, 42))   # Handschutz
+	else:
+		m.box(Vector3(0.04, 0.07, -0.02), Vector3(0.03, 0.012, 0.012), METAL)          # Kammerstängel
+		m.box(Vector3(0, -0.02, -0.16), Vector3(0.036, 0.05, 0.07), METAL)
 
 
 # --- Körperteile ------------------------------------------------------------------------------

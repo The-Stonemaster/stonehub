@@ -198,12 +198,13 @@ func _buy(dt: float) -> void:
 		avg += a.money
 	avg /= 3.0
 	var last_round := m.is_last_round_of_half()
+	var mid_pistol := "hornisse" if t == CSTeam.T else "otter"
 	if pistol_round:
 		var r := rng.randf()
 		if r < 0.45:
 			_try_buy("weste")
 		elif r < 0.75:
-			_try_buy("kobra")
+			_try_buy("kobra" if rng.randf() < 0.5 else mid_pistol)
 			_try_buy("blend")
 		else:
 			_try_buy("blend")
@@ -211,7 +212,7 @@ func _buy(dt: float) -> void:
 			_try_buy("blend")
 		return
 	var full := int(CSWeapons.get_def(rifle)["price"]) + 1000
-	if me.primary != "" and me.primary in ["wolf", "luchs", "adler"]:
+	if me.primary != "" and CSWeapons.weapon_class(me.primary) in ["rifle", "mg", "sniper"]:
 		# hat schon ein Gewehr (überlebt): nur Ausrüstung
 		_try_buy("helm")
 		_buy_nades()
@@ -220,15 +221,12 @@ func _buy(dt: float) -> void:
 		return
 	var awp_taken := false
 	for a in m.team_agents(t):
-		if a != me and a.primary == "adler":
+		if a != me and CSWeapons.weapon_class(a.primary) == "sniper":
 			awp_taken = true
 	if me.money >= full or (last_round and me.money >= 2700):
-		if not awp_taken and me.money >= 4750 + 1000 and rng.randf() < 0.3:
-			_try_buy("adler")
-		else:
-			_try_buy(rifle)
-			if me.primary == "" and me.money >= 1250:
-				_try_buy("wiesel")
+		_try_buy(_pick_primary(rifle, awp_taken))
+		if me.primary == "":
+			_try_buy(_pick_cheap(["smg"]))
 		_try_buy("helm")
 		if me.armor <= 0.0:
 			_try_buy("weste")
@@ -236,14 +234,55 @@ func _buy(dt: float) -> void:
 		if t == CSTeam.CT:
 			_try_buy("kit")
 	elif avg >= 2600 or last_round or me.money >= 2600:
-		# halber Kauf
-		_try_buy("wiesel" if rng.randf() < 0.6 else "keiler")
+		# halber Kauf: MP oder Schrotflinte, manchmal ein günstiges Gewehr
+		var cheap_rifle: String = CSWeapons.class_items("rifle", t)[0]
+		if me.money >= int(CSWeapons.get_def(cheap_rifle)["price"]) + 650 and rng.randf() < 0.35:
+			_try_buy(cheap_rifle)
+		else:
+			_try_buy(_pick_cheap(["smg", "smg", "shotgun"]))
 		_try_buy("weste")
 		_try_buy("blend")
 	else:
 		# sparen (Eco) – höchstens eine bessere Pistole
 		if me.money >= 1600 and rng.randf() < 0.4:
-			_try_buy("kobra")
+			_try_buy("kobra" if rng.randf() < 0.6 else mid_pistol)
+
+
+## Hauptwaffe beim vollen Kauf: meist das Standardgewehr der Seite, manchmal das teure oder günstige,
+## ein Scharfschützengewehr (wenn im Team noch keins ist) oder ein Maschinengewehr – nur wenn danach
+## noch Geld für Helm und Granaten bleibt.
+func _pick_primary(rifle: String, awp_taken: bool) -> String:
+	var t := me.team
+	var budget := me.money - 1000
+	var r := rng.randf()
+	if not awp_taken and r < 0.3:
+		var sn := "adler" if budget >= 4750 else ("sperber" if budget >= 1700 else "")
+		if sn != "":
+			return sn
+	if r > 0.92:
+		var mgs: Array = CSWeapons.class_items("mg", t).filter(func(id: String) -> bool:
+			return int(CSWeapons.get_def(id)["price"]) <= budget)
+		if not mgs.is_empty():
+			return mgs[rng.randi() % mgs.size()]
+	var rifles: Array = CSWeapons.class_items("rifle", t)   # nach Preis: günstig, Standard, teuer
+	var best: String = rifles[rifles.size() - 1]
+	if r > 0.7 and int(CSWeapons.get_def(best)["price"]) <= budget:
+		return best
+	if r < 0.45 or int(CSWeapons.get_def(rifle)["price"]) > me.money:
+		var cheap: String = rifles[0]
+		if r < 0.12 or int(CSWeapons.get_def(rifle)["price"]) > me.money:
+			return cheap
+	return rifle
+
+
+## Günstige Hauptwaffe aus einer der Klassen (zufällig, nur was bezahlbar ist).
+func _pick_cheap(classes: Array) -> String:
+	var cls: String = classes[rng.randi() % classes.size()]
+	var items: Array = CSWeapons.class_items(cls, me.team).filter(func(id: String) -> bool:
+		return int(CSWeapons.get_def(id)["price"]) <= me.money)
+	if items.is_empty():
+		return ""
+	return items[rng.randi() % items.size()]
 
 
 func _buy_nades() -> void:
@@ -254,6 +293,8 @@ func _buy_nades() -> void:
 
 
 func _try_buy(id: String) -> bool:
+	if id == "":
+		return false
 	return m.buy(me, id) == ""
 
 
@@ -838,11 +879,15 @@ func _act_engage(dt: float) -> void:
 	else:
 		_strafe(dt, false)
 	# Zielfernrohr
-	if d.has("zoom_fov"):
+	var cls := CSWeapons.weapon_class(me.weapon_id())
+	if cls == "sniper":
 		me.in_fire2 = dist > 4.0
 		if dist > 4.0 and not me.scoped:
 			fire_hold = false
 			return
+	elif cls == "rifle" or cls == "mg":
+		# auf Entfernung zielen (genauer, dafür langsamer)
+		me.in_fire2 = dist > 16.0
 	# Schießen, wenn das Fadenkreuz nah genug am Ziel ist
 	var err := Vector2(wrapf(me.yaw - atan2(-to.x, -to.z), -PI, PI), me.pitch - atan2(to.y, Vector2(to.x, to.z).length()))
 	var tol := atan2(0.22, dist) * float(L["tol"])

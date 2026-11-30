@@ -89,6 +89,14 @@ static func key_icon(text: String) -> Panel:
 	return icon
 
 
+## Zahl mit deutschem Komma, ohne überflüssige Nullen (1,25 · 2,0 · 4,0).
+static func num_text(v: float) -> String:
+	var t := ("%.2f" % v).rstrip("0")
+	if t.ends_with("."):
+		t += "0"
+	return t.replace(".", ",")
+
+
 static func money_text(v: int) -> String:
 	var s := str(absi(v))
 	var out := ""

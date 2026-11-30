@@ -12,6 +12,11 @@ const BASE := {
 	"knife": Vector3(0.08, -0.075, -0.15),
 	"nade": Vector3(0.075, -0.072, -0.16),
 }
+## Haltung beim Zielen (LT): Waffe mittig vor dem Auge, Visier knapp unter dem Fadenkreuz
+const AIM_POS := {
+	"rifle": Vector3(0.0, -0.047, -0.14),
+	"pistol": Vector3(0.0, -0.05, -0.17),
+}
 
 var agent: CSAgent
 var holder: Node3D
@@ -53,7 +58,8 @@ func setup(a: CSAgent) -> void:
 ## look_delta: Drehung der Ansicht in diesem Bild (für das Nachziehen).
 func update_view(dt: float, look_delta: Vector2) -> void:
 	var a := agent
-	visible = a.alive and not a.scoped
+	# Scharfschützengewehr: beim Zielen nur das Zielfernrohr (Anzeige), keine Waffe
+	visible = a.alive and not (a.scoped and CSWeapons.weapon_class(a.weapon_id()) == "sniper")
 	if not visible:
 		return
 	var id := a.weapon_id()
@@ -95,7 +101,12 @@ func update_view(dt: float, look_delta: Vector2) -> void:
 	_kick_rot = maxf(0.0, _kick_rot - dt * 8.0)
 	_knife_t = maxf(0.0, _knife_t - dt)
 	var base: Vector3 = BASE.get(_kind, BASE["rifle"])
-	var pos := base + bob + Vector3(-_sway.x * 0.06, _sway.y * 0.06, 0)
+	# Zielen: weich zur Mitte, weniger Wippen und Nachziehen
+	var aim := clampf(a.aim_amt, 0.0, 1.0) if AIM_POS.has(_kind) else 0.0
+	if aim > 0.0:
+		base = base.lerp(AIM_POS[_kind], aim)
+		bob *= 1.0 - aim * 0.7
+	var pos := base + bob + Vector3(-_sway.x * 0.06, _sway.y * 0.06, 0) * (1.0 - aim * 0.6)
 	var rot := Vector3(_kick_rot * 0.07 + _sway.y * 0.3, -_sway.x * 0.4, 0)
 	pos.z += _kick * 0.014
 	# Ziehen: von unten hereinschwenken

@@ -116,7 +116,7 @@ func _draw() -> void:
 	if match_ref == null or viewer == null:
 		return
 	var a := shown if shown != null else viewer
-	if a.scoped and a.alive:
+	if a.scoped and a.alive and not spectating and CSWeapons.weapon_class(a.weapon_id()) == "sniper":
 		_draw_scope()
 	elif a.alive and not spectating:
 		_draw_crosshair(a)

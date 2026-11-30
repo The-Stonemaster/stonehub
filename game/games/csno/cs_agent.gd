@@ -76,8 +76,9 @@ var shots := 0.0                 ## Schussnummer im Rückstoßverlauf
 var since_shot := 10.0
 var spread_fire := 0.0
 var punch := Vector2.ZERO        ## sichtbarer Rückstoß der Ansicht (Grad)
-var scoped := false
+var scoped := false               ## zielt (LT gehalten und angelegt) – mit jeder Schusswaffe
 var scope_t := 0.0
+var aim_amt := 0.0                 ## 0..1 weicher Übergang beim Anlegen (für Zoom und Ansicht)
 var unscope_until := 0.0
 var _fire_was := false
 var _fire2_was := false
@@ -194,6 +195,8 @@ func respawn(pos: Vector3, look_yaw: float, keep_gear: bool) -> void:
 	spread_fire = 0.0
 	punch = Vector2.ZERO
 	scoped = false
+	scope_t = 0.0
+	aim_amt = 0.0
 	pin_t = -1.0
 	use_hold = 0.0
 	plant_t = 0.0
@@ -326,18 +329,26 @@ func inaccuracy() -> float:
 		return 0.0
 	var base := lerpf(float(d["spread_stand"]), float(d["spread_crouch"]), crouch_amt)
 	var move_pen := float(d["spread_move"])
-	if scoped and d.has("spread_scoped"):
-		base = float(d["spread_scoped"])
-		move_pen = float(d["spread_scoped_move"])
+	var aim_f := 1.0
+	if scoped:
+		if d.has("spread_scoped"):
+			base = float(d["spread_scoped"])
+			move_pen = float(d["spread_scoped_move"])
+		else:
+			aim_f = float(CSWeapons.aim(id).get("spread", 1.0))
 	var v := horizontal_speed()
 	var ms := maxf(CSWeapons.move_speed(id), 0.1)
 	# Bis gut ein Drittel des Tempos bleibt man genau (Gehen, Ducken)
 	var mv := clampf((v - ms * 0.34) / (ms * 0.66), 0.0, 1.0)
-	var acc := base + move_pen * mv * mv
+	var acc := (base + move_pen * mv * mv + spread_fire) * aim_f
 	if not on_ground:
 		acc += float(d["spread_air"])
-	acc += spread_fire
 	return acc
+
+
+## Faktor auf den Rückstoß (beim Zielen kleiner, je nach Klasse).
+func _aim_recoil() -> float:
+	return float(CSWeapons.aim(weapon_id()).get("recoil", 1.0)) if scoped else 1.0
 
 
 func can_buy() -> bool:
@@ -492,7 +503,7 @@ func _tick_weapon(dt: float) -> void:
 	var cycle := float(d.get("cycle", 0.1))
 	if since_shot > cycle * 1.2:
 		shots = maxf(0.0, shots - dt / maxf(cycle * 1.3, 0.08))
-	var target_punch := CSWeapons.recoil(id, shots) * float(d.get("punch", 0.5)) if shots > 0.0 else Vector2.ZERO
+	var target_punch := CSWeapons.recoil(id, shots) * float(d.get("punch", 0.5)) * _aim_recoil() if shots > 0.0 else Vector2.ZERO
 	punch = punch.lerp(target_punch, 1.0 - exp(-18.0 * dt))
 	# Nachladen
 	if reload_t > 0.0:
@@ -516,14 +527,18 @@ func _tick_weapon(dt: float) -> void:
 			var need := int(d["mag"]) - a.x
 			var take := mini(need, a.y)
 			ammo[id] = Vector2i(a.x + take, a.y - take)
-	# Zielfernrohr (LT halten)
-	var can_scope := d.has("zoom_fov") and reload_t <= 0.0 and draw_t <= 0.0 and time >= unscope_until
+	# Zielen (LT halten) – mit jeder Schusswaffe; Scharfschützengewehre mit Zielfernrohr
+	var aim_def := CSWeapons.aim(id)
+	var can_scope := not aim_def.is_empty() and reload_t <= 0.0 and draw_t <= 0.0 and time >= unscope_until
 	if in_fire2 and can_scope:
 		scope_t += dt
-		scoped = scope_t >= float(d["scope_time"])
+		var aim_time := float(aim_def["time"])
+		scoped = scope_t >= aim_time
+		aim_amt = maxf(aim_amt, clampf(scope_t / aim_time, 0.0, 1.0))
 	else:
 		scope_t = 0.0
 		scoped = false
+		aim_amt = maxf(0.0, aim_amt - dt * 8.0)
 	# Eingaben
 	var fire_pressed := in_fire and not _fire_was
 	var fire2_pressed := in_fire2 and not _fire2_was
@@ -585,7 +600,7 @@ func _fire(id: String, d: Dictionary) -> void:
 	muzzle_t = 0.06
 	shot_seq += 1
 	var acc := inaccuracy()
-	var rec := CSWeapons.recoil(id, shots)
+	var rec := CSWeapons.recoil(id, shots) * _aim_recoil()
 	var from := eye_pos()
 	var pellets := int(d.get("pellets", 1))
 	var results: Array = []
@@ -594,7 +609,7 @@ func _fire(id: String, d: Dictionary) -> void:
 		var pitch_off := deg_to_rad(rec.y)
 		var cone := acc
 		if pellets > 1:
-			cone = float(d["pellet_spread"]) + acc * 0.5
+			cone = float(d["pellet_spread"]) * (float(CSWeapons.aim(id).get("spread", 1.0)) if scoped else 1.0) + acc * 0.5
 		var r := rng.randf() * deg_to_rad(cone)
 		var ang := rng.randf() * TAU
 		yaw_off += cos(ang) * r
@@ -604,8 +619,8 @@ func _fire(id: String, d: Dictionary) -> void:
 	shots += 1.0
 	since_shot = 0.0
 	spread_fire += float(d.get("spread_fire", 0.0))
-	if d.has("zoom_fov"):
-		# nach dem Schuss raus aus dem Zielfernrohr, bis nachgezogen ist
+	if bool(d.get("bolt", false)):
+		# Repetierer: nach dem Schuss raus aus dem Zielfernrohr, bis nachgezogen ist
 		unscope_until = time + float(d["cycle"]) * 0.85
 		scoped = false
 		scope_t = 0.0

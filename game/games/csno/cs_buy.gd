@@ -6,7 +6,7 @@ extends Control
 signal closed
 
 const W := 900.0
-const H := 560.0
+const H := 600.0
 const ROW_H := 50.0
 
 var match_ref: CSMatch
@@ -32,6 +32,8 @@ var _hrepeat := CSUi.Repeat.new("sh_left", "sh_right")
 var _opened := -1
 var _pos := Vector2.ZERO
 var _items: Array = []
+var _class_line: Label
+var _n_rows := 3
 
 
 func setup(m: CSMatch, a: CSAgent) -> void:
@@ -49,19 +51,30 @@ func setup(m: CSMatch, a: CSAgent) -> void:
 	_time = CSUi.label("", 18, CSUi.DIM)
 	_time.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	CSUi.place(self, _time, _pos + Vector2(W - 332, 56), Vector2(300, 26))
-	var x := _pos.x + 32.0
+	# Reiterleiste: Abstand so, dass alle Reiter in die Breite passen
+	var widths: Array[float] = []
+	var total := 0.0
 	for i in CSWeapons.SHOP_TABS.size():
-		var l := CSUi.label(CSWeapons.SHOP_TABS[i], 22)
-		CSUi.place(self, l, Vector2(x, _pos.y + 92))
+		var l := CSUi.label(CSWeapons.SHOP_TABS[i], 21)
 		_tabs.append(l)
+		widths.append(l.get_minimum_size().x)
+		total += widths[i]
+	var gap := minf(34.0, (W - 64.0 - total) / maxf(1.0, CSWeapons.SHOP_TABS.size() - 1.0))
+	var x := _pos.x + 32.0
+	for i in _tabs.size():
+		CSUi.place(self, _tabs[i], Vector2(x, _pos.y + 92))
 		_tab_x.append(x)
-		x += l.get_minimum_size().x + 34.0
+		x += widths[i] + gap
+	# so viele Zeilen wie der längste Reiter (für beide Seiten)
+	for t in CSWeapons.SHOP_TABS.size():
+		for team in [CSTeam.T, CSTeam.CT]:
+			_n_rows = maxi(_n_rows, CSWeapons.shop_items(t, team).size())
 	_ul = ColorRect.new()
 	_ul.color = CSUi.ACCENT
 	CSUi.place(self, _ul, Vector2(_tab_x[0], _pos.y + 124), Vector2(60, 3))
 	_hl = StonehubStyle.make_highlight()
 	CSUi.place(self, _hl, Vector2(_pos.x + 22, _pos.y + 146), Vector2(430, ROW_H - 6))
-	for i in 3:
+	for i in _n_rows:
 		var l := CSUi.label("", 24)
 		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		CSUi.place(self, l, Vector2(_pos.x + 44, _pos.y + 146 + i * ROW_H), Vector2(280, ROW_H - 6))
@@ -72,17 +85,20 @@ func setup(m: CSMatch, a: CSAgent) -> void:
 		CSUi.place(self, p, Vector2(_pos.x + 300, _pos.y + 146 + i * ROW_H), Vector2(136, ROW_H - 6))
 		_prices.append(p)
 	var info_x := _pos.x + 480.0
-	# Höhe so, dass Beschreibung (bis 4 Zeilen) und alle 5 Wertezeilen hineinpassen
-	CSUi.place(self, CSUi.panel(Color(1, 1, 1, 0.04), Color(1, 1, 1, 0.08), 10), Vector2(info_x, _pos.y + 146), Vector2(390, 336))
+	# Höhe so, dass Art, Beschreibung (bis 4 Zeilen) und alle 5 Wertezeilen hineinpassen
+	CSUi.place(self, CSUi.panel(Color(1, 1, 1, 0.04), Color(1, 1, 1, 0.08), 10), Vector2(info_x, _pos.y + 146), Vector2(390, 376))
 	_info_title = CSUi.label("", 26)
 	CSUi.place(self, _info_title, Vector2(info_x + 20, _pos.y + 160))
 	_info = CSUi.label("", 19, CSUi.TEXT)
 	_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	CSUi.place(self, _info, Vector2(info_x + 20, _pos.y + 200), Vector2(350, 110))
+	CSUi.place(self, _info, Vector2(info_x + 20, _pos.y + 226), Vector2(350, 110))
+	_class_line = CSUi.label("", 18, CSUi.ACCENT)
+	_class_line.clip_text = true
+	CSUi.place(self, _class_line, Vector2(info_x + 20, _pos.y + 196), Vector2(350, 26))
 	_stats = CSUi.label("", 18, CSUi.DIM)
-	CSUi.place(self, _stats, Vector2(info_x + 20, _pos.y + 316), Vector2(350, 150))
+	CSUi.place(self, _stats, Vector2(info_x + 20, _pos.y + 346), Vector2(350, 150))
 	_msg = CSUi.label("", 20, CSUi.RED)
-	CSUi.place(self, _msg, Vector2(_pos.x + 44, _pos.y + 312), Vector2(400, 30))
+	CSUi.place(self, _msg, Vector2(_pos.x + 44, _pos.y + 162 + _n_rows * ROW_H), Vector2(400, 30))
 	CSUi.place(self, CSUi.hints([["A", "Kaufen"], ["B", "Schließen"], ["LB/RB", "Reiter"]]), Vector2(_pos.x + 32, _pos.y + H - 52))
 	visible = false
 
@@ -192,7 +208,7 @@ func _owned(id: String) -> bool:
 
 func _update() -> void:
 	_refresh_header()
-	for i in 3:
+	for i in _n_rows:
 		if i < _items.size():
 			var id: String = _items[i]
 			var price := CSWeapons.price_for(id, agent.armor, agent.helmet)
@@ -210,6 +226,7 @@ func _update() -> void:
 	_hl.visible = not _items.is_empty()
 	if _items.is_empty():
 		_info_title.text = ""
+		_class_line.text = ""
 		_info.text = ""
 		_stats.text = ""
 		return
@@ -217,6 +234,13 @@ func _update() -> void:
 	var d := CSWeapons.get_def(id)
 	_info_title.text = CSWeapons.display_name(id)
 	_info.text = str(d.get("info", ""))
+	var cls := CSWeapons.weapon_class(id)
+	if cls != "":
+		var z := CSWeapons.zoom(id)
+		var zt := "Zielen ohne Zoom" if z <= 1.0 else ("Zoom %s×" % CSUi.num_text(z))
+		_class_line.text = "%s · %s" % [CSWeapons.CLASS_NAMES.get(cls, ""), zt]
+	else:
+		_class_line.text = ""
 	var lines: Array[String] = []
 	if d.has("mag"):
 		var dmg := float(d["damage"])

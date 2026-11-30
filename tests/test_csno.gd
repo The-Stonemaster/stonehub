@@ -2,9 +2,9 @@ extends SceneTree
 ## Tests für CS:NO (ohne Bildschirm):
 ##   godot --headless --path game --script ../tests/test_csno.gd
 ##
-## Waffenwerte (Schaden, Rüstung, Reichweite, Rückstoß, Preise), Karte (Orte begehbar, Wege, keine
+## Waffenwerte (Schaden, Rüstung, Reichweite, Rückstoß, Preise, 6 Klassen mit je ≥3 Waffen je Seite, Zoom), Karte (Orte begehbar, Wege, keine
 ## Sicht zwischen T-Spawn und CT-Gebiet), Bewegung (Tempo, Gehen, Ducken, Sprung, Wände), Schießen
-## (Trefferzonen, Feuerrate, Nachladen, Schrot, Messer, Zielfernrohr, kein Eigenbeschuss), Granaten
+## (Trefferzonen, Feuerrate, Nachladen, Schrot, Messer, Zielen mit jeder Waffe, kein Eigenbeschuss), Granaten
 ## (HE, Blendgranate, Rauch), Bombe und Runden (Kaufen, Legen, Entschärfen, Explosion, Zeit,
 ## Wirtschaft, Seitenwechsel, Matchende), Bots (Kaufen, Legen, Entschärfen, Schwierigkeit),
 ## Zielhilfe, Ablauf im Spiel (Menüs, Kaufmenü, Pause, Einstellungen), Rechenzeit.
@@ -122,16 +122,60 @@ func _test_weapons() -> void:
 	var r15 := CSWeapons.recoil("wolf", 15)
 	check(r5.y > 2.0 and r15.y > r5.y and absf(r15.x) > 0.5, "Sprühmuster: erst nach oben, dann seitlich")
 	check(CSWeapons.price_for("helm", 100, false) == 350 and CSWeapons.price_for("helm", 0, false) == 1000, "Helm mit voller Weste 350 $, sonst 1000 $")
-	var t_items := CSWeapons.shop_items(2, CSTeam.T)
-	var ct_items := CSWeapons.shop_items(2, CSTeam.CT)
+	var t_items := CSWeapons.shop_items(3, CSTeam.T)
+	var ct_items := CSWeapons.shop_items(3, CSTeam.CT)
 	check("wolf" in t_items and not "luchs" in t_items and "luchs" in ct_items and not "wolf" in ct_items, "Gewehre je Seite (Wolf T, Luchs CT)")
-	check("kit" in CSWeapons.shop_items(3, CSTeam.CT) and not "kit" in CSWeapons.shop_items(3, CSTeam.T), "Entschärfer nur für CT")
+	check("kit" in CSWeapons.shop_items(6, CSTeam.CT) and not "kit" in CSWeapons.shop_items(6, CSTeam.T), "Entschärfer nur für CT")
 	var ok := true
 	for id in CSWeapons.all_ids():
 		var d := CSWeapons.get_def(id)
 		if not d.has("name") or (id != "messer" and int(d.get("price", 0)) <= 0):
 			ok = false
 	check(ok, "alle Gegenstände mit Name und Preis")
+	# Kategorien: Pistolen, MPs, Schrot, Gewehre, MGs, Scharfschützen – je Seite mindestens 3
+	check(CSWeapons.SHOP_TABS.size() == 8 and CSWeapons.TAB_CLASS.size() == 6, "8 Reiter, davon 6 Waffenklassen")
+	var counts := []
+	var all_three := true
+	for tab in CSWeapons.TAB_CLASS.size():
+		for team in [CSTeam.T, CSTeam.CT]:
+			var items := CSWeapons.shop_items(tab, team)
+			counts.append(items.size())
+			if items.size() < 3:
+				all_three = false
+	check(all_three, "jede Waffenklasse mit mindestens 3 Waffen je Seite %s" % str(counts))
+	var gun_ok := true
+	var bad := []
+	for id in CSWeapons.all_ids():
+		var d := CSWeapons.get_def(id)
+		if not d.has("mag"):
+			continue
+		for key in ["class", "damage", "armor_pen", "range_mod", "cycle", "mag", "reserve", "reload", "speed",
+				"spread_stand", "spread_crouch", "spread_move", "spread_air", "rise", "sound", "kill_reward", "info"]:
+			if not d.has(key):
+				gun_ok = false
+				bad.append("%s.%s" % [id, key])
+		if CSWeapons.weapon_class(id) == "sniper" and not d.has("spread_scoped"):
+			gun_ok = false
+			bad.append(id + ".spread_scoped")
+		if not CSArt.MUZZLE.has(id) or CSArt.weapon_mesh(id).get_surface_count() == 0:
+			gun_ok = false
+			bad.append(id + ".modell")
+	check(gun_ok, "alle Schusswaffen mit vollständigen Werten, Modell und Mündung %s" % str(bad))
+	var sorted_ok := true
+	for tab in CSWeapons.TAB_CLASS.size():
+		var items := CSWeapons.shop_items(tab, CSTeam.T)
+		for i in items.size() - 1:
+			if int(CSWeapons.get_def(items[i])["price"]) > int(CSWeapons.get_def(items[i + 1])["price"]):
+				sorted_ok = false
+	check(sorted_ok, "Waffen im Kaufmenü nach Preis sortiert")
+	check(CSWeapons.zoom("marder") == 1.25 and CSWeapons.zoom("wiesel") == 1.25 and CSWeapons.zoom("keiler") == 1.0
+		and CSWeapons.zoom("wolf") == 2.0 and CSWeapons.zoom("nashorn") == 2.0 and CSWeapons.zoom("adler") == 4.0
+		and CSWeapons.zoom("messer") == 1.0, "Zoom: Pistole/MP 1,25 · Schrot 1,0 · Gewehr/MG 2,0 · Scharfschütze 4,0")
+	var zf := CSWeapons.zoomed_fov(70.0, 2.0)
+	check(absf(tan(deg_to_rad(zf) / 2.0) * 2.0 - tan(deg_to_rad(35.0))) < 0.001 and CSWeapons.zoomed_fov(70.0, 1.0) == 70.0,
+		"Sichtfeld beim Zoom: Bild z-fach größer (2-fach: %.1f°)" % zf)
+	check(CSWeapons.weapon_class("bueffel") == "mg" and CSWeapons.weapon_class("sperber") == "sniper"
+		and CSArt.hold_kind("hornisse") == "pistol" and CSArt.hold_kind("bueffel") == "rifle", "Klassen und Haltung der neuen Waffen")
 
 
 # --- Karte ------------------------------------------------------------------------------------
@@ -393,6 +437,55 @@ func _test_shooting() -> void:
 	steps(m, 150)
 	check(p.scoped, "nach dem Repetieren wieder drin (LT gehalten)")
 	p.in_fire2 = false
+	# Zielen mit jeder Schusswaffe (LT): angelegt nach der Anlegezeit, genauer, langsamer, weniger Rückstoß
+	var aim_ok := true
+	var aim_bad := []
+	for id in ["marder", "biber", "bulle", "wolf", "elch", "kondor"]:
+		p.primary = ""
+		p.secondary = ""
+		p.give(id)
+		p.switch_to("secondary" if CSWeapons.weapon_class(id) == "pistol" else "primary")
+		p.draw_t = 0.0
+		p.reload_t = 0.0
+		p.in_fire2 = false
+		steps(m, 40)
+		var free_acc := p.inaccuracy()
+		var free_speed := p.max_speed()
+		p.in_fire2 = true
+		steps(m, int(float(CSWeapons.aim(id)["time"]) * 90.0) + 3)
+		var ok_id: bool = p.scoped and p.aim_amt > 0.99 and p.max_speed() < free_speed
+		if CSWeapons.weapon_class(id) != "sniper":
+			ok_id = ok_id and p.inaccuracy() < free_acc
+			if CSWeapons.weapon_class(id) != "shotgun":
+				ok_id = ok_id and p._aim_recoil() < 1.0
+		else:
+			ok_id = ok_id and p.inaccuracy() < 0.2
+		if not ok_id:
+			aim_ok = false
+			aim_bad.append(id)
+		p.in_fire2 = false
+		steps(m, 30)
+		if p.scoped or p.aim_amt > 0.0:
+			aim_ok = false
+			aim_bad.append(id + " (loslassen)")
+	check(aim_ok, "Zielen mit Pistole, MP, Schrot, Gewehr, MG und Scharfschützengewehr %s" % str(aim_bad))
+	# Selbstladendes Scharfschützengewehr bleibt nach dem Schuss im Zielfernrohr
+	p.primary = ""
+	p.give("kondor")
+	p.switch_to("primary")
+	p.draw_t = 0.0
+	p.in_fire2 = true
+	steps(m, 30)
+	p.in_fire = true
+	m.step(DT)
+	p.in_fire = false
+	check(p.scoped, "Selbstlader (Kondor): nach dem Schuss weiter im Zielfernrohr")
+	p.in_fire2 = false
+	p.primary = ""
+	p.give("adler")
+	p.switch_to("primary")
+	p.draw_t = 0.0
+	steps(m, 30)
 	# Waffe fallen lassen und aufheben
 	p.drop_active()
 	check(p.primary == "" and m.pickups.size() >= 1, "Waffe fallen lassen")
@@ -698,7 +791,7 @@ func _test_bots() -> void:
 	var rifles := 0
 	var helmets := 0
 	for a in m.agents:
-		if a.primary in ["wolf", "luchs", "adler"]:
+		if CSWeapons.weapon_class(a.primary) in ["rifle", "mg", "sniper"]:
 			rifles += 1
 		if a.helmet:
 			helmets += 1
@@ -861,7 +954,7 @@ func _test_flow() -> void:
 	check(game.hud.visible and game.models.size() == 6, "Anzeige und Modelle da")
 	game.open_buy()
 	check(game.buy.active and game.buy.visible, "Kaufmenü öffnet in der Kaufzone")
-	game.buy.set_tab(3)
+	game.buy.set_tab(6)
 	game.buy.index = 2
 	var err: String = game.buy.buy_selected()
 	check(err == "" and game.player.has_kit and game.player.money == 400, "Entschärfer gekauft (400 $)")
