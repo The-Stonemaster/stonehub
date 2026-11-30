@@ -6,7 +6,8 @@ Vorerst für den Eigengebrauch.
 Die Spezifikationen liegen im Claude-Projekt „Vibedeck“:
 `spezifikation/starter.md` (Starter / Auto-Update), `spezifikation/stonehub-technik.md`,
 `spezifikation/bodenlos.md` (Spiel Bodenlos), `spezifikation/galactic-crystal.md` (Spiel Galactic Crystal),
-`spezifikation/tractioneer.md` (Spiel Tractioneer) und `spezifikation/wuerfelwelt.md` (Spiel Würfelwelt).
+`spezifikation/tractioneer.md` (Spiel Tractioneer), `spezifikation/wuerfelwelt.md` (Spiel Würfelwelt) und
+`spezifikation/alge-alge-alge.md` (Spiel Alge Alge Alge).
 
 ## Spiele
 
@@ -16,6 +17,7 @@ Die Spezifikationen liegen im Claude-Projekt „Vibedeck“:
 | Galactic Crystal | `game/games/galactic/` | Modulares Raumschiff von oben: Kristalle farmen, verkaufen, Teile kaufen, umbauen |
 | Tractioneer | `game/games/tractioneer/` | Low-Poly-Offroad-LKW (3D): Allrad, Differentialsperre, verformbarer Schlamm |
 | Würfelwelt | `game/games/wuerfelwelt/` | Würfel-Sandbox (3D, endlose Welt): abbauen, setzen, craften, farmen, freundliche Tiere; Überleben oder Kreativ |
+| Alge Alge Alge | `game/games/alge/` | Spielautomat in einer Low-Poly-Spielhalle der 2000er (3D, 5 × 3 Walzen): Glücksbringer kaufen, ausrüsten, tauschen, aktivieren; endlos |
 
 ## Aufbau
 
@@ -36,6 +38,7 @@ Die Spezifikationen liegen im Claude-Projekt „Vibedeck“:
 | `tests/test_galactic.gd` | Tests für Galactic Crystal (Bauregeln, Flug, Drohnen, Nachwachsen, Shop, Garage, Speicherslots, Startbildschirm) |
 | `tests/test_tractioneer.gd` | Tests für Tractioneer (Antriebsstrang, Fahrwerk, Traktion, Schlamm, Karte, Fahrten auf der Karte, Ablauf) |
 | `tests/test_wuerfelwelt.gd` | Tests für Würfelwelt (Generator, Licht, Mesher, Nachladen, Wasser, Spieler, Hunger, Abbauen, Rezepte, Ofen, Farmen, Tiere, Spielstände, Ablauf) |
+| `tests/test_alge.gd` | Tests für Alge Alge Alge (Muster, Gewinn, Glück, Glücksbringer, Runden, Theke, Setzkasten, Spielstand, Walzen, Ablauf) |
 | `CHANGELOG.md` | Änderungen je Version |
 | `VERSION` | Version von Stonehub (Release-Tag `v<VERSION>`) |
 | `starter/VERSION` | Version des Starters |
@@ -50,6 +53,7 @@ $GODOT --headless --path game --script ../tests/test_bodenlos.gd
 $GODOT --headless --path game --script ../tests/test_galactic.gd
 $GODOT --headless --fixed-fps 90 --path game --script ../tests/test_tractioneer.gd
 $GODOT --headless --path game --script ../tests/test_wuerfelwelt.gd
+$GODOT --headless --path game --script ../tests/test_alge.gd
 ```
 
 `--fixed-fps 90` bei Tractioneer: Die Fahrphysik läuft über die Physik-Engine – so gibt es einen

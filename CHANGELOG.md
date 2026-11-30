@@ -3,6 +3,26 @@
 Ausführliches Protokoll mit Ursachen und Entscheidungen: Claude-Projekt „Vibedeck“,
 `dokumentation/entwicklungsprotokoll.md`.
 
+## v0.12.0 – 30.11.2026
+
+- **Neues Spiel „Alge Alge Alge“** (fünfter Eintrag im Hauptmenü): Spielautomaten-Simulation in einer
+  Low-Poly-Spielhalle der 2000er – Teppich mit Neonmustern, Neonschriften, Nachbarautomaten,
+  Greifautomat, Preistheke mit Plüschtieren. Glücksbringer wie in modernen Roguelike-Automatenspielen
+- **Automat mit 5 × 3 Walzen:** echte Trommeln mit Pixel-Symbolen (Kirsche, Zitrone, Traube, Melone,
+  Glocke, BAR, Sieben und die seltene Alge), Hebel, Lauflichter, LED-Anzeigen. Muster: Dreier, Vierer,
+  Fünfer, Säule, Schräge, Zickzack, Auge, Jackpot; goldene Symbole verdoppeln, Ticket-Symbole geben Tickets
+- **Endlos und entspannt:** Runden mit 7 Spins (10 × Einsatz), Einsatz 1-2-5 bis 1 Billion;
+  wer pleite ist, bekommt eine Freirunde. Rekorde (Kontostand, größter Gewinn, Jackpots …)
+- **31 Glücksbringer plus Batterie:** an der Preistheke mit Tickets kaufen (Angebot wechselt jede Runde
+  oder gegen Münzen), im Setzkasten ausrüsten, in die Ablage legen, tauschen und verkaufen; aktive
+  Glücksbringer mit Ladungen aktivieren (Würfelbecher, Taschenrechner, Klapphandy, Radiergummi,
+  Glückskeks), die Batterie lädt sie sofort wieder auf. Bis zu 8 Plätze (weitere für Münzen freischalten)
+- **Glück:** Ab 3 Glück erzwingt der Automat Muster – bis zum Jackpot bei 15; Funkenflug gibt ab und zu
+  Glück dazu
+- Gewinntabelle mit den aktuellen Werten, versionsübergreifender Spielstand mit Autospeichern
+- Eigene Klänge (Hebel, Walzen, Münzen, Glocken, Jackpot-Fanfare, Ticketdrucker, Kasse) und eine
+  Spielhallen-Lounge-Musik
+
 ## v0.11.0 – 29.11.2026
 
 - **Neues Spiel „Würfelwelt“** (vierter Eintrag im Hauptmenü): Würfel-Sandbox wie eine frühe Version des

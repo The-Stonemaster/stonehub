@@ -35,6 +35,7 @@ var games: Array[Dictionary] = [
 	{"name": "Galactic Crystal", "scene": "res://games/galactic/galactic.tscn"},
 	{"name": "Tractioneer", "scene": "res://games/tractioneer/tractioneer.tscn"},
 	{"name": "Würfelwelt", "scene": "res://games/wuerfelwelt/wuerfelwelt.tscn"},
+	{"name": "Alge Alge Alge", "scene": "res://games/alge/alge.tscn"},
 ]
 
 var version := ""

@@ -21,6 +21,9 @@ Stil:
                   Huhn, Schwein), Menüklicks hölzern
   music_wuerfelwelt  ruhiges Klavierstück (Glockenklavier + weiche Flächen), wird im Spiel ab und zu
                   einmal gespielt
+  aa_*            Alge Alge Alge – Hebel, Walzen (Schleife), Anschlag, Münzen, Gewinn-Glocken, Jackpot-Fanfare,
+                  Glück, Funken, Ticketdrucker, Kasse, Glücksbringer; Menüklicks als Spielhallen-Blips
+  music_alge      Spielhallen-Lounge (E-Piano, Bass, leichtes Schlagzeug, Melodie mit Echo), nahtlose Schleife
 """
 import math
 import random
@@ -828,6 +831,253 @@ def ww_music():
     save("music_wuerfelwelt", track, peak=0.55)
 
 
+# --- Alge Alge Alge (Spielhalle) ------------------------------------------------------
+# Eigener Zufall, damit alle übrigen Klänge bitgleich bleiben.
+
+arng = random.Random(4711)
+
+
+def anoise(dur, vol=0.4, decay=0.05, lp=1.0, attack=0.001):
+    n = int(dur * RATE)
+    out = []
+    last = 0.0
+    for i in range(n):
+        t = i / RATE
+        last += (arng.uniform(-1, 1) - last) * lp
+        env = min(1.0, t / attack) * math.exp(-t / decay)
+        out.append(last * env * vol)
+    return out
+
+
+def ahigh(data, a=0.15):
+    """Einfacher Hochpass (Signal minus Tiefpass)."""
+    out = []
+    low = 0.0
+    for v in data:
+        low += (v - low) * a
+        out.append(v - low)
+    return out
+
+
+def partials(freq, dur, vol, decay, parts, attack=0.002, detune=0.0):
+    """Summe von Teiltönen (Verhältnis, Lautstärke) mit eigenem Abklingen – Glocken, Münzen."""
+    n = int(dur * RATE)
+    out = [0.0] * n
+    for ratio, amp in parts:
+        f = freq * ratio * (1.0 + arng.uniform(-detune, detune))
+        d = decay / (0.6 + ratio * 0.4)
+        for i in range(n):
+            t = i / RATE
+            out[i] += math.sin(2 * math.pi * f * t) * amp * math.exp(-t / d) * min(1.0, t / attack)
+    return [v * vol for v in out]
+
+
+def clink(freq=2600.0, vol=0.3):
+    return partials(freq, 0.22, vol, 0.07, [(1.0, 1.0), (1.47, 0.55), (2.09, 0.4), (2.76, 0.22)], detune=0.01)
+
+
+def abell(freq, dur, vol, decay=0.5):
+    return partials(freq, dur, vol, decay, [(1.0, 1.0), (2.0, 0.45), (2.76, 0.3), (5.4, 0.12)])
+
+
+def coin_cascade(dur, count, vol, base=2400.0):
+    events = []
+    for k in range(count):
+        t = (k / count) ** 1.6 * dur * 0.85 + arng.uniform(0, 0.03)
+        events.append((t, clink(base * arng.uniform(0.85, 1.25), vol * arng.uniform(0.5, 1.0))))
+    n = int(dur * RATE) + int(0.25 * RATE)
+    out = [0.0] * n
+    for t, c in events:
+        s0 = int(t * RATE)
+        for i, v in enumerate(c):
+            if s0 + i < n:
+                out[s0 + i] += v
+    return out
+
+
+def aa_sounds():
+    # Menü: kurze Spielhallen-Blips
+    save("aa_menu_move", tone(0.045, 1250, 1350, kind="square", duty=0.25, vol=0.13, decay=0.02))
+    save("aa_menu_accept", concat(tone(0.05, midi(79), kind="square", duty=0.25, vol=0.15, decay=0.03),
+                                  tone(0.09, midi(86), kind="square", duty=0.25, vol=0.15, decay=0.05)))
+    save("aa_menu_back", concat(tone(0.05, midi(81), kind="square", duty=0.25, vol=0.14, decay=0.03),
+                                tone(0.08, midi(74), kind="square", duty=0.25, vol=0.14, decay=0.05)))
+    # Hebel: Ratsche, Feder, Anschlag
+    ratchet = []
+    offs = []
+    t = 0.0
+    for k in range(7):
+        ratchet.append(anoise(0.02, 0.5, 0.004, 0.6))
+        offs.append(t)
+        t += 0.032 - k * 0.002
+    spring = tone(0.32, 420, 180, kind="sine", vol=0.18, decay=0.12, vibrato=0.08, vib_rate=28)
+    thud = mix(tone(0.16, 110, 48, kind="sine", vol=0.6, decay=0.05), anoise(0.05, 0.35, 0.01, 0.3))
+    save("aa_lever", mix(*ratchet, spring, thud, offsets=offs + [0.2, 0.2]))
+    # Walzen: nahtlose Schleife (1 s) aus Brummen und gleichmäßigem Ticken
+    n = RATE
+    loop = [0.0] * n
+    for i in range(n):
+        tt = i / RATE
+        loop[i] = 0.10 * math.sin(2 * math.pi * 60 * tt) + 0.05 * math.sin(2 * math.pi * 120 * tt) \
+            + 0.03 * math.sin(2 * math.pi * 240 * tt)
+    ticks = 28
+    for k in range(ticks):
+        click = anoise(0.018, 0.45, 0.003, 0.5)
+        s0 = int(k / ticks * n)
+        for i, v in enumerate(click):
+            loop[(s0 + i) % n] += v
+    save("aa_reels", loop, peak=0.7)
+    save("aa_reel_stop", mix(tone(0.14, 140, 70, kind="sine", vol=0.6, decay=0.045),
+                             anoise(0.04, 0.4, 0.008, 0.45), tone(0.05, 900, 700, kind="square", duty=0.3, vol=0.08, decay=0.01)))
+    save("aa_coin_insert", mix(clink(2500, 0.32), clink(2900, 0.28), clink(2300, 0.3),
+                               tone(0.2, 160, 80, kind="sine", vol=0.25, decay=0.06), offsets=[0.0, 0.07, 0.14, 0.2]))
+    save("aa_hit", mix(abell(1046.5, 0.45, 0.32, 0.3), tone(0.05, 2093, kind="square", duty=0.25, vol=0.06, decay=0.02)))
+    arp = lambda ns, step, vol: concat(*[tone(step, midi(m), kind="triangle", vol=vol, decay=step * 0.9) for m in ns])
+    save("aa_win_small", mix(coin_cascade(0.8, 10, 0.25), arp([72, 76, 79, 84], 0.07, 0.3)))
+    save("aa_win_big", mix(coin_cascade(1.6, 22, 0.25), arp([72, 76, 79, 84, 88, 91, 96], 0.07, 0.3),
+                           abell(2093, 1.0, 0.18, 0.5), offsets=[0.0, 0.0, 0.5]))
+    # Jackpot: Fanfare, Klingel, Münzregen
+    fan = concat(*[tone(d, midi(m), kind="square", duty=0.35, vol=0.22, decay=d * 1.2)
+                   for m, d in [(72, 0.12), (72, 0.12), (72, 0.12), (76, 0.36), (79, 0.18), (76, 0.12), (84, 0.6)]])
+    fan2 = concat(*[tone(d, midi(m), kind="triangle", vol=0.2, decay=d * 1.3)
+                    for m, d in [(60, 0.12), (60, 0.12), (60, 0.12), (64, 0.36), (67, 0.18), (64, 0.12), (72, 0.6)]])
+    ring = []
+    for k in range(26):
+        ring.extend(abell(1760 if k % 2 == 0 else 1975, 0.055, 0.14, 0.06)[:int(0.055 * RATE)])
+    save("aa_jackpot", mix(fan, fan2, ring, coin_cascade(2.6, 40, 0.22), offsets=[0.0, 0.0, 1.55, 0.4]), peak=0.85)
+    # Glück und Funken
+    sparkle = []
+    offs = []
+    for k in range(9):
+        sparkle.append(tone(0.18, midi(84 + [0, 4, 7, 12, 16, 19, 24, 19, 24][k]), kind="sine", vol=0.18, decay=0.08))
+        offs.append(k * 0.045)
+    save("aa_luck", mix(*sparkle, anoise(0.5, 0.05, 0.25, 0.9), offsets=offs + [0.0]))
+    crackle = []
+    offs = []
+    for k in range(10):
+        crackle.append(ahigh(anoise(0.03, 0.5, 0.006, 1.0), 0.3))
+        offs.append(arng.uniform(0, 0.4))
+    save("aa_sparks", mix(*crackle, offsets=offs))
+    save("aa_none", tone(0.16, 230, 170, kind="sine", vol=0.3, decay=0.06))
+    save("aa_mult", mix(tone(0.3, 220, 330, kind="saw", vol=0.12, decay=0.15), tone(0.3, 277, 415, kind="saw", vol=0.1, decay=0.15),
+                        tone(0.3, 330, 494, kind="saw", vol=0.1, decay=0.15)))
+    # Ticketdrucker: schnelles Rattern
+    printer = []
+    for k in range(18):
+        printer.extend(tone(0.012, 1800 + (k % 3) * 120, kind="square", duty=0.2, vol=0.12, decay=0.004))
+        printer.extend(silence(0.012))
+    save("aa_ticket", printer)
+    # Kasse, Verkaufen, Neu bestücken
+    drawer = ahigh(anoise(0.25, 0.25, 0.1, 0.5), 0.08)
+    save("aa_buy", mix(abell(2093, 0.7, 0.3, 0.3), abell(2637, 0.6, 0.18, 0.25), drawer, offsets=[0.0, 0.06, 0.12]))
+    save("aa_sell", mix(ahigh(anoise(0.18, 0.3, 0.06, 0.6), 0.2), clink(2700, 0.3), offsets=[0.0, 0.12]))
+    shuffle = []
+    offs = []
+    for k in range(5):
+        shuffle.append(ahigh(anoise(0.06, 0.35, 0.02, 0.7), 0.15))
+        offs.append(k * 0.06)
+    save("aa_reroll", mix(*shuffle, tone(0.12, midi(84), kind="square", duty=0.25, vol=0.12, decay=0.05),
+                          offsets=offs + [0.32]))
+    save("aa_equip", mix(tone(0.08, 600, 950, kind="sine", vol=0.35, decay=0.04), anoise(0.015, 0.3, 0.004, 0.6)))
+    save("aa_pickup", tone(0.07, 320, 520, kind="sine", vol=0.3, decay=0.035))
+    save("aa_activate", mix(tone(0.38, 260, 1500, kind="square", duty=0.3, vol=0.14, decay=0.25, vibrato=0.04, vib_rate=22, curve=0.6),
+                            tone(0.38, 520, 3000, kind="sine", vol=0.1, decay=0.2, curve=0.6)))
+    save("aa_empty", concat(tone(0.08, 110, kind="square", duty=0.5, vol=0.18, decay=0.06), silence(0.03),
+                            tone(0.08, 104, kind="square", duty=0.5, vol=0.18, decay=0.06)))
+    save("aa_round_end", arp([67, 72, 76, 79, 84], 0.09, 0.28))
+    save("aa_unlock", mix(arp([60, 64, 67, 72, 76, 79], 0.06, 0.28), abell(1568, 0.8, 0.2, 0.4), offsets=[0.0, 0.36]))
+    swoosh = []
+    n = int(0.36 * RATE)
+    last = 0.0
+    for i in range(n):
+        k = i / n
+        last += (arng.uniform(-1, 1) - last) * (0.05 + 0.25 * math.sin(math.pi * k))
+        swoosh.append(last * math.sin(math.pi * k) * 0.35)
+    save("aa_turn", swoosh)
+
+
+def aa_music():
+    """Spielhallen-Lounge: E-Piano-Akkorde, Bass, leichtes Schlagzeug, Melodie mit Echo. 112 BPM, 16 Takte,
+    nahtlos (Nachklang am Ende wird an den Anfang gefaltet)."""
+    bpm = 112
+    beat = 60.0 / bpm
+    bars = 16
+    total = int(bars * 4 * beat * RATE)
+    track = [0.0] * total
+
+    def put(sound, at):
+        s0 = int(at * RATE)
+        for i, v in enumerate(sound):
+            track[(s0 + i) % total] += v
+
+    def epiano(f, dur, vol):
+        n = int(dur * RATE)
+        out = []
+        for i in range(n):
+            t = i / RATE
+            env = math.exp(-t / 0.9) * min(1.0, t / 0.004)
+            mod = 1.2 * math.exp(-t / 0.25)
+            out.append(math.sin(2 * math.pi * f * t + mod * math.sin(2 * math.pi * f * 2 * t)) * env * vol)
+        return out
+
+    def bass(f, dur, vol):
+        n = int(dur * RATE)
+        out = []
+        ph = 0.0
+        for i in range(n):
+            t = i / RATE
+            ph += f / RATE
+            env = min(1.0, t / 0.006) * (1.0 - 0.5 * min(1.0, t / dur))
+            if t > dur - 0.03:
+                env *= max(0.0, (dur - t) / 0.03)
+            out.append((0.7 * osc("triangle", ph) + 0.3 * math.sin(2 * math.pi * ph * 0.5)) * env * vol)
+        return out
+
+    def kick():
+        return tone(0.22, 125, 42, kind="sine", vol=0.42, decay=0.09, curve=0.4)
+
+    def snare():
+        return mix(ahigh(anoise(0.16, 0.22, 0.05, 0.9), 0.25), tone(0.1, 190, 160, kind="sine", vol=0.1, decay=0.04))
+
+    def hat(v):
+        return ahigh(anoise(0.04, v, 0.012, 1.0), 0.5)
+
+    def lead(f, dur, vol):
+        return tone(dur, f, kind="square", duty=0.25, vol=vol, attack=0.006, decay=dur * 0.7)
+
+    chords = [  # Cmaj7 – Am7 – Dm7 – G7 (Grundton, Akkord)
+        (48, [64, 67, 71, 74]), (45, [64, 67, 69, 72]), (50, [65, 69, 72, 76]), (43, [65, 67, 71, 74]),
+    ] * 4
+    bass_pat = [(0, 0, 1.0), (1.5, 7, 0.5), (2, 12, 0.9), (3, 7, 0.5), (3.5, 10, 0.4)]
+    melody = [  # je Takt: (Position in Schlägen, Note, Länge in Schlägen)
+        [(0, 76, 1), (1, 79, 0.5), (1.5, 76, 0.5), (2, 74, 1.5)], [(0, 72, 1), (1, 76, 1), (2.5, 74, 1)],
+        [(0, 77, 1), (1, 76, 0.5), (1.5, 74, 0.5), (2, 72, 1.5)], [(0, 71, 1), (1.5, 74, 1), (3, 79, 1)],
+        [(0, 76, 1.5), (1.5, 79, 0.5), (2, 84, 1)], [(0, 81, 1), (1, 79, 1), (2, 76, 1.5)],
+        [(0, 77, 0.5), (0.5, 76, 0.5), (1, 74, 1), (2, 77, 1), (3, 81, 0.5)], [(0, 79, 2), (2.5, 74, 1)],
+    ]
+    for b in range(bars):
+        at = b * 4 * beat
+        root, ch = chords[b]
+        # E-Piano: Akkord auf 1 und kurz auf der „Und“ von 2
+        for nn in ch:
+            put(epiano(midi(nn), 2.2 * beat, 0.05), at)
+            put(epiano(midi(nn), 1.2 * beat, 0.03), at + 1.5 * beat)
+        for pos, iv, ln in bass_pat:
+            put(bass(midi(root - 12 + iv), ln * beat * 0.9, 0.16), at + pos * beat)
+        for k in range(4):
+            put(kick() if k in (0, 2) else snare(), at + k * beat)
+            put(hat(0.07), at + k * beat + 0.5 * beat)
+            put(hat(0.035), at + k * beat)
+        if b >= 8:  # Melodie in der zweiten Hälfte, mit Echo
+            for pos, nn, ln in melody[b - 8]:
+                put(lead(midi(nn), ln * beat * 0.9, 0.07), at + pos * beat)
+                put(lead(midi(nn), ln * beat * 0.9, 0.025), at + (pos + 0.75) * beat)
+        elif b % 2 == 1:  # erste Hälfte: kleine Glockenmotive
+            for k, nn in enumerate([84, 79, 76]):
+                put(abell(midi(nn), 0.5, 0.04, 0.3), at + (2 + k * 0.5) * beat)
+    save("music_alge", track, peak=0.5)
+
+
 if __name__ == "__main__":
     print(f"-> {OUT}")
     hub_sounds()
@@ -841,3 +1091,5 @@ if __name__ == "__main__":
     tr_music()
     ww_sounds()
     ww_music()
+    aa_sounds()
+    aa_music()

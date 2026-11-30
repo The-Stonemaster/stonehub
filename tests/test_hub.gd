@@ -26,6 +26,7 @@ func _initialize() -> void:
 	check(items[1] == "Galactic Crystal", "zweiter Eintrag: Galactic Crystal")
 	check(items[2] == "Tractioneer", "dritter Eintrag: Tractioneer")
 	check(items[3] == "Würfelwelt", "vierter Eintrag: Würfelwelt")
+	check(items[4] == "Alge Alge Alge", "fünfter Eintrag: Alge Alge Alge")
 	check(items[-2] == "Optionen" and items[-1] == "Über Stonehub", "vorletzter Optionen, letzter Über Stonehub")
 	check(snd._music.playing and snd._music_name == "music_hub", "Hub-Musik läuft")
 	check(_only_screen_visible(main, "menu"), "Hauptmenü: nur das Menü sichtbar, keine Optionen-Inhalte")
