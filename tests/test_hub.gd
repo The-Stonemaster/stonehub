@@ -29,6 +29,8 @@ func _initialize() -> void:
 	check(items[4] == "Alge Alge Alge", "fünfter Eintrag: Alge Alge Alge")
 	check(items.has("Steinfall") and items.find("Steinfall") > 4, "Steinfall unter Alge Alge Alge")
 	check(items.has("Poly-evolve") and items.find("Poly-evolve") > items.find("Steinfall"), "Poly-evolve unter Steinfall")
+	check(items.has("CS:NO") and items.find("CS:NO") > items.find("Poly-evolve"), "CS:NO unter Poly-evolve")
+	check(ResourceLoader.exists("res://games/csno/csno.tscn") and main.games.any(func(g): return g["scene"] == "res://games/csno/csno.tscn"), "CS:NO-Szene vorhanden")
 	var last_label: Label = main.menu_labels[-1]
 	check(last_label.position.y + last_label.size.y <= main.FOOTER_Y, "alle Einträge enden über der Tastenzeile")
 	check(items[-2] == "Optionen" and items[-1] == "Über Stonehub", "vorletzter Optionen, letzter Über Stonehub")

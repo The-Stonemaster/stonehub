@@ -3,6 +3,32 @@
 Ausführliches Protokoll mit Ursachen und Entscheidungen: Claude-Projekt „Vibedeck“,
 `dokumentation/entwicklungsprotokoll.md`.
 
+## v0.15.0 – 30.11.2026
+
+- **Neues Spiel „CS:NO“** (achter Eintrag im Hauptmenü): taktischer Low-Poly-Teamshooter –
+  3 gegen 3, du und zwei Bots gegen drei Bots, Bombe legen und entschärfen
+- **Match im kompakten 2-gegen-2-Turnierformat (hier 3 gegen 3):** 16 Runden, Seitenwechsel nach 8, Sieg mit 9 Runden (8 : 8 = Unentschieden).
+  Kaufphase 6 s, Runde 1:30, Bombe 40 s, Legen 3,2 s, Entschärfen 10 s (mit Entschärfer 5 s)
+- **Kaufmenü mit Geld** wie in klassischen Taktik-Shootern: Start mit 800 $, Rundensieg 3250/3500 $, Niederlagenbonus 1400–3400 $,
+  Abschussprämie je Waffe (Messer 1500 $, Maschinenpistole 600 $, Schrot 900 $, Scharfschütze 100 $),
+  300 $ fürs Legen und Entschärfen, höchstens 16 000 $
+- **Waffen** (eigene Namen, Werte an klassische Taktik-Shooter angelehnt): Pistolen Marder 18 (T), Falke 12 (CT), Kobra .50;
+  Wiesel MP, Schrotflinte Keiler; Sturmgewehre Wolf (T) und Luchs (CT); Scharfschützengewehr Adler mit
+  Zielfernrohr; Messer. Rückstoß mit Sprühmuster, Streuung beim Laufen und Springen, Trefferzonen
+  (Kopf ×4), Weste und Helm
+- **Granaten:** HE (Splitter), Blendgranate (blendet, wer hinschaut), Rauch (Low-Poly-Rauchwolke,
+  versperrt die Sicht – auch den Bots)
+- **Bots** mit vier Schwierigkeitsstufen (Leicht, Normal, Schwer, Experte): kaufen nach ihrer Wirtschaft,
+  T warten auf Ausgangspositionen, werfen Granaten und greifen über Gasse, Tunnel oder Mitte an, CT halten
+  Posten und drehen auf Meldungen, erobern zurück und entschärfen
+- **Zielhilfe für den Stick** einstellbar (Aus, Schwach, Mittel, Stark): bremst über Gegnern und zieht
+  leicht mit – nicht bei Maus oder Gyro. Dazu Empfindlichkeit 1–10
+- **Karte „Oase“:** kompaktes Wüstendorf mit einem Bombenplatz, Gasse mit Tor, abgeknicktem Tunnel,
+  Hof mit Treppe, Mitte, Säulengang am Platz
+- Anzeige im Retro-Stil (Bernstein-Pixelzahlen wie in Shootern der frühen 2000er): Radar, Abschussliste, Spielstand,
+  Punktetabelle, Zuschauen nach dem Tod; eigene Klänge (Schüsse je Waffe, Helm-„Dink“, Bombe) und
+  treibende Menümusik
+
 ## v0.14.0 – 30.11.2026
 
 - **Neues Spiel „Poly-evolve“** (Eintrag unter Steinfall): Panzer-Arena nach dem Vorbild bekannter Browser-Arenaspiele,

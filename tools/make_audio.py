@@ -24,6 +24,9 @@ Stil:
   aa_*            Alge Alge Alge – Hebel, Walzen (Schleife), Anschlag, Münzen, Gewinn-Glocken, Jackpot-Fanfare,
                   Glück, Funken, Ticketdrucker, Kasse, Glücksbringer; Menüklicks als Spielhallen-Blips
   music_alge      Spielhallen-Lounge (E-Piano, Bass, leichtes Schlagzeug, Melodie mit Echo), nahtlose Schleife
+  cs_*            CS:NO – Schüsse je Waffe, Mechanik, Schritte, Granaten, Treffer (Helm-„Dink“), Bombe,
+                  Rundenklänge, Menüklicks knackig
+  music_csno      treibende Synthesizer-Schleife für Start- und Pausenmenü
 """
 import math
 import random
@@ -1337,6 +1340,309 @@ def pe_music():
     save("music_polyevolve", track, peak=0.6)
 
 
+# --- CS:NO ---------------------------------------------------------------------------------
+crng = random.Random(4242)  # eigener Zufall, damit alle übrigen Klänge bitgleich bleiben
+
+
+def cnoise(dur, vol=0.5, decay=0.05, lp=1.0, attack=0.0005, hp=0.0):
+    """Rauschen mit Hüllkurve; lp < 1 dumpfer, hp > 0 entfernt Tiefen."""
+    n = int(dur * RATE)
+    out = []
+    last = 0.0
+    low = 0.0
+    for i in range(n):
+        t = i / RATE
+        last += (crng.uniform(-1, 1) - last) * lp
+        v = last
+        if hp > 0.0:
+            low += (v - low) * hp
+            v -= low
+        env = min(1.0, t / attack) * math.exp(-t / decay)
+        out.append(v * env * vol)
+    return out
+
+
+def thump(dur, f0, f1, vol, decay):
+    """Tiefer Schlag: Sinus, der schnell von f0 nach f1 fällt."""
+    n = int(dur * RATE)
+    out = []
+    ph = 0.0
+    for i in range(n):
+        t = i / RATE
+        f = f1 + (f0 - f1) * math.exp(-t / max(decay * 0.5, 0.001))
+        ph += f / RATE
+        out.append(math.sin(2 * math.pi * ph) * math.exp(-t / decay) * vol)
+    return out
+
+
+def ring(dur, f, vol, decay, partials=((1.0, 1.0), (2.76, 0.5), (5.4, 0.25))):
+    """Metallischer Klang aus Teiltönen (Glocke, Helm, Granate)."""
+    n = int(dur * RATE)
+    out = []
+    for i in range(n):
+        t = i / RATE
+        v = 0.0
+        for mult, a in partials:
+            v += math.sin(2 * math.pi * f * mult * t) * a * math.exp(-t * math.sqrt(mult) / decay)
+        out.append(v * vol * min(1.0, t / 0.0008))
+    return out
+
+
+def gunshot(crack_decay, crack_lp, body_f0, body_f1, body_decay, tail_decay, tail_lp, length,
+            body_vol=0.9, crack_vol=0.9, tail_vol=0.4):
+    crack = cnoise(length, crack_vol, crack_decay, crack_lp)
+    body = thump(length, body_f0, body_f1, body_vol, body_decay)
+    tail = lowpass(cnoise(length, tail_vol, tail_decay, 1.0, attack=0.004), tail_lp)
+    return mix(crack, body, tail)
+
+
+def swoosh(dur, vol, f_lo=0.05, f_hi=0.5):
+    """Rauschen mit wanderndem Filter (Messer, Wurf)."""
+    n = int(dur * RATE)
+    out = []
+    a = 0.0
+    b = 0.0
+    for i in range(n):
+        k = i / max(n - 1, 1)
+        cut = f_lo + (f_hi - f_lo) * math.sin(math.pi * k)
+        a += (crng.uniform(-1, 1) - a) * cut
+        b += (a - b) * cut * 0.5
+        out.append((a - b) * math.sin(math.pi * k) ** 2 * vol)
+    return out
+
+
+def grunt(dur, f0, f1, vol, f_a=520.0, f_b=900.0):
+    """Kurzer Laut (Aua) aus Obertönen mit zwei Formanten."""
+    n = int(dur * RATE)
+    out = []
+    ph = 0.0
+    for i in range(n):
+        t = i / RATE
+        k = i / max(n - 1, 1)
+        f = f0 + (f1 - f0) * k
+        ph += f / RATE
+        v = 0.0
+        for h in range(1, 18):
+            fh = f * h
+            amp = math.exp(-((fh - f_a) / 160.0) ** 2) + 0.55 * math.exp(-((fh - f_b) / 220.0) ** 2) + 0.15 / h
+            v += math.sin(2 * math.pi * ph * h) * amp
+        env = min(1.0, t / 0.02) * (1.0 - k) ** 1.4
+        out.append(v * env * vol * 0.25)
+    return out
+
+
+def sqr(dur, f, vol, decay=None, duty=0.5):
+    return tone(dur, f, kind="square", duty=duty, vol=vol, attack=0.002, decay=decay)
+
+
+def place(track, samples, at):
+    s0 = int(at * RATE)
+    for i, v in enumerate(samples):
+        if 0 <= s0 + i < len(track):
+            track[s0 + i] += v
+
+
+def cs_sounds():
+    # Menüklicks: knackig wie Konsolenmenüs der 2010er
+    save("cs_menu_move", mix(ring(0.07, 2200, 0.3, 0.012, ((1.0, 1.0), (2.0, 0.3))), cnoise(0.02, 0.12, 0.004, 0.9)), peak=0.5)
+    save("cs_menu_accept", concat(tone(0.05, 1500, 1900, kind="sine", vol=0.35, decay=0.04),
+                                  tone(0.09, 2250, 2400, kind="sine", vol=0.35, decay=0.05)), peak=0.55)
+    save("cs_menu_back", tone(0.11, 1800, 1050, kind="sine", vol=0.35, decay=0.05), peak=0.5)
+    # Schüsse
+    save("cs_shot_pistol", gunshot(0.012, 0.85, 260, 90, 0.03, 0.08, 0.25, 0.4))
+    save("cs_shot_heavy", gunshot(0.018, 0.7, 170, 55, 0.06, 0.2, 0.18, 0.75, body_vol=1.0, tail_vol=0.5))
+    save("cs_shot_smg", gunshot(0.01, 0.9, 300, 110, 0.022, 0.06, 0.3, 0.3))
+    save("cs_shot_shotgun", gunshot(0.02, 0.55, 120, 40, 0.09, 0.28, 0.12, 1.0, body_vol=1.0, tail_vol=0.55))
+    rifle_t = gunshot(0.015, 0.75, 190, 60, 0.045, 0.16, 0.2, 0.6, tail_vol=0.45)
+    save("cs_shot_rifle_t", mix(rifle_t, ring(0.05, 1500, 0.08, 0.01), offsets=[0, 0.004]))
+    save("cs_shot_rifle_ct", gunshot(0.012, 0.9, 220, 75, 0.035, 0.13, 0.25, 0.55, tail_vol=0.4))
+    save("cs_shot_sniper", gunshot(0.03, 0.8, 110, 35, 0.12, 0.45, 0.1, 1.7, body_vol=1.0, crack_vol=1.0, tail_vol=0.6))
+    # Waffen-Mechanik
+    click = mix(ring(0.04, 2600, 0.35, 0.01), cnoise(0.02, 0.3, 0.004, 0.8, hp=0.3))
+    clack = mix(thump(0.08, 320, 160, 0.4, 0.02), ring(0.06, 1800, 0.25, 0.015))
+    save("cs_reload", mix(click, cnoise(0.12, 0.25, 0.04, 0.6), clack, swoosh(0.16, 0.3, 0.08, 0.5), click,
+                          offsets=[0.0, 0.12, 0.48, 0.66, 0.84]), peak=0.7)
+    save("cs_draw", mix(cnoise(0.2, 0.35, 0.05, 0.9, attack=0.01, hp=0.35), ring(0.12, 3100, 0.12, 0.03)), peak=0.55)
+    save("cs_dry", mix(ring(0.05, 3500, 0.4, 0.008), cnoise(0.03, 0.25, 0.004, 0.9)), peak=0.5)
+    save("cs_shell", mix(click, thump(0.08, 260, 140, 0.35, 0.02), offsets=[0.0, 0.03]), peak=0.55)
+    save("cs_knife", swoosh(0.24, 0.6, 0.03, 0.55), peak=0.55)
+    save("cs_knife_hit", mix(thump(0.16, 140, 60, 0.8, 0.04), cnoise(0.12, 0.5, 0.03, 0.5)), peak=0.75)
+    save("cs_step", mix(cnoise(0.12, 0.6, 0.022, 0.32), thump(0.1, 120, 60, 0.35, 0.018)), peak=0.6)
+    save("cs_land", mix(cnoise(0.22, 0.7, 0.05, 0.25), thump(0.2, 90, 40, 0.8, 0.05)), peak=0.7)
+    # Granaten
+    save("cs_pin", mix(ring(0.3, 2600, 0.4, 0.06, ((1.0, 1.0), (2.4, 0.6))), click), peak=0.55)
+    save("cs_throw", swoosh(0.2, 0.5, 0.05, 0.4), peak=0.5)
+    save("cs_nade_bounce", mix(ring(0.16, 1900, 0.5, 0.04), thump(0.08, 300, 150, 0.4, 0.02)), peak=0.6)
+    save("cs_he_boom", mix(cnoise(1.8, 1.0, 0.35, 0.15, attack=0.002), thump(1.5, 85, 30, 1.0, 0.35),
+                           cnoise(0.15, 0.8, 0.03, 0.9)), peak=0.95)
+    save("cs_flash_pop", mix(cnoise(0.6, 1.0, 0.07, 0.85), ring(0.5, 4000, 0.25, 0.18), thump(0.3, 160, 60, 0.6, 0.05)), peak=0.9)
+    ear = []
+    n = int(3.0 * RATE)
+    for i in range(n):
+        t = i / RATE
+        ear.append((math.sin(2 * math.pi * 3300 * t) + 0.6 * math.sin(2 * math.pi * 3307 * t)) * math.exp(-t / 1.1) * min(1.0, t / 0.05))
+    save("cs_ear_ring", ear, peak=0.3)
+    save("cs_smoke_pop", mix(thump(0.08, 200, 80, 0.6, 0.03), cnoise(2.2, 0.35, 0.9, 0.9, attack=0.06, hp=0.35)), peak=0.6)
+    # Treffer
+    save("cs_hit", mix(thump(0.12, 160, 70, 0.9, 0.03), cnoise(0.06, 0.4, 0.015, 0.4)), peak=0.7)
+    save("cs_hit_armor", mix(thump(0.1, 220, 110, 0.7, 0.025), cnoise(0.08, 0.5, 0.02, 0.7)), peak=0.7)
+    save("cs_headshot", mix(ring(0.55, 2350, 0.8, 0.22, ((1.0, 1.0), (2.32, 0.55), (4.1, 0.3), (6.8, 0.12))),
+                            thump(0.06, 400, 200, 0.3, 0.01)), peak=0.75)
+    save("cs_hurt", mix(grunt(0.22, 150, 120, 1.0), thump(0.08, 140, 70, 0.4, 0.02)), peak=0.7)
+    save("cs_death", mix(grunt(0.45, 120, 80, 1.0, 480, 820), thump(0.3, 100, 40, 0.6, 0.08), offsets=[0, 0.12]), peak=0.75)
+    # Bombe
+    plant = [0.0] * int(1.0 * RATE)
+    for k, f in enumerate([1250, 1190, 1320, 1250, 1400, 1190, 1250]):
+        place(plant, sqr(0.06, f, 0.3, decay=0.03, duty=0.4), k * 0.11)
+    place(plant, sqr(0.18, 1500, 0.32, decay=0.08), 0.8)
+    save("cs_plant", lowpass(plant, 0.5), peak=0.5)
+    defuse = [0.0] * int(0.9 * RATE)
+    for k in range(5):
+        place(defuse, click, k * 0.13)
+    place(defuse, cnoise(0.2, 0.3, 0.05, 0.7, hp=0.4), 0.66)
+    save("cs_defuse", defuse, peak=0.55)
+    save("cs_bomb_beep", lowpass(sqr(0.09, 1450, 0.5, decay=0.05, duty=0.45), 0.6), peak=0.5)
+    alert = [0.0] * int(1.0 * RATE)
+    for k in range(4):
+        place(alert, tone(0.2, 988 if k % 2 == 0 else 740, kind="square", duty=0.3, vol=0.3, attack=0.005, decay=0.25,
+                          vibrato=0.01, vib_rate=8), k * 0.22)
+    save("cs_bomb_planted", lowpass(alert, 0.35), peak=0.55)
+    ok = [0.0] * int(1.2 * RATE)
+    for k, nn in enumerate([84, 88, 91, 96]):
+        place(ok, ring(0.7, midi(nn), 0.35, 0.3, ((1.0, 1.0), (2.0, 0.3), (3.0, 0.15))), k * 0.09)
+    save("cs_bomb_defused", ok, peak=0.6)
+    save("cs_bomb_boom", mix(lowpass(cnoise(3.2, 1.0, 0.8, 1.0, attack=0.003), 0.08), thump(2.6, 60, 25, 1.0, 0.8),
+                             cnoise(0.3, 0.9, 0.06, 0.8)), peak=0.98)
+    # Runden
+    rs = [0.0] * int(0.8 * RATE)
+    place(rs, cnoise(0.12, 0.25, 0.05, 0.8, hp=0.5), 0.0)
+    place(rs, sqr(0.12, midi(81), 0.22, decay=0.1, duty=0.25), 0.12)
+    place(rs, sqr(0.3, midi(88), 0.22, decay=0.2, duty=0.25), 0.26)
+    save("cs_round_start", lowpass(rs, 0.4), peak=0.5)
+
+    def brass(dur, freq, vol):
+        n = int(dur * RATE)
+        out = []
+        ph = 0.0
+        y = 0.0
+        for i in range(n):
+            t = i / RATE
+            ph += freq / RATE
+            v = 2.0 * (ph % 1.0) - 1.0 + 0.5 * (2.0 * ((ph * 1.005) % 1.0) - 1.0)
+            env = min(1.0, t / 0.03) * math.exp(-t / (dur * 0.6))
+            y += (v - y) * (0.06 + 0.1 * math.exp(-t / 0.2))
+            out.append(y * env * vol)
+        return out
+    win = [0.0] * int(2.4 * RATE)
+    for k, nn in enumerate([60, 64, 67]):
+        place(win, brass(0.3, midi(nn), 0.3), k * 0.13)
+    for nn in [72, 76, 79, 60]:
+        place(win, brass(1.8, midi(nn), 0.22), 0.42)
+    save("cs_win", win, peak=0.6)
+    lose = [0.0] * int(2.4 * RATE)
+    for k, nn in enumerate([69, 65, 62]):
+        place(lose, brass(0.55, midi(nn), 0.28), k * 0.3)
+    for nn in [50, 57, 62]:
+        place(lose, brass(1.6, midi(nn), 0.18), 0.85)
+    save("cs_lose", lose, peak=0.55)
+    save("cs_buy", mix(ring(0.25, 2600, 0.35, 0.06), ring(0.35, 3300, 0.35, 0.08), cnoise(0.05, 0.2, 0.01, 0.9),
+                       offsets=[0.0, 0.08, 0.0]), peak=0.55)
+    save("cs_pickup", mix(thump(0.08, 260, 130, 0.5, 0.02), ring(0.08, 1500, 0.3, 0.02)), peak=0.55)
+
+
+def cs_music():
+    """Menümusik: treibende Synthesizer-Schleife (Am–F–C–G, 120 BPM, 16 Takte, nahtlos)."""
+    beat = 0.5
+    bars = 16
+    total = int(bars * 4 * beat * RATE)
+    ev = []
+
+    def at(b, k):
+        return (b * 4 + k) * beat * RATE
+
+    kick = thump(0.32, 115, 45, 0.9, 0.11)
+    snare = mix(cnoise(0.25, 0.5, 0.07, 0.7), thump(0.12, 230, 170, 0.25, 0.03))
+    hat = cnoise(0.05, 0.16, 0.012, 1.0, hp=0.6)
+    prog = [(57, [69, 72, 76]), (53, [69, 72, 77]), (48, [67, 72, 76]), (55, [67, 71, 74])]
+
+    def pad(freq, dur, vol):
+        n = int(dur * RATE)
+        out = []
+        for i in range(n):
+            t = i / RATE
+            env = min(1.0, t / 0.4) * min(1.0, (dur - t) / 0.5)
+            v = math.sin(2 * math.pi * freq * t) + 0.4 * math.sin(2 * math.pi * freq * 2.003 * t) + 0.2 * math.sin(2 * math.pi * freq * 3.01 * t)
+            out.append(v * env * vol)
+        return out
+
+    def bassnote(freq, dur, vol):
+        n = int(dur * RATE)
+        out = []
+        ph = 0.0
+        y = 0.0
+        for i in range(n):
+            t = i / RATE
+            ph += freq / RATE
+            v = 1.0 if (ph % 1.0) < 0.5 else -1.0
+            y += (v - y) * 0.08
+            out.append(y * math.exp(-t / 0.18) * vol)
+        return out
+
+    def arp(freq, dur, vol):
+        n = int(dur * RATE)
+        out = []
+        ph = 0.0
+        for i in range(n):
+            t = i / RATE
+            ph += freq / RATE
+            v = (1.0 if (ph % 1.0) < 0.25 else -0.4)
+            out.append(v * math.exp(-t / 0.07) * vol)
+        return out
+
+    lead_line = [[(0, 76), (1.5, 74), (2, 72), (3, 71)], [(0, 72), (2, 69)], [(0, 67), (1, 69), (2, 72), (3, 74)], [(0, 71), (2, 67)],
+                 [(0, 76), (1, 77), (1.5, 76), (2, 74), (3, 72)], [(0, 72), (2, 74)], [(0, 76), (2, 79)], [(0, 78), (1, 79), (2, 74)]]
+    for b in range(bars):
+        root, ch = prog[b % 4]
+        for k in range(4):
+            if k in (0, 2):
+                ev.append((kick, at(b, k)))
+            if k in (1, 3):
+                ev.append((snare, at(b, k)))
+        if b % 4 == 3:
+            ev.append((kick, at(b, 3.5)))
+        for h in range(8):
+            ev.append((hat, at(b, h * 0.5 + 0.25) if h % 2 == 0 else at(b, h * 0.5)))
+        for e in range(8):
+            ev.append((bassnote(midi(root - 12) * (2 if e in (3, 6) else 1), 0.26, 0.32), at(b, e * 0.5)))
+        for nn in ch:
+            ev.append((pad(midi(nn - 12), 4 * beat + 0.4, 0.06), at(b, 0)))
+        if b >= 4:
+            order = [0, 1, 2, 1, 0, 2, 1, 2] * 2
+            for s16 in range(16):
+                nn = ch[order[s16]]
+                ev.append((arp(midi(nn), 0.16, 0.07), at(b, s16 * 0.25)))
+                ev.append((arp(midi(nn), 0.16, 0.025), at(b, s16 * 0.25 + 0.75)))  # Echo
+        if b >= 8:
+            for pos, nn in lead_line[b - 8]:
+                ev.append((brass_lead(midi(nn), 0.45, 0.13), at(b, pos)))
+    track = circular(total, ev)
+    save("music_csno", track, peak=0.6)
+
+
+def brass_lead(freq, dur, vol):
+    n = int(dur * RATE)
+    out = []
+    ph = 0.0
+    y = 0.0
+    for i in range(n):
+        t = i / RATE
+        ph += freq * (1.0 + 0.004 * math.sin(2 * math.pi * 5.5 * t)) / RATE
+        v = 2.0 * (ph % 1.0) - 1.0
+        y += (v - y) * 0.12
+        env = min(1.0, t / 0.02) * math.exp(-t / (dur * 0.9))
+        out.append(y * env * vol)
+    return out
+
 if __name__ == "__main__":
     print(f"-> {OUT}")
     hub_sounds()
@@ -1356,3 +1662,5 @@ if __name__ == "__main__":
     sf_music()
     pe_sounds()
     pe_music()
+    cs_sounds()
+    cs_music()
