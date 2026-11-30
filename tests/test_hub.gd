@@ -31,9 +31,8 @@ func _initialize() -> void:
 	check(items.has("Poly-evolve") and items.find("Poly-evolve") > items.find("Steinfall"), "Poly-evolve unter Steinfall")
 	check(items.has("CS:NO") and items.find("CS:NO") > items.find("Poly-evolve"), "CS:NO unter Poly-evolve")
 	check(ResourceLoader.exists("res://games/csno/csno.tscn") and main.games.any(func(g): return g["scene"] == "res://games/csno/csno.tscn"), "CS:NO-Szene vorhanden")
-	var last_label: Label = main.menu_labels[-1]
-	check(last_label.position.y + last_label.size.y <= main.FOOTER_Y, "alle Einträge enden über der Tastenzeile")
 	check(items[-2] == "Optionen" and items[-1] == "Über Stonehub", "vorletzter Optionen, letzter Über Stonehub")
+	_check_menu_list(main, "Hauptmenü")
 	check(snd._music.playing and snd._music_name == "music_hub", "Hub-Musik läuft")
 	check(_only_screen_visible(main, "menu"), "Hauptmenü: nur das Menü sichtbar, keine Optionen-Inhalte")
 	main._show("about")
@@ -70,6 +69,16 @@ func _initialize() -> void:
 
 	main._show("menu")
 	check(_only_screen_visible(main, "menu"), "zurück im Hauptmenü: Optionen wieder ausgeblendet")
+
+	# Viele Spiele: Zeilen bleiben gleich groß, die Liste blättert
+	var many: Control = load("res://main.tscn").instantiate()
+	for i in 25:
+		many.games.append({"name": "Testspiel %d" % (i + 1), "scene": "res://main.tscn"})
+	root.add_child(many)
+	await process_frame
+	_check_menu_list(many, "%d Spiele" % many.games.size())
+	many.queue_free()
+	await process_frame
 	DirAccess.remove_absolute(cfg_path)
 	print("")
 	print("%d Prüfungen, %d Fehler" % [checks, failures])
@@ -83,6 +92,47 @@ func check(ok: bool, msg: String) -> void:
 	else:
 		failures += 1
 		print("  FEHL ", msg)
+
+
+## Hauptliste: feste Zeilenhöhe und Schrift, sichtbarer Bereich über der Tastenzeile; beim Durchlaufen
+## (runter bis ans Ende, wieder hoch) liegt die Auswahl immer ganz im unverblassten Bereich, und
+## ausgeblendet wird nur an Kanten, hinter denen weitere Einträge folgen.
+func _check_menu_list(m: Control, what: String) -> void:
+	var n: int = m.menu_items.size()
+	var same := true
+	for l: Label in m.menu_labels:
+		same = same and l.size.y == m.ROW_H and l.get_theme_font_size("font_size") == m.MENU_FONT
+	check(same, "%s: alle Zeilen %d px hoch, Schrift %d px – unabhängig von der Zahl der Einträge" % [what, m.ROW_H, m.MENU_FONT])
+	check(m.list_bottom() <= m.FOOTER_Y, "%s: sichtbarer Listenbereich endet über der Tastenzeile" % what)
+	var ok := true
+	var fades_ok := true
+	var path: Array[int] = []
+	for i in n - 1:
+		path.append(1)
+	for i in n - 1:
+		path.append(-1)
+	m._update_menu(false)
+	for step in path:
+		m._move(step)
+		m._update_menu(false)  # Animation überspringen: Ziellage prüfen
+		var top: float = m.row_top_on_screen(m.menu_index)
+		var fade_top: float = m.menu_fade.get_shader_parameter("fade_top")
+		var fade_bottom: float = m.menu_fade.get_shader_parameter("fade_bottom")
+		ok = ok and top >= m.MENU_TOP + fade_top and top + m.ROW_H <= m.list_bottom() - fade_bottom
+		var hidden_above: bool = m.menu_first > 0
+		var hidden_below: bool = m.menu_first + m.MENU_ROWS < n
+		fades_ok = fades_ok and (fade_top > 0.0) == hidden_above and (fade_bottom > 0.0) == hidden_below
+	check(ok, "%s: Auswahl beim Durchlaufen immer ganz sichtbar und nicht ausgeblendet" % what)
+	check(fades_ok, "%s: ausgeblendet nur oben/unten, wo weitere Einträge folgen" % what)
+	if n > m.MENU_ROWS:
+		m.menu_index = n - 1
+		m._update_menu(false)
+		check(m.menu_first == n - m.MENU_ROWS and m.row_top_on_screen(n - 1) + m.ROW_H == m.list_bottom(),
+			"%s: am Ende steht „Über Stonehub“ ganz unten im Bereich" % what)
+		m.menu_index = 0
+		m._update_menu(false)
+	check(m.menu_index == 0 and m.menu_first == 0 and m.menu_list.position.y == m.MENU_TOP,
+		"%s: zurück am Anfang liegt die Liste wieder oben" % what)
 
 
 ## Prüft, dass nur die Elemente des angegebenen Bildschirms im Baum sichtbar sind.

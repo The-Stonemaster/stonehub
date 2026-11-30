@@ -3,6 +3,16 @@
 Ausführliches Protokoll mit Ursachen und Entscheidungen: Claude-Projekt „Vibedeck“,
 `dokumentation/entwicklungsprotokoll.md`.
 
+## v0.16.0 – 30.11.2026
+
+- **Hauptmenü:** Die Spieleliste bleibt groß – Zeilen wieder 66 px, Schrift 34 px, egal wie viele Spiele
+  dazukommen (seit v0.13.0 wurden die Zeilen mit jedem Spiel enger, zuletzt 46 px)
+- Höchstens 7 Einträge sind gleichzeitig zu sehen; die Liste blättert mit der Auswahl, sodass darüber
+  und darunter je zwei Einträge sichtbar bleiben
+- Oben und unten blendet die Liste weich aus, wo weitere Einträge folgen (am Anfang nur unten, am Ende nur oben)
+- `test_hub`: feste Zeilenhöhe und Schrift, Auswahl beim Durchblättern immer ganz sichtbar, Ausblendung nur
+  an Kanten mit weiteren Einträgen – auch mit 33 Test-Spielen
+
 ## v0.15.0 – 30.11.2026
 
 - **Neues Spiel „CS:NO“** (achter Eintrag im Hauptmenü): taktischer Low-Poly-Teamshooter –

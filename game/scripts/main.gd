@@ -8,6 +8,8 @@ extends Control
 ## Energie (spezifikation/stonehub-technik.md):
 ##   - Low-Processor-Mode: ohne Eingabe wird nichts neu gezeichnet
 ##   - Animationen nur bei Eingaben
+## Liste: feste Zeilenhöhe und Schriftgröße, höchstens MENU_ROWS Zeilen sichtbar; bei mehr Einträgen
+##   blättert sie mit der Auswahl und blendet oben/unten weich aus, wo weitere Einträge folgen.
 ## Starter-Schnittstelle (spezifikation/starter.md):
 ##   - STONEHUB_VERSION / STONEHUB_HOME kommen vom Starter
 ##   - sobald das Menü gezeichnet ist: Datei $STONEHUB_HOME/tmp/ready (Inhalt: Version)
@@ -22,8 +24,39 @@ const ANIM_TIME := 0.12
 const LEFT := 120.0
 const MENU_TOP := 240.0
 const ROW_H := 66.0
+const MENU_FONT := 34
+const MENU_ROWS := 7          ## sichtbare Zeilen: 7 × 66 px, endet bei y = 702 über der Tastenzeile
+const MENU_MARGIN := 2        ## so viele Einträge bleiben beim Blättern über/unter der Auswahl sichtbar
+const MENU_FADE := 120.0      ## Länge der Ausblendung oben/unten in px, wo weitere Einträge folgen
 const FOOTER_Y := 712.0
 const ROW_W := 560.0
+
+## Blendet die Liste oben und unten weich aus (Bildschirm-y im 1280×800-Raster, Länge 0 = keine Ausblendung).
+const FADE_SHADER := """
+shader_type canvas_item;
+
+uniform float top_edge = 240.0;
+uniform float bottom_edge = 702.0;
+uniform float fade_top = 0.0;
+uniform float fade_bottom = 0.0;
+
+varying float screen_y;
+
+void vertex() {
+	screen_y = (MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).y;
+}
+
+void fragment() {
+	float a = 1.0;
+	if (fade_top > 0.0) {
+		a *= smoothstep(top_edge, top_edge + fade_top, screen_y);
+	}
+	if (fade_bottom > 0.0) {
+		a *= 1.0 - smoothstep(bottom_edge - fade_bottom, bottom_edge, screen_y);
+	}
+	COLOR.a *= a;
+}
+"""
 
 const UPDATE_TEXT := "Jetzt nach Updates suchen"
 const TABS := ["Info", "Ton"]
@@ -50,6 +83,10 @@ var menu_items: Array[String] = []
 var menu_labels: Array[Label] = []
 var menu_index := 0
 var menu_highlight: Panel
+var menu_list: Control         ## Einträge und Auswahlbalken; wird zum Blättern verschoben
+var menu_fade: ShaderMaterial  ## Ausblendung oben/unten, gilt für alles in menu_list
+var menu_first := 0            ## oberster sichtbarer Eintrag (Ziel beim Blättern)
+var menu_scroll := 0.0         ## aktuelle Verschiebung der Liste in px (während der Animation zwischen den Zielen)
 
 var options_root: Control
 var update_label: Label
@@ -252,30 +289,76 @@ func _build_menu() -> void:
 	menu_items.append("Optionen")
 	menu_items.append("Über Stonehub")
 
+	# Alle Zeilen hängen in menu_list; das Material der Liste (Ausblendung) gilt für jede Zeile.
+	var shader := Shader.new()
+	shader.code = FADE_SHADER
+	menu_fade = ShaderMaterial.new()
+	menu_fade.shader = shader
+	menu_fade.set_shader_parameter("top_edge", MENU_TOP)
+	menu_fade.set_shader_parameter("bottom_edge", list_bottom())
+	menu_list = Control.new()
+	menu_list.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	menu_list.material = menu_fade
+	_place(menu_root, menu_list, Vector2(0, MENU_TOP))
+
 	menu_highlight = StonehubStyle.make_highlight()
-	_place(menu_root, menu_highlight, Vector2(LEFT, MENU_TOP), Vector2(ROW_W, menu_row_h()))
+	menu_highlight.use_parent_material = true
+	_place(menu_list, menu_highlight, Vector2(LEFT, 0), Vector2(ROW_W, ROW_H))
 
 	for i in menu_items.size():
-		var l := StonehubStyle.make_label(menu_items[i], 34)
+		var l := StonehubStyle.make_label(menu_items[i], MENU_FONT)
 		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		_place(menu_root, l, Vector2(LEFT + 28, MENU_TOP + i * menu_row_h()), Vector2(ROW_W - 40, menu_row_h()))
+		l.use_parent_material = true
+		_place(menu_list, l, Vector2(LEFT + 28, i * ROW_H), Vector2(ROW_W - 40, ROW_H))
 		menu_labels.append(l)
 
 
-## Zeilenhöhe der Hauptliste: 66 px, bei vielen Einträgen kleiner, damit die Liste über der Tastenzeile endet.
-func menu_row_h() -> float:
-	return minf(ROW_H, floorf((FOOTER_Y - 8.0 - MENU_TOP) / maxi(menu_items.size(), 1)))
+## Untere Kante des sichtbaren Listenbereichs (Bildschirm-y).
+func list_bottom() -> float:
+	return MENU_TOP + MENU_ROWS * ROW_H
+
+
+## Größte Verschiebung der Liste: letzter Eintrag an der unteren Kante.
+func max_scroll() -> float:
+	return maxf(0.0, (menu_items.size() - MENU_ROWS) * ROW_H)
+
+
+## Oberkante eines Eintrags auf dem Bildschirm, wenn das Blättern am Ziel ist.
+func row_top_on_screen(i: int) -> float:
+	return MENU_TOP + i * ROW_H - menu_first * ROW_H
+
+
+## Blättert so weit, dass über und unter der Auswahl MENU_MARGIN Einträge zu sehen sind (soweit vorhanden).
+func _follow_selection() -> void:
+	if menu_index - MENU_MARGIN < menu_first:
+		menu_first = menu_index - MENU_MARGIN
+	elif menu_index + MENU_MARGIN > menu_first + MENU_ROWS - 1:
+		menu_first = menu_index + MENU_MARGIN - (MENU_ROWS - 1)
+	menu_first = clampi(menu_first, 0, maxi(0, menu_items.size() - MENU_ROWS))
+
+
+## Verschiebt die Liste; die Ausblendung wächst mit dem, was oben bzw. unten verborgen ist (bis MENU_FADE).
+func _set_menu_scroll(v: float) -> void:
+	menu_scroll = v
+	menu_list.position.y = MENU_TOP - v
+	menu_fade.set_shader_parameter("fade_top", clampf(v, 0.0, MENU_FADE))
+	menu_fade.set_shader_parameter("fade_bottom", clampf(max_scroll() - v, 0.0, MENU_FADE))
 
 
 func _update_menu(animate: bool) -> void:
-	var target := Vector2(LEFT, MENU_TOP + menu_index * menu_row_h())
+	_follow_selection()
+	var target := Vector2(LEFT, menu_index * ROW_H)
+	var scroll_target := menu_first * ROW_H
 	if tween:
 		tween.kill()
 	if animate:
 		tween = create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		tween.tween_property(menu_highlight, "position", target, ANIM_TIME)
+		if not is_equal_approx(menu_scroll, scroll_target):
+			tween.tween_method(_set_menu_scroll, menu_scroll, scroll_target, ANIM_TIME)
 	else:
 		menu_highlight.position = target
+		_set_menu_scroll(scroll_target)
 	for i in menu_labels.size():
 		var l := menu_labels[i]
 		var selected := i == menu_index
