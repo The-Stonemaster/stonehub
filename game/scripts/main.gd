@@ -38,6 +38,7 @@ var games: Array[Dictionary] = [
 	{"name": "Würfelwelt", "scene": "res://games/wuerfelwelt/wuerfelwelt.tscn"},
 	{"name": "Alge Alge Alge", "scene": "res://games/alge/alge.tscn"},
 	{"name": "Steinfall", "scene": "res://games/steinfall/steinfall.tscn"},
+	{"name": "Poly-evolve", "scene": "res://games/polyevolve/polyevolve.tscn"},
 ]
 
 var version := ""

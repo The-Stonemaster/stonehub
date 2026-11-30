@@ -28,6 +28,7 @@ func _initialize() -> void:
 	check(items[3] == "Würfelwelt", "vierter Eintrag: Würfelwelt")
 	check(items[4] == "Alge Alge Alge", "fünfter Eintrag: Alge Alge Alge")
 	check(items.has("Steinfall") and items.find("Steinfall") > 4, "Steinfall unter Alge Alge Alge")
+	check(items.has("Poly-evolve") and items.find("Poly-evolve") > items.find("Steinfall"), "Poly-evolve unter Steinfall")
 	var last_label: Label = main.menu_labels[-1]
 	check(last_label.position.y + last_label.size.y <= main.FOOTER_Y, "alle Einträge enden über der Tastenzeile")
 	check(items[-2] == "Optionen" and items[-1] == "Über Stonehub", "vorletzter Optionen, letzter Über Stonehub")

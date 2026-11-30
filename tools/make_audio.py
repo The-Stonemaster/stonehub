@@ -1237,6 +1237,106 @@ def sf_music():
                     put(hat, bt + k * e8, 0.35 if k % 2 else 0.2)
     save("music_steinfall", track, peak=0.6)
 
+# --- Poly-evolve ---------------------------------------------------------------------------
+# Eigener Zufall, damit alle übrigen Klänge bitgleich bleiben.
+
+prng = random.Random(9090)
+
+
+def pnoise(dur, vol=0.4, decay=0.05, lp=1.0, attack=0.001):
+    n = int(dur * RATE)
+    out = []
+    last = 0.0
+    for i in range(n):
+        t = i / RATE
+        last += (prng.uniform(-1, 1) - last) * lp
+        out.append(last * min(1.0, t / attack) * math.exp(-t / decay) * vol)
+    return out
+
+
+def pe_sounds():
+    # Menü: weiche, runde Blips
+    save("pe_menu_move", tone(0.05, 880, 980, kind="sine", vol=0.25, decay=0.02))
+    save("pe_menu_accept", concat(tone(0.05, midi(76), kind="triangle", vol=0.28, decay=0.03),
+                                  tone(0.12, midi(83), kind="triangle", vol=0.28, decay=0.05)))
+    save("pe_menu_back", concat(tone(0.05, midi(79), kind="triangle", vol=0.26, decay=0.03),
+                                tone(0.1, midi(72), kind="triangle", vol=0.26, decay=0.04)))
+    # Schüsse: dumpfes „Plopp“ (Tonhöhe stellt das Spiel je Kugelgröße ein)
+    save("pe_shot", mix(tone(0.09, 420, 150, kind="sine", vol=0.5, decay=0.025, curve=0.5),
+                        pnoise(0.05, vol=0.25, decay=0.012, lp=0.35)))
+    save("pe_shot_big", mix(tone(0.26, 160, 45, kind="sine", vol=0.7, decay=0.07, curve=0.5),
+                            pnoise(0.18, vol=0.45, decay=0.05, lp=0.15)))
+    save("pe_drone", tone(0.08, 500, 900, kind="triangle", vol=0.2, decay=0.03, curve=0.6))
+    # Formen platzen, Panzer zerstört
+    save("pe_pop", mix(tone(0.12, 900, 300, kind="sine", vol=0.35, decay=0.04, curve=0.4),
+                       pnoise(0.07, vol=0.25, decay=0.015, lp=0.6)))
+    save("pe_kill", mix(tone(0.35, 300, 60, kind="square", duty=0.3, vol=0.18, decay=0.1, curve=0.5),
+                        pnoise(0.3, vol=0.45, decay=0.08, lp=0.25),
+                        concat(silence(0.12), tone(0.2, midi(84), kind="sine", vol=0.2, decay=0.08))))
+    save("pe_hurt", mix(tone(0.1, 240, 140, kind="triangle", vol=0.35, decay=0.035), pnoise(0.05, vol=0.2, decay=0.015, lp=0.3)))
+    save("pe_death", mix(tone(0.9, 330, 70, kind="square", duty=0.25, vol=0.16, decay=0.35, curve=0.7),
+                         pnoise(0.5, vol=0.5, decay=0.15, lp=0.2)))
+    # Fortschritt
+    save("pe_stat", tone(0.07, 700, 1100, kind="sine", vol=0.3, decay=0.03, curve=0.5))
+    save("pe_levelup", concat(*[tone(0.06, midi(n), kind="triangle", vol=0.22, decay=0.05) for n in (72, 76, 79)],
+                              tone(0.22, midi(84), kind="sine", vol=0.24, decay=0.09)))
+    sweep = tone(0.4, 300, 1600, kind="triangle", vol=0.14, decay=0.3, curve=0.7)
+    save("pe_evolve", mix(sweep, concat(silence(0.3), *[tone(0.08, midi(n), kind="sine", vol=0.22, decay=0.06)
+                                                         for n in (79, 84, 88)], tone(0.35, midi(91), kind="sine", vol=0.22, decay=0.15))))
+    # Ereignisse
+    horn = mix(tone(0.9, midi(45), kind="saw", vol=0.16, attack=0.08, decay=0.5),
+               tone(0.9, midi(52), kind="saw", vol=0.12, attack=0.08, decay=0.5))
+    save("pe_boss", concat(horn, silence(0.1), horn))
+    save("pe_capture", concat(*[tone(0.09, midi(n), kind="square", duty=0.3, vol=0.15, decay=0.07) for n in (67, 72, 76, 79)]))
+    save("pe_win", concat(*[tone(d, midi(n), kind="square", duty=0.3, vol=0.18, decay=d) for n, d in
+                            [(72, 0.12), (76, 0.12), (79, 0.12), (84, 0.45), (79, 0.12), (84, 0.6)]]))
+    save("pe_lose", concat(*[tone(d, midi(n), kind="triangle", vol=0.24, decay=d) for n, d in
+                             [(72, 0.2), (68, 0.2), (65, 0.25), (60, 0.7)]]))
+
+
+def pe_music():
+    """Leichte, flotte Synth-Schleife (120 BPM, 8 Takte) für Menüs, Pause und Todesbildschirm.
+    Am – F – C – G, Arpeggio mit Echo, runder Bass, leichtes Schlagzeug. Nahtlos (Nachklang gefaltet)."""
+    bpm = 120
+    beat = 60.0 / bpm
+    bars = 8
+    total = int(bars * 4 * beat * RATE)
+    track = [0.0] * total
+
+    def put(sound, at, vol=1.0):
+        s0 = int(at * RATE)
+        for i, v in enumerate(sound):
+            track[(s0 + i) % total] += v * vol
+
+    chords = [(45, [57, 60, 64, 69]), (41, [57, 60, 65, 69]), (48, [55, 60, 64, 67]), (43, [55, 59, 62, 67])] * 2
+    for b, (root, ch) in enumerate(chords):
+        at = b * 4 * beat
+        for k in range(8):
+            put(tone(beat * 0.45, midi(root - 12 + (12 if k % 4 == 3 else 0)), kind="triangle", vol=0.3, decay=0.12),
+                at + k * beat / 2)
+        pattern = [0, 1, 2, 3, 2, 1, 2, 3] if b % 2 == 0 else [3, 2, 1, 2, 0, 2, 3, 1]
+        for k, idx in enumerate(pattern):
+            blip = tone(0.3, midi(ch[idx] + 12), kind="square", duty=0.25, vol=0.07, decay=0.08)
+            put(blip, at + k * beat / 2)
+            put(blip, at + k * beat / 2 + beat * 0.75, 0.35)
+        for k in range(4):
+            if k in (0, 2):
+                put(tone(0.12, 150, 45, kind="sine", vol=0.45, decay=0.05, curve=0.4), at + k * beat)
+            else:
+                put(pnoise(0.12, vol=0.16, decay=0.035, lp=0.6), at + k * beat)
+            put(pnoise(0.03, vol=0.05, decay=0.008, lp=1.0), at + k * beat + beat / 2)
+    mel = [(0, 76), (1, 72), (1.5, 74), (2, 76), (3, 79), (4, 77), (5, 76), (6, 72), (8, 72), (9, 74), (10, 76),
+           (11, 79), (12, 81), (13, 79), (14, 76), (15, 74)]
+    for half in (0, 16):
+        for k, (pos, n) in enumerate(mel):
+            if half == 0 and pos >= 8:
+                continue
+            nxt = mel[k + 1][0] if k + 1 < len(mel) else 16
+            put(tone((nxt - pos) * beat * 0.9, midi(n), kind="triangle", vol=0.12, attack=0.01, decay=0.4,
+                     vibrato=0.005, vib_rate=5.5), (half + pos) * beat)
+    save("music_polyevolve", track, peak=0.6)
+
+
 if __name__ == "__main__":
     print(f"-> {OUT}")
     hub_sounds()
@@ -1254,3 +1354,5 @@ if __name__ == "__main__":
     aa_music()
     sf_sounds()
     sf_music()
+    pe_sounds()
+    pe_music()

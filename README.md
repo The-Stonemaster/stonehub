@@ -7,7 +7,8 @@ Die Spezifikationen liegen im Claude-Projekt „Vibedeck“:
 `spezifikation/starter.md` (Starter / Auto-Update), `spezifikation/stonehub-technik.md`,
 `spezifikation/bodenlos.md` (Spiel Bodenlos), `spezifikation/galactic-crystal.md` (Spiel Galactic Crystal),
 `spezifikation/tractioneer.md` (Spiel Tractioneer), `spezifikation/wuerfelwelt.md` (Spiel Würfelwelt),
-`spezifikation/alge-alge-alge.md` (Spiel Alge Alge Alge) und `spezifikation/steinfall.md` (Spiel Steinfall).
+`spezifikation/alge-alge-alge.md` (Spiel Alge Alge Alge), `spezifikation/steinfall.md` (Spiel Steinfall)
+und `spezifikation/poly-evolve.md` (Spiel Poly-evolve).
 
 ## Spiele
 
@@ -19,6 +20,7 @@ Die Spezifikationen liegen im Claude-Projekt „Vibedeck“:
 | Würfelwelt | `game/games/wuerfelwelt/` | Würfel-Sandbox (3D, endlose Welt): abbauen, setzen, craften, farmen, freundliche Tiere; Überleben oder Kreativ |
 | Alge Alge Alge | `game/games/alge/` | Spielautomat in einer Low-Poly-Spielhalle der 2000er (3D, 5 × 3 Walzen): Glücksbringer kaufen, ausrüsten, tauschen, aktivieren; endlos |
 | Steinfall | `game/games/steinfall/` | Fallende Edelsteine (2D) mit den Standardregeln moderner Fallblock-Spiele: Halten, Geisterstein, SRS, T-Spins; Marathon, Endlos, Sprint, Ultra |
+| Poly-evolve | `game/games/polyevolve/` | Panzer-Arena im Stil bekannter Browser-Arenaspiele (2D), offline mit 35 Bots: kompletter Panzerbaum bis Level 45, Formen, Nest, Bosse; FFA, 2/4 Teams, Domination, Mothership, Maze, Sandbox |
 
 ## Aufbau
 
@@ -41,6 +43,7 @@ Die Spezifikationen liegen im Claude-Projekt „Vibedeck“:
 | `tests/test_wuerfelwelt.gd` | Tests für Würfelwelt (Generator, Licht, Mesher, Nachladen, Wasser, Spieler, Hunger, Abbauen, Rezepte, Ofen, Farmen, Tiere, Spielstände, Ablauf) |
 | `tests/test_alge.gd` | Tests für Alge Alge Alge (Muster, Gewinn, Glück, Glücksbringer, Runden, Theke, Setzkasten, Spielstand, Walzen, Ablauf) |
 | `tests/test_steinfall.gd` | Tests für Steinfall (Steine und SRS, 7er-Beutel, T-Spins, Ablegezeit, Punkte, Modi, DAS/ARR, Bot-Dauerlauf, Ablauf, Klänge) |
+| `tests/test_polyevolve.gd` | Tests für Poly-evolve (Panzerbaum, Level, Werte, Kampfregeln, alle Waffen, alle Modi, Bots und Rechenzeit, Ablauf, Klänge) |
 | `CHANGELOG.md` | Änderungen je Version |
 | `VERSION` | Version von Stonehub (Release-Tag `v<VERSION>`) |
 | `starter/VERSION` | Version des Starters |

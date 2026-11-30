@@ -3,6 +3,19 @@
 Ausführliches Protokoll mit Ursachen und Entscheidungen: Claude-Projekt „Vibedeck“,
 `dokumentation/entwicklungsprotokoll.md`.
 
+## v0.14.0 – 30.11.2026
+
+- **Neues Spiel „Poly-evolve“** (Eintrag unter Steinfall): Panzer-Arena nach dem Vorbild bekannter Browser-Arenaspiele,
+  offline mit 35 Bots wie auf einem vollen Server (gemischte Stärke) – Formen abschießen, aufsteigen, Werte verteilen
+- **Kompletter Panzerbaum bis Level 45:** 48 Panzer wie im Vorbild – Kugeln, Drohnen, Fallen, Autotürme,
+  Minions (Factory), Necromancer-Quadrate, Raketen, Skimmer, Smasher, Unsichtbarkeit (Stalker, Manager, Landmine)
+- **Sieben Modi:** FFA, 2 Teams, 4 Teams (Basen mit Schutzdrohnen), Domination (4 Dominatoren),
+  Mothership, Maze (Labyrinth) und Sandbox (jeden Panzer wählen, Level frei erhöhen)
+- Formen (Quadrat, Dreieck, Fünfeck), Nest mit Alpha-Fünfecken und Crashern, fünf Bosse, Arena-Schließer beim Rundensieg
+- Optik nah am Original: heller Rastergrund, flache Formen mit dunklem Rand; Anzeige mit Punkten, Level,
+  Werten, Upgrade-Karten, Rangliste und Minikarte; alles in einem Zeichenaufruf (MultiMesh mit Abstandsfeld-Shader)
+- Eigene Klänge und Menümusik (im Spiel ohne Musik wie im Vorbild)
+
 ## v0.13.0 – 30.11.2026
 
 - **Neues Spiel „Steinfall“** (Eintrag unter Alge Alge Alge): fallende Steine mit der Mechanik der
