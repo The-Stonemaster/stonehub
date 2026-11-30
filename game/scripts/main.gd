@@ -22,6 +22,7 @@ const ANIM_TIME := 0.12
 const LEFT := 120.0
 const MENU_TOP := 240.0
 const ROW_H := 66.0
+const FOOTER_Y := 712.0
 const ROW_W := 560.0
 
 const UPDATE_TEXT := "Jetzt nach Updates suchen"
@@ -36,6 +37,7 @@ var games: Array[Dictionary] = [
 	{"name": "Tractioneer", "scene": "res://games/tractioneer/tractioneer.tscn"},
 	{"name": "Würfelwelt", "scene": "res://games/wuerfelwelt/wuerfelwelt.tscn"},
 	{"name": "Alge Alge Alge", "scene": "res://games/alge/alge.tscn"},
+	{"name": "Steinfall", "scene": "res://games/steinfall/steinfall.tscn"},
 ]
 
 var version := ""
@@ -242,24 +244,29 @@ func _build_menu() -> void:
 	menu_root = _full_rect()
 	_build_header(menu_root, "STONEHUB", "Spielesammlung")
 
-	menu_highlight = StonehubStyle.make_highlight()
-	_place(menu_root, menu_highlight, Vector2(LEFT, MENU_TOP), Vector2(ROW_W, ROW_H))
-
 	menu_items.clear()
 	for g in games:
 		menu_items.append(g["name"])
 	menu_items.append("Optionen")
 	menu_items.append("Über Stonehub")
 
+	menu_highlight = StonehubStyle.make_highlight()
+	_place(menu_root, menu_highlight, Vector2(LEFT, MENU_TOP), Vector2(ROW_W, menu_row_h()))
+
 	for i in menu_items.size():
 		var l := StonehubStyle.make_label(menu_items[i], 34)
 		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		_place(menu_root, l, Vector2(LEFT + 28, MENU_TOP + i * ROW_H), Vector2(ROW_W - 40, ROW_H))
+		_place(menu_root, l, Vector2(LEFT + 28, MENU_TOP + i * menu_row_h()), Vector2(ROW_W - 40, menu_row_h()))
 		menu_labels.append(l)
 
 
+## Zeilenhöhe der Hauptliste: 66 px, bei vielen Einträgen kleiner, damit die Liste über der Tastenzeile endet.
+func menu_row_h() -> float:
+	return minf(ROW_H, floorf((FOOTER_Y - 8.0 - MENU_TOP) / maxi(menu_items.size(), 1)))
+
+
 func _update_menu(animate: bool) -> void:
-	var target := Vector2(LEFT, MENU_TOP + menu_index * ROW_H)
+	var target := Vector2(LEFT, MENU_TOP + menu_index * menu_row_h())
 	if tween:
 		tween.kill()
 	if animate:
@@ -440,7 +447,7 @@ func _build_footer() -> void:
 	var footer := HBoxContainer.new()
 	footer.add_theme_constant_override("separation", 28)
 	add_child(footer)
-	footer.position = Vector2(LEFT, 712)
+	footer.position = Vector2(LEFT, FOOTER_Y)
 	hint_accept = _hint("A", "Auswählen")
 	hint_back = _hint("B", "Zurück")
 	footer.add_child(hint_accept)

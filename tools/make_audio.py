@@ -1078,6 +1078,165 @@ def aa_music():
     save("music_alge", track, peak=0.5)
 
 
+
+# --- Steinfall --------------------------------------------------------------------------
+# Glasklare Klänge zu den Edelsteinen und Korobeiniki (russisches Volkslied, 19. Jh., gemeinfrei)
+# als eigenes Arrangement. Eigener Zufall, damit alle übrigen Klänge bitgleich bleiben.
+
+srng = random.Random(3003)
+
+
+def snoise(dur, vol=0.4, decay=0.05, lp=1.0, attack=0.001):
+    n = int(dur * RATE)
+    out = []
+    last = 0.0
+    for i in range(n):
+        t = i / RATE
+        last += (srng.uniform(-1, 1) - last) * lp
+        out.append(last * min(1.0, t / attack) * math.exp(-t / decay) * vol)
+    return out
+
+
+def sbell(freq, dur, vol, decay=0.25):
+    """Glasiger Glockenton aus Teiltönen."""
+    n = int(dur * RATE)
+    parts = [(1.0, 1.0), (2.0, 0.35), (3.01, 0.18), (4.2, 0.08)]
+    out = [0.0] * n
+    for ratio, amp in parts:
+        f = freq * ratio
+        d = decay / (0.7 + ratio * 0.3)
+        w = 2 * math.pi * f / RATE
+        for i in range(n):
+            out[i] += math.sin(w * i) * amp * math.exp(-i / RATE / d) * min(1.0, i / (0.002 * RATE))
+    return [v * vol for v in out]
+
+
+def sarp(seq, step, vol, decay=0.3, tail=0.5):
+    return mix(*[sbell(midi(nn), step * 2 + tail, vol, decay) for nn in seq], offsets=[k * step for k in range(len(seq))])
+
+
+def sf_sounds():
+    save("sf_menu_move", sbell(2093, 0.12, 0.16, 0.04))
+    save("sf_menu_accept", mix(sbell(1568, 0.3, 0.16, 0.09), sbell(2349, 0.35, 0.16, 0.1), offsets=[0, 0.05]))
+    save("sf_menu_back", mix(sbell(1760, 0.25, 0.15, 0.07), sbell(1175, 0.3, 0.15, 0.08), offsets=[0, 0.05]))
+    save("sf_move", mix(tone(0.03, 1700, kind="sine", vol=0.18, decay=0.008), snoise(0.015, 0.05, 0.004, 0.6)), peak=0.5)
+    save("sf_rotate", tone(0.06, 950, 1400, kind="triangle", vol=0.22, decay=0.02), peak=0.6)
+    save("sf_lock", mix(tone(0.09, 260, 120, kind="sine", vol=0.45, decay=0.03), snoise(0.05, 0.18, 0.012, 0.35)), peak=0.7)
+    save("sf_harddrop", mix(tone(0.22, 170, 42, kind="sine", vol=0.7, decay=0.07, curve=0.6),
+                            snoise(0.12, 0.35, 0.03, 0.25), sbell(1320, 0.2, 0.06, 0.05)))
+    save("sf_hold", mix(tone(0.13, 480, 1500, kind="sine", vol=0.25, decay=None, curve=0.7), sbell(1760, 0.3, 0.12, 0.08),
+                        offsets=[0, 0.08]), peak=0.7)
+    save("sf_nope", concat(tone(0.05, 190, kind="square", duty=0.3, vol=0.12, decay=0.03), silence(0.03),
+                           tone(0.06, 160, kind="square", duty=0.3, vol=0.12, decay=0.03)), peak=0.5)
+    save("sf_clear1", sarp([76, 83], 0.05, 0.22, 0.2))
+    save("sf_clear2", sarp([76, 81, 88], 0.045, 0.22, 0.22))
+    save("sf_clear3", sarp([76, 79, 84, 91], 0.04, 0.22, 0.25))
+    save("sf_clear4", mix(sarp([69, 76, 81, 84, 88, 93], 0.035, 0.24, 0.4, 0.9),
+                          *[sbell(midi(nn), 1.3, 0.08, 0.5) for nn in (81, 88, 93)],
+                          offsets=[0, 0.2, 0.22, 0.24]))
+    # T-Spin: wirbelnder Anstieg mit Zittern
+    sw = tone(0.28, 600, 2400, kind="triangle", vol=0.18, decay=None, vibrato=0.06, vib_rate=28, curve=1.6)
+    save("sf_tspin", mix(sw, sbell(2637, 0.4, 0.14, 0.12), offsets=[0, 0.22]), peak=0.75)
+    save("sf_b2b", mix(tone(0.3, 110, 70, kind="sine", vol=0.4, decay=0.1), sbell(1319, 0.5, 0.12, 0.18),
+                       sbell(1976, 0.5, 0.1, 0.18)), peak=0.75)
+    save("sf_combo", sbell(1319, 0.3, 0.2, 0.1), peak=0.7)
+    save("sf_allclear", mix(sarp([72, 76, 79, 84, 88, 91, 96], 0.06, 0.2, 0.4, 1.0),
+                            *[sbell(midi(nn), 1.6, 0.08, 0.6) for nn in (84, 88, 91)], offsets=[0, 0.42, 0.42, 0.42]))
+    save("sf_levelup", concat(notes([69, 72, 76, 81], 0.06, kind="square", duty=0.25, vol=0.14, decay=0.05),
+                              tone(0.3, midi(84), kind="square", duty=0.25, vol=0.14, decay=0.12)), peak=0.7)
+    save("sf_ready", tone(0.14, 660, kind="square", duty=0.5, vol=0.14, decay=0.08), peak=0.6)
+    save("sf_go", mix(tone(0.3, 990, kind="square", duty=0.5, vol=0.13, decay=0.15),
+                      tone(0.3, 1320, kind="square", duty=0.25, vol=0.09, decay=0.15)), peak=0.65)
+    save("sf_tick", tone(0.05, 1760, kind="sine", vol=0.25, decay=0.015), peak=0.6)
+    save("sf_gameover", mix(notes([76, 72, 69, 64], 0.2, kind="triangle", vol=0.3, decay=0.15),
+                            tone(1.2, midi(45), kind="triangle", vol=0.3, decay=0.4), offsets=[0, 0.8]))
+    save("sf_finish", mix(notes([69, 73, 76, 81, 0, 76, 81], 0.1, kind="square", duty=0.25, vol=0.13, decay=0.08),
+                          *[tone(1.4, midi(nn), kind="square", duty=0.25, vol=0.07, decay=0.5) for nn in (69, 73, 76, 81)],
+                          offsets=[0, 0.7, 0.7, 0.7, 0.7]), peak=0.8)
+    save("sf_record", sarp([81, 85, 88, 93, 97, 100], 0.05, 0.18, 0.3, 0.8))
+    save("sf_logo", mix(snoise(0.04, 0.25, 0.01, 0.5), tone(0.07, 700, 420, kind="sine", vol=0.25, decay=0.02)), peak=0.6)
+
+
+def sf_music():
+    """Korobeiniki in a-Moll, 144 BPM, Form A A B A (32 Takte, ca. 53 s, nahtlos).
+    Eigenes Arrangement: Rechteck-Melodie mit leichtem Vibrato, Dreieck-Bass (Grundton/Oktave),
+    Glas-Arpeggios, leichtes Schlagzeug; der B-Teil ruhiger mit Flächen."""
+    bpm = 144
+    e8 = 60 / bpm / 2
+    bar = 8 * e8
+    total = int(32 * bar * RATE)
+    track = [0.0] * total
+
+    def put(samples, at, vol=1.0):
+        s0 = int(at * RATE)
+        for i, v in enumerate(samples):
+            track[(s0 + i) % total] += v * vol
+
+    a_mel = [(76, 2), (71, 1), (72, 1), (74, 2), (72, 1), (71, 1),
+             (69, 2), (69, 1), (72, 1), (76, 2), (74, 1), (72, 1),
+             (71, 3), (72, 1), (74, 2), (76, 2),
+             (72, 2), (69, 2), (69, 2), (0, 2),
+             (74, 3), (77, 1), (81, 2), (79, 1), (77, 1),
+             (76, 3), (72, 1), (76, 2), (74, 1), (72, 1),
+             (71, 2), (71, 1), (72, 1), (74, 2), (76, 2),
+             (72, 2), (69, 2), (69, 2), (0, 2)]
+    b_mel = [(76, 4), (72, 4), (74, 4), (71, 4), (72, 4), (69, 4), (68, 4), (71, 4),
+             (76, 4), (72, 4), (74, 4), (71, 4), (72, 2), (76, 2), (81, 4), (80, 8)]
+    am, e, dm, c = (45, [57, 60, 64]), (40, [56, 59, 64]), (38, [57, 62, 65]), (36, [55, 60, 64])
+    a_ch = [am, am, e, am, dm, c, e, am]
+    b_ch = [am, e, am, e, am, e, am, e]
+    form = [("A", 0), ("A", 1), ("B", 0), ("A", 2)]
+
+    def lead(nn, dur, soft):
+        f = midi(nn)
+        if soft:
+            return mix(tone(dur, f, kind="triangle", vol=0.2, attack=0.02, decay=dur * 0.9),
+                       sbell(f, dur + 0.3, 0.05, 0.3))
+        return mix(tone(dur * 0.92, f, kind="square", duty=0.25, vol=0.11, attack=0.004, decay=None,
+                        vibrato=0.004, vib_rate=5.5),
+                   tone(dur * 0.92, f * 1.003, kind="square", duty=0.5, vol=0.04, attack=0.004, decay=None))
+
+    kick = tone(0.14, 130, 42, kind="sine", vol=0.5, decay=0.05, curve=0.5)
+    snare = mix(snoise(0.12, 0.25, 0.04, 0.7), tone(0.08, 220, 160, kind="triangle", vol=0.12, decay=0.03))
+    hat = snoise(0.03, 0.08, 0.008, 1.0)
+
+    for sec, (part, var) in enumerate(form):
+        t0 = sec * 8 * bar
+        mel = a_mel if part == "A" else b_mel
+        ch = a_ch if part == "A" else b_ch
+        at = t0
+        for nn, ln in mel:
+            if nn:
+                put(lead(nn if part == "A" else nn - 12, ln * e8, part == "B"), at)
+                if part == "A" and var == 2:  # letzte Runde: Melodie zusätzlich eine Oktave höher, leise
+                    put(sbell(midi(nn + 12), ln * e8 + 0.2, 0.045, 0.15), at)
+            at += ln * e8
+        for b in range(8):
+            bt = t0 + b * bar
+            root, tri = ch[b]
+            if part == "A":
+                for k in range(8):  # Bass: Grundton / Oktave in Achteln
+                    nn = root if k % 2 == 0 else root + 12
+                    put(tone(e8 * 0.9, midi(nn), kind="triangle", vol=0.26, attack=0.003, decay=None), bt + k * e8)
+                if var >= 1:  # Glas-Arpeggio in Sechzehnteln
+                    for k in range(16):
+                        nn = tri[[0, 1, 2, 1][k % 4]] + 12
+                        put(sbell(midi(nn), 0.22, 0.035, 0.06), bt + k * e8 / 2)
+                for k in range(4):
+                    put(kick if k % 2 == 0 else snare, bt + k * 2 * e8)
+                for k in range(8):
+                    put(hat, bt + k * e8 + (e8 * 0.0), 0.8 if k % 2 else 0.5)
+            else:
+                put(tone(bar * 0.95, midi(root), kind="triangle", vol=0.26, attack=0.02, decay=bar * 0.6), bt)
+                for nn in tri:
+                    put(tone(bar + 0.3, midi(nn + 12), kind="sine", vol=0.045, attack=0.25, decay=bar), bt)
+                for k in range(8):
+                    nn = tri[[0, 1, 2, 1, 2, 1, 0, 1][k]] + 24
+                    put(sbell(midi(nn), 0.4, 0.03, 0.12), bt + k * e8)
+                for k in range(8):
+                    put(hat, bt + k * e8, 0.35 if k % 2 else 0.2)
+    save("music_steinfall", track, peak=0.6)
+
 if __name__ == "__main__":
     print(f"-> {OUT}")
     hub_sounds()
@@ -1093,3 +1252,5 @@ if __name__ == "__main__":
     ww_music()
     aa_sounds()
     aa_music()
+    sf_sounds()
+    sf_music()

@@ -3,6 +3,20 @@
 Ausführliches Protokoll mit Ursachen und Entscheidungen: Claude-Projekt „Vibedeck“,
 `dokumentation/entwicklungsprotokoll.md`.
 
+## v0.13.0 – 30.11.2026
+
+- **Neues Spiel „Steinfall“** (Eintrag unter Alge Alge Alge): fallende Steine mit der Mechanik der
+  modernen Standardregeln für Fallblock-Spiele (wie in aktuellen Handheld- und Konsolenversionen) – Halten, Geisterstein, Hard und Soft Drop,
+  Drehen mit Wandsprüngen (SRS), 7er-Beutel, 5 Vorschausteine, Ablegezeit mit 15 Zügen
+- **Punkte nach Guideline:** Einzel bis Vierer, T-Spins (auch Mini), Back-to-Back, Kombos, Feld leer – alles × Level
+- **Vier Modi:** Marathon (15 Level, 150 Reihen, Startlevel wählbar), Endlos, Sprint (40 Reihen auf Zeit),
+  Ultra (2 Minuten); Rekord bzw. Bestzeit je Modus
+- **Optik im 2000er/2010er-Stil:** Steine als geschliffene Edelsteine, Schriftzug aus fallenden Steinen,
+  wogende Wellen wie in Handheld-Menüs der 2000er mit neuer Farbe je Level, Abräum-Funken, Spur beim Hard Drop,
+  graue Steine beim Spielende
+- Eigene Klänge (Glas und Glocken) und Korobeiniki als eigenes Chiptune-Arrangement
+- Hauptmenü: Einträge werden bei vielen Spielen etwas enger, damit die Liste über der Tastenzeile endet
+
 ## v0.12.0 – 30.11.2026
 
 - **Neues Spiel „Alge Alge Alge“** (fünfter Eintrag im Hauptmenü): Spielautomaten-Simulation in einer

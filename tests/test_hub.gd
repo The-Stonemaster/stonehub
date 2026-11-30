@@ -27,6 +27,9 @@ func _initialize() -> void:
 	check(items[2] == "Tractioneer", "dritter Eintrag: Tractioneer")
 	check(items[3] == "Würfelwelt", "vierter Eintrag: Würfelwelt")
 	check(items[4] == "Alge Alge Alge", "fünfter Eintrag: Alge Alge Alge")
+	check(items.has("Steinfall") and items.find("Steinfall") > 4, "Steinfall unter Alge Alge Alge")
+	var last_label: Label = main.menu_labels[-1]
+	check(last_label.position.y + last_label.size.y <= main.FOOTER_Y, "alle Einträge enden über der Tastenzeile")
 	check(items[-2] == "Optionen" and items[-1] == "Über Stonehub", "vorletzter Optionen, letzter Über Stonehub")
 	check(snd._music.playing and snd._music_name == "music_hub", "Hub-Musik läuft")
 	check(_only_screen_visible(main, "menu"), "Hauptmenü: nur das Menü sichtbar, keine Optionen-Inhalte")
