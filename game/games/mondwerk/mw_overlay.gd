@@ -26,6 +26,8 @@ func _draw() -> void:
 	_draw_rocket(w, amb)
 	if render.show_power:
 		_draw_power_areas(w)
+	if render.show_cursor and render.ghost_type != "" and not render.demolish_mode:
+		_draw_outputs(w)
 	if render.show_cursor:
 		_draw_ghost(w)
 		_draw_cursor(w)
@@ -119,11 +121,13 @@ func _draw_ghost(w: MWWorld) -> void:
 	if cells.is_empty():
 		cells = [render.cursor]
 	for cell in cells:
-		var col := Color(OK, 0.55) if render.ghost_ok else Color(BAD, 0.55)
+		var col := Color(OK, 0.7) if render.ghost_ok else Color(BAD, 0.7)
 		var c := (Vector2(cell) + Vector2(s, s) * 0.5) * T
 		draw_set_transform(c, (render.ghost_rot * PI * 0.5) if dir else 0.0, Vector2.ONE)
 		draw_texture_rect_region(MWArt.atlas, Rect2(-Vector2(s, s) * T * 0.5, Vector2(s, s) * T), Rect2(r), col)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		if dir:
+			_draw_ghost_direction(cell, s, render.ghost_rot, kind)
 	if type == "mast":
 		var c2 := (Vector2(render.cursor) + Vector2(0.5, 0.5)) * T
 		draw_arc(c2, MWDefs.POLE_LINK * T, 0, TAU, 64, Color(0.4, 0.8, 1.0, 0.4), 1.0)
@@ -140,6 +144,58 @@ func _draw_ghost(w: MWWorld) -> void:
 					nearest[b.net] = [d, b.center()]
 		for k in nearest:
 			draw_line(c2, nearest[k][1] * T, Color(0.5, 0.9, 1.0, 0.7), 1.0)
+
+
+## Ausrichtung der Vorschau: Ausgabefelder gelb markiert, großer pulsierender Pfeil von der Mitte
+## über den Rand hinaus (Band: Pfeil in Laufrichtung)
+func _draw_ghost_direction(cell: Vector2i, s: int, rot: int, kind: int) -> void:
+	var d := Vector2(MWDefs.DIRS[rot])
+	var c := (Vector2(cell) + Vector2(s, s) * 0.5) * T
+	var pulse := 0.65 + 0.35 * sin(render.drone_t * 7.0)
+	if kind != MWDefs.K_BELT:
+		var dummy := MWBuilding.new()
+		dummy.x = cell.x
+		dummy.y = cell.y
+		dummy.size = s
+		dummy.rot = rot
+		for k in s:
+			var ft := render.world._front_tile(dummy, k)
+			var fr := Rect2(Vector2(ft) * T, Vector2(T, T))
+			draw_rect(fr, Color(1.0, 0.82, 0.25, 0.28 * pulse + 0.1))
+			draw_rect(fr.grow(-0.5), Color(1.0, 0.85, 0.3, 0.9), false, 1.0)
+			_arrow(fr.get_center() - d * 4.0, d, 8.0, 2.0, 3.5, Color(1.0, 0.9, 0.4, 0.95))
+		var start := c + d * (s * T * 0.5 - T * 0.55)
+		_arrow(start, d, T * 0.95, 3.0, 6.0, Color(1.0, 0.95, 0.6, pulse))
+	else:
+		_arrow(c - d * T * 0.3, d, T * 1.15, 2.2, 5.0, Color(1.0, 0.95, 0.6, pulse))
+
+
+## Im Baumodus: kleiner Ausgabepfeil an jeder Maschine, jedem Bohrer und Sortierer im Bild
+func _draw_outputs(w: MWWorld) -> void:
+	var v := render.view.grow(T * 2.0)
+	for ch in render.visible_chunks():
+		for b in ch.others:
+			if b.kind != MWDefs.K_MACHINE and b.kind != MWDefs.K_DRILL and b.kind != MWDefs.K_SORTER:
+				continue
+			var c := b.center() * T
+			if not v.has_point(c):
+				continue
+			var d := Vector2(MWDefs.DIRS[b.rot])
+			var edge := c + d * b.size * T * 0.5
+			_arrow(edge - d * 3.0, d, 9.0, 1.6, 3.5, Color(1.0, 0.85, 0.3, 0.95))
+
+
+## Pfeil mit dunklem Rand: Schaft von start in Richtung d, Gesamtlänge len, Spitze halbe Breite head
+func _arrow(start: Vector2, d: Vector2, len: float, half_w: float, head: float, col: Color) -> void:
+	var n := Vector2(-d.y, d.x)
+	var tip := start + d * len
+	var base := tip - d * head * 1.3
+	var pts := PackedVector2Array([start + n * half_w, base + n * half_w, base + n * head, tip,
+		base - n * head, base - n * half_w, start - n * half_w])
+	var outline := pts.duplicate()
+	outline.append(pts[0])
+	draw_colored_polygon(pts, col)
+	draw_polyline(outline, Color(0.05, 0.05, 0.08, col.a * 0.9), 1.0)
 
 
 func _draw_cursor(w: MWWorld) -> void:

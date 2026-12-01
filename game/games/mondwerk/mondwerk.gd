@@ -598,7 +598,7 @@ func _title_camera(delta: float) -> void:
 	cam.position = c
 	cam.zoom = Vector2(2, 2)
 	render.set_ambient(world.sun)
-	render.refresh(_view_rect())
+	render.refresh(_view_rect(), delta)
 
 
 func _view_rect() -> Rect2:
@@ -635,7 +635,8 @@ func _play_frame(delta: float, active: bool) -> void:
 	var gt := render.ghost_type
 	render.show_power = gt != "" and (gt == "mast" or MWWorld._uses_power(_dummy(gt)))
 	render.set_ambient(world.sun)
-	render.refresh(_view_rect())
+	render.refresh(_view_rect(), delta)
+	hud.ghost_rot = rot
 	hud.refresh(cursor)
 	hud.update_bar(sel, func(t): return world.can_afford(MWDefs.cost_of(t)))
 	if info.visible:

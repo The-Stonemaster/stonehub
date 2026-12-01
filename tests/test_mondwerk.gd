@@ -634,6 +634,16 @@ func _test_scene() -> void:
 		await physics_frame
 	check(w0.tick - t0 == 10, "genau ein Takt je Physiktakt (%d in 10)" % (w0.tick - t0))
 	check(not sc.render.is_physics_interpolated() and not sc.cam.is_physics_interpolated(), "Darstellung und Kamera ohne Physik-Interpolation")
+	# v0.18.1: auf dem Deck blieben Gebäude aus einem 2D-MultiMesh mit eigenem Shader unsichtbar →
+	# die Darstellung nutzt nur normales Canvas-Zeichnen
+	var risky := 0
+	var stack: Array[Node] = [sc.render]
+	while not stack.is_empty():
+		var nd: Node = stack.pop_back()
+		if nd is MultiMeshInstance2D or (nd is CanvasItem and (nd as CanvasItem).material is ShaderMaterial):
+			risky += 1
+		stack.append_array(nd.get_children())
+	check(risky == 0, "Darstellung ohne MultiMesh und ohne eigene Shader")
 	# Bänder ziehen per Eingabe: Band wählen, A halten, Drohne bewegen
 	sc.auto_step = false
 	var cx: int = w0.core.x
@@ -657,6 +667,17 @@ func _test_scene() -> void:
 		if b == null or b.type != "band" or b.rot != 0:
 			all_east = false
 	check(all_east, "A gehalten und fliegen: Bandstrecke in Flugrichtung")
+	await process_frame
+	check(sc.render._chunks.any(func(c): return not c._list.is_empty()) or sc.render._anim_chunks.any(func(c): return not c._list.is_empty()),
+		"gebaute Bänder liegen in den Zeichenabschnitten")
+	sc.sel = sc.bar.find("bohrer")
+	sc.rot = 1
+	await process_frame
+	check(sc.hud._sel_name.text.contains("Ausgabe nach unten"), "Bauleiste nennt die Ausgaberichtung („%s“)" % sc.hud._sel_name.text)
+	sc.sel = sc.bar.find("band")
+	sc.rot = 0
+	await process_frame
+	check(sc.hud._sel_name.text.contains("läuft nach rechts"), "Bauleiste nennt die Laufrichtung des Bands")
 	# Abreißen per X
 	Input.action_press("mw_demolish")
 	await process_frame

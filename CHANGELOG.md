@@ -3,6 +3,19 @@
 Ausführliches Protokoll mit Ursachen und Entscheidungen: Claude-Projekt „Vibedeck“,
 `dokumentation/entwicklungsprotokoll.md`.
 
+## v0.18.1 – 01.12.2026
+
+- **Mondwerk: Gebäude auf dem Steam Deck wieder sichtbar.** Gebäude und Teile auf Bändern wurden über ein
+  2D-MultiMesh mit eigenem Shader gezeichnet – auf dem Deck blieb das unsichtbar (im Software-OpenGL der
+  Tests nicht). Jetzt nur noch normales Canvas-Zeichnen in Abschnitten von 12 × 12 Feldern: ruhende Gebäude
+  nur bei Änderungen, Bänder und arbeitende Maschinen mit 8 Bildern/s, Nachtleuchten als additive Ebene,
+  Abdunkeln über die Tönung statt per Shader
+- **Ausrichtung beim Platzieren deutlicher:** großer pulsierender Pfeil an der Vorschau, Ausgabefelder gelb
+  markiert (Band: Pfeil in Laufrichtung bis ins nächste Feld), im Baumodus Ausgabepfeile an allen Maschinen,
+  Bohrern und Sortierern im Bild, größerer Pfeil mit Umriss in den Gebäudegrafiken, Bauleiste nennt die
+  Richtung („Ausgabe nach unten“, „läuft nach rechts“)
+- `test_mondwerk`: 111 Prüfungen (Darstellung ohne MultiMesh und eigene Shader, Richtung in der Bauleiste)
+
 ## v0.18.0 – 01.12.2026
 
 - **Neues Spiel „Mondwerk“** (neunter Eintrag im Hauptmenü): Automatisierung am Mond-Südpol in 2D-Pixelgrafik.

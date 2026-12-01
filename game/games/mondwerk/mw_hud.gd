@@ -198,6 +198,10 @@ func set_bar(types: Array[String]) -> void:
 		_bar_slots.append(slot)
 
 
+const DIR_WORDS: Array[String] = ["nach rechts", "nach unten", "nach links", "nach oben"]
+var ghost_rot := 0
+
+
 func update_bar(sel: int, affordable: Callable) -> void:
 	if sel < 0 or sel >= _bar_types.size():
 		_bar_hl.visible = false
@@ -209,7 +213,13 @@ func update_bar(sel: int, affordable: Callable) -> void:
 		_bar_hl.position = _bar_slots[sel].position
 		var t := _bar_types[sel]
 		var d := MWDefs.def(t)
-		_sel_name.text = str(d["name"])
+		var k := int(d["kind"])
+		if k == MWDefs.K_BELT:
+			_sel_name.text = "%s  ·  läuft %s" % [d["name"], DIR_WORDS[ghost_rot]]
+		elif k == MWDefs.K_MACHINE or k == MWDefs.K_DRILL or k == MWDefs.K_SORTER:
+			_sel_name.text = "%s  ·  Ausgabe %s" % [d["name"], DIR_WORDS[ghost_rot]]
+		else:
+			_sel_name.text = str(d["name"])
 		var ok: bool = affordable.call(t)
 		_sel_cost.text = MWDefs.cost_text(d["cost"])
 		_sel_cost.add_theme_color_override("font_color", MWUi.GOLD if ok else MWUi.BAD)

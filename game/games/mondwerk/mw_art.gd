@@ -133,11 +133,16 @@ static func glow_circle(o: Vector2i, cx: float, cy: float, r: float, c: Color) -
 static func arrow(o: Vector2i, s: int) -> void:
 	var w := s * T
 	var cy := w / 2
-	for i in 4:
-		for yy in range(cy - 3 + i, cy + 3 - i):
-			px(o, w - 6 + i, yy, HAZ)
-	px(o, w - 7, cy - 4, OUT)
-	px(o, w - 7, cy + 3, OUT)
+	# Dreieck 6 tief, 12 hoch, mit dunklem Umriss – zeigt die Ausgabeseite
+	for i in 7:
+		var hh := 6 - i
+		for yy in range(cy - hh - 1, cy + hh + 1):
+			px(o, w - 8 + i, yy, OUT)
+	for i in 6:
+		var hh := 5 - i
+		for yy in range(cy - hh, cy + hh):
+			px(o, w - 8 + i, yy, HAZ)
+	px(o, w - 8, cy - 5, Color8(255, 236, 140))
 
 
 ## Statuslampe oben links (leuchtet beim Arbeiten)
