@@ -33,6 +33,10 @@ Stil:
   sc_*            Steinclicker – Klopfen auf Stein (dumpfer Schlag + Splitter-Klick), Kaufen (Holzschlag + Marimba),
                   Upgrade, Goldstein (Funkeln, Glocken), Erfolg, neues Zeitalter (Grollen + Glocken); Menüs als Kieselklacken
   music_steinclicker  entspannte Lithophon-Lounge (Marimba, weiche Flächen, Bass, leiser Shaker), nahtlose Schleife
+  jp_*            Jumpocalypse – Sprung, Landung, Draufspringen, Treffer, Husten im Nebel, Absturz, Kronkorken,
+                  Kisten, Raketenrucksack, Bröckeln, Ranken, Knarzen, Krähe, Warnung, Trümmer, Böe, Stromausfall,
+                  Donner, Höhenmarke, neue Figur; Menüs als rostige Metall-Blips
+  music_jumpocalypse  treibende Chiptune-Schleife in a-Moll (Rechteck-Melodie mit Echo, Achtel-Bass, Rausch-Schlagzeug)
 """
 import math
 import random
@@ -1918,6 +1922,172 @@ def sc_music():
     save("music_steinclicker", track, peak=0.55)
 
 
+# --- Jumpocalypse ----------------------------------------------------------------------------
+jprng = random.Random(6660)  # eigener Zufall, damit alle übrigen Klänge bitgleich bleiben
+
+
+def jnz(dur, vol=0.4, decay=0.05, lp=1.0, attack=0.0005):
+    n = int(dur * RATE)
+    out = []
+    last = 0.0
+    for i in range(n):
+        t = i / RATE
+        last += (jprng.uniform(-1, 1) - last) * lp
+        out.append(last * min(1.0, t / attack) * math.exp(-t / decay) * vol)
+    return out
+
+
+def jcrush(data, steps=10):
+    """Grobe Auflösung – klingt nach altem, verbeultem Lautsprecher."""
+    return [round(v * steps) / steps for v in data]
+
+
+def jp_sounds():
+    # Menüs: rostige Metall-Blips
+    save("jp_menu_move", mix(tone(0.04, 740, kind="square", duty=0.25, vol=0.16, decay=0.012),
+                             jnz(0.02, vol=0.05, decay=0.004, lp=0.7)))
+    save("jp_menu_accept", concat(tone(0.05, midi(69), kind="square", duty=0.25, vol=0.2, decay=0.02),
+                                  tone(0.12, midi(76), kind="square", duty=0.25, vol=0.2, decay=0.05)))
+    save("jp_menu_back", concat(tone(0.05, midi(72), kind="square", duty=0.25, vol=0.2, decay=0.02),
+                                tone(0.1, midi(64), kind="square", duty=0.25, vol=0.2, decay=0.04)))
+    save("jp_locked", concat(tone(0.08, 180, kind="square", vol=0.2, decay=0.03), silence(0.02),
+                             tone(0.1, 150, kind="square", vol=0.2, decay=0.04)))
+    # Bewegung
+    save("jp_jump", tone(0.12, 300, 700, kind="square", duty=0.25, vol=0.2, curve=0.55))
+    save("jp_double", tone(0.13, 560, 1180, kind="square", duty=0.125, vol=0.18, curve=0.5, vibrato=0.04, vib_rate=35))
+    save("jp_land", mix(jnz(0.07, vol=0.3, decay=0.018, lp=0.15), tone(0.06, 110, 70, kind="triangle", vol=0.3, decay=0.02)))
+    save("jp_stomp", mix(tone(0.16, 420, 120, kind="square", duty=0.5, vol=0.22, curve=0.7),
+                         jnz(0.08, vol=0.3, decay=0.02, lp=0.35), tone(0.12, 900, 1400, kind="square", duty=0.25, vol=0.08)))
+    save("jp_spring", tone(0.4, 160, 900, kind="square", duty=0.5, vol=0.2, curve=0.7, vibrato=0.1, vib_rate=16))
+    # Schaden
+    save("jp_hurt", mix(tone(0.3, 520, 160, kind="saw", vol=0.2, curve=0.6), jnz(0.12, vol=0.25, decay=0.04, lp=0.4),
+                        tone(0.3, 260, 80, kind="square", vol=0.12, curve=0.6)))
+    save("jp_fog", mix(jnz(0.45, vol=0.35, decay=0.18, lp=0.08), tone(0.35, 300, 180, kind="triangle", vol=0.18, decay=0.15),
+                       concat(silence(0.12), jnz(0.18, vol=0.2, decay=0.05, lp=0.2))))   # Husten im Nebel
+    save("jp_fall", concat(tone(0.55, 900, 120, kind="square", duty=0.5, vol=0.18, curve=0.5), jnz(0.15, vol=0.3, decay=0.05, lp=0.2)))
+    save("jp_respawn", concat(*[tone(0.05, midi(n), kind="triangle", vol=0.3) for n in (64, 67, 71)],
+                              tone(0.18, midi(76), kind="triangle", vol=0.3, decay=0.08)))
+    save("jp_shield", mix(tone(0.4, 1400, kind="triangle", vol=0.22, decay=0.12), tone(0.4, 2100, kind="sine", vol=0.1, decay=0.08),
+                          jnz(0.05, vol=0.25, decay=0.01, lp=0.9)))
+    save("jp_death", concat(*[tone(0.11, midi(n), kind="square", duty=0.5, vol=0.2, decay=0.06) for n in (64, 60, 57, 52)],
+                            tone(0.5, midi(45), kind="square", duty=0.5, vol=0.2, decay=0.25)))
+    # Gegenstände
+    save("jp_cap", concat(tone(0.04, midi(86), kind="square", duty=0.25, vol=0.16), tone(0.1, midi(93), kind="square", duty=0.25, vol=0.16, decay=0.04)))
+    save("jp_item", concat(*[tone(0.05, midi(n), kind="square", duty=0.25, vol=0.18) for n in (72, 76, 79, 84, 88)],
+                           tone(0.2, midi(91), kind="square", duty=0.25, vol=0.18, decay=0.08)))
+    save("jp_rocket", mix(jnz(2.6, vol=0.35, decay=1.6, lp=0.3, attack=0.05), tone(2.6, 90, 160, kind="saw", vol=0.12, decay=1.5),
+                          tone(0.3, 300, 900, kind="square", duty=0.25, vol=0.15, curve=0.5)))
+    save("jp_crate", mix(jnz(0.08, vol=0.3, decay=0.02, lp=0.3), tone(0.1, 220, 160, kind="triangle", vol=0.35, decay=0.03),
+                         concat(silence(0.06), tone(0.06, midi(84), kind="square", duty=0.25, vol=0.15), tone(0.12, midi(91), kind="square", duty=0.25, vol=0.15, decay=0.05))))
+    save("jp_bump", mix(tone(0.08, 180, 140, kind="triangle", vol=0.4, decay=0.025), jnz(0.04, vol=0.2, decay=0.01, lp=0.3)))
+    # Plattformen
+    save("jp_crack", jcrush(mix(jnz(0.25, vol=0.4, decay=0.06, lp=0.5), jnz(0.25, vol=0.3, decay=0.03, lp=0.9),
+                                concat(silence(0.1), jnz(0.12, vol=0.3, decay=0.03, lp=0.6)))))
+    save("jp_crumble", jcrush(mix(jnz(0.7, vol=0.5, decay=0.25, lp=0.12), tone(0.5, 90, 50, kind="triangle", vol=0.3, decay=0.2))))
+    save("jp_vine", mix(jnz(0.35, vol=0.25, decay=0.12, lp=0.6, attack=0.04), tone(0.3, 500, 260, kind="sine", vol=0.08, decay=0.1)))
+    creak = []
+    for i in range(int(0.35 * RATE)):
+        t = i / RATE
+        f = 180 + 40 * math.sin(t * 23)
+        creak.append((1.0 if (t * f) % 1.0 < 0.3 else -0.4) * math.exp(-t / 0.18) * min(1, t / 0.02) * 0.18)
+    save("jp_creak", creak)
+    # Gegner und Ereignisse
+    caw = []
+    for k in range(2):
+        seg = []
+        for i in range(int(0.16 * RATE)):
+            t = i / RATE
+            f = 820 - 300 * t / 0.16
+            seg.append(osc("saw", t * f) * 0.25 * math.sin(math.pi * t / 0.16) + jprng.uniform(-1, 1) * 0.08)
+        caw.extend(seg)
+        caw.extend(silence(0.06))
+    save("jp_caw", caw)
+    save("jp_warn", concat(tone(0.08, 990, kind="square", duty=0.5, vol=0.16), silence(0.04), tone(0.08, 990, kind="square", duty=0.5, vol=0.16)))
+    save("jp_debris", mix(jnz(0.5, vol=0.35, decay=0.2, lp=0.25, attack=0.08), tone(0.5, 600, 200, kind="sine", vol=0.1, decay=0.3)))
+    wind = []
+    y = 0.0
+    for i in range(int(2.0 * RATE)):
+        t = i / RATE
+        lp = 0.04 + 0.06 * math.sin(math.pi * t / 2.0)
+        y += (jprng.uniform(-1, 1) - y) * lp
+        wind.append(y * math.sin(math.pi * t / 2.0) * 1.4)
+    save("jp_gust", wind)
+    save("jp_blackout", concat(tone(0.7, 220, 40, kind="saw", vol=0.25, curve=0.6), silence(0.05), jnz(0.08, vol=0.3, decay=0.02, lp=0.9)))
+    rumble = []
+    y = 0.0
+    for i in range(int(1.6 * RATE)):
+        t = i / RATE
+        y += (jprng.uniform(-1, 1) - y) * 0.05
+        rumble.append(y * math.exp(-t / 0.6) * 1.4)
+    save("jp_thunder", mix(jnz(0.1, vol=0.5, decay=0.03, lp=0.9), rumble), peak=0.85)
+    # Fortschritt
+    lead = notes([69, 72, 76, 81, 0, 79, 81], 0.09, duty=0.25, vol=0.22, gap=0.01) + tone(0.4, midi(84), kind="square", duty=0.25, vol=0.22, decay=0.2)
+    bass = notes([45, 0, 48, 0, 52, 0, 55], 0.09, kind="triangle", vol=0.35) + tone(0.4, midi(57), kind="triangle", vol=0.35, decay=0.25)
+    save("jp_milestone", mix(lead, bass))
+    save("jp_unlock", mix(concat(*[tone(0.07, midi(n), kind="square", duty=0.125, vol=0.18) for n in (72, 76, 79, 84, 79, 84, 88)],
+                                 tone(0.5, midi(91), kind="square", duty=0.125, vol=0.18, decay=0.25)),
+                          concat(silence(0.49), tone(0.5, midi(55), kind="triangle", vol=0.35, decay=0.3))))
+    save("jp_record", concat(*[tone(0.05, midi(n), kind="square", duty=0.125, vol=0.18) for n in (81, 84, 88, 93, 88, 93, 96)],
+                             tone(0.35, midi(100), kind="square", duty=0.125, vol=0.18, decay=0.14)))
+
+
+def jp_music():
+    """Treibende Chiptune-Schleife in a-Moll (150 BPM, 16 Takte, ca. 25,6 s, nahtlos): Am – F – C – G,
+    Rechteck-Melodie mit Echo, pulsierender Dreieck-Bass in Achteln, Arpeggio, verrauschtes Schlagzeug."""
+    bpm = 150
+    eighth = 60 / bpm / 2
+    bars = 16
+    total = int(bars * 8 * eighth * RATE)
+    track = [0.0] * total
+
+    def put(samples, at, vol=1.0):
+        s0 = int(at * RATE)
+        for i, v in enumerate(samples):
+            track[(s0 + i) % total] += v * vol
+
+    roots = [45, 41, 48, 43] * 4
+    chords = {45: (57, 60, 64), 41: (53, 57, 60), 48: (55, 60, 64), 43: (55, 59, 62)}
+    for b, root in enumerate(roots):
+        at = b * 8 * eighth
+        for k in range(8):
+            n = root - 12 + (12 if k % 2 else 0)
+            put(tone(eighth * 0.9, midi(n), kind="triangle", vol=0.3, decay=0.18), at + k * eighth)
+        ch = chords[root]
+        for k in range(8):
+            if b >= 4:
+                put(tone(eighth * 0.6, midi(ch[k % 3] + 12), kind="square", duty=0.125, vol=0.04, decay=0.05), at + k * eighth)
+        for k in range(8):
+            t = at + k * eighth
+            if k in (0, 3, 4):
+                put(tone(0.12, 150, 42, kind="sine", vol=0.55, decay=0.05, curve=0.4), t)
+            if k in (2, 6):
+                put(jcrush(jnz(0.15, vol=0.28, decay=0.05, lp=0.55), 8), t)
+            put(jnz(0.03, vol=0.07 if k % 2 else 0.1, decay=0.008, lp=1.0), t)
+    # Melodie ab Takt 5 (A-Teil), ab Takt 13 höher
+    mel = [
+        (0, 76, 2), (2, 74, 1), (3, 72, 1), (4, 74, 2), (6, 72, 1), (7, 69, 1),
+        (8, 72, 3), (11, 69, 1), (12, 67, 2), (14, 64, 2),
+        (16, 67, 2), (18, 69, 1), (19, 72, 1), (20, 74, 2), (22, 76, 2),
+        (24, 74, 3), (27, 71, 1), (28, 67, 4),
+        (32, 76, 2), (34, 79, 1), (35, 81, 1), (36, 79, 2), (38, 76, 2),
+        (40, 77, 3), (43, 76, 1), (44, 72, 2), (46, 69, 2),
+        (48, 72, 2), (50, 76, 1), (51, 79, 1), (52, 84, 2), (54, 83, 2),
+        (56, 81, 4), (60, 79, 2), (62, 76, 2),
+        (64, 81, 2), (66, 84, 1), (67, 83, 1), (68, 81, 2), (70, 79, 2),
+        (72, 77, 3), (75, 79, 1), (76, 81, 4),
+        (80, 84, 2), (82, 83, 2), (84, 79, 2), (86, 76, 2),
+        (88, 74, 3), (91, 76, 1), (92, 69, 4),
+    ]
+    start = 4 * 8 * eighth
+    for pos, n, d in mel:
+        t = start + pos * eighth
+        snd = tone(d * eighth * 0.95, midi(n), kind="square", duty=0.25, vol=0.13, decay=0.2 + 0.08 * d,
+                   vibrato=0.005 if d > 2 else 0.0, vib_rate=6)
+        put(snd, t)
+        put(snd, t + eighth * 1.5, 0.3)   # Echo
+    save("music_jumpocalypse", track, peak=0.8)
+
+
 if __name__ == "__main__":
     print(f"-> {OUT}")
     hub_sounds()
@@ -1943,3 +2113,5 @@ if __name__ == "__main__":
     mw_music()
     sc_sounds()
     sc_music()
+    jp_sounds()
+    jp_music()

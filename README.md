@@ -9,8 +9,8 @@ Die Spezifikationen liegen im Claude-Projekt „Vibedeck“:
 `spezifikation/tractioneer.md` (Spiel Tractioneer), `spezifikation/wuerfelwelt.md` (Spiel Würfelwelt),
 `spezifikation/alge-alge-alge.md` (Spiel Alge Alge Alge), `spezifikation/steinfall.md` (Spiel Steinfall)
 `spezifikation/poly-evolve.md` (Spiel Poly-evolve),
-`spezifikation/cs-no.md` (Spiel CS:NO), `spezifikation/mondwerk.md` (Spiel Mondwerk) und
-`spezifikation/steinclicker.md` (Spiel Steinclicker).
+`spezifikation/cs-no.md` (Spiel CS:NO), `spezifikation/mondwerk.md` (Spiel Mondwerk),
+`spezifikation/steinclicker.md` (Spiel Steinclicker) und `spezifikation/jumpocalypse.md` (Spiel Jumpocalypse).
 
 ## Spiele
 
@@ -26,6 +26,7 @@ Die Spezifikationen liegen im Claude-Projekt „Vibedeck“:
 | CS:NO | `game/games/csno/` | Taktischer Low-Poly-Teamshooter (3D): 3 gegen 3 mit Bots, Bombe legen/entschärfen, Kaufmenü mit 26 Waffen in 6 Klassen, Zielen mit jeder Waffe, Granaten, Schwierigkeit und Zielhilfe einstellbar |
 | Mondwerk | `game/games/mondwerk/` | Automatisierung am Mond-Südpol (2D-Pixelgrafik): Regolith, Ilmenit und Wassereis fördern, Förderbänder, Sortierer, Solar und Akkus für die Mondnacht, Elektrolyse, Wasserstoff-Reduktion, Treibstoff für die Rückkehrrakete; 8 Missionen, danach endlos |
 | Steinclicker | `game/games/steinclicker/` | Klickspiel im Stil klassischer Idle-Spiele (2D, glänzend gezeichnet): auf einen Stein klopfen (A oder Touchscreen), 16 Gebäude vom Meißel bis zum Urknall-Labor, 153 Upgrades, Goldsteine mit Effekten, 118 Erfolge, neues Zeitalter gegen Urgestein mit Erbe; drei Spielstände, Offline-Ertrag |
+| Jumpocalypse | `game/games/jumpocalypse/` | Endloser Kletter-Plattformer (2D-Pixelgrafik) an überwucherten Wolkenkratzern einer verlassenen Großstadt: Sprung mit Schwung, 3 Herzen, steigender Giftnebel, Mutanten und Krähen, tückische Plattformen, Böen, Trümmerregen, Stromausfall; Versorgungskisten mit Gegenständen; sechs Figuren, freigeschaltet über die Höhe |
 
 ## Aufbau
 
@@ -52,6 +53,7 @@ Die Spezifikationen liegen im Claude-Projekt „Vibedeck“:
 | `tests/test_csno.gd` | Tests für CS:NO (Waffenwerte und -klassen, Zielen mit Zoom, Karte, Bewegung, Treffer, Granaten, Bombe, Wirtschaft, Seitenwechsel, Bots und Schwierigkeit, Zielhilfe, Ablauf, Rechenzeit) |
 | `tests/test_mondwerk.gd` | Tests für Mondwerk (Daten, Karte, Bauregeln, Bänder, Kreuzung/Verteiler/Sortierer, Maschinen, Strom und Mondnacht, Missionen, Rakete, Spielstände, Ablauf; Bot spielt bis zum Raketenstart und misst die Rechenzeit) |
 | `tests/test_steinclicker.gd` | Tests für Steinclicker (Daten, Zahlenformat, Preise, Produktion, Upgrades, Goldsteine, Erfolge, Urgestein, Offline-Ertrag, Spielstände, Ablauf mit A-Tasten und Touchscreen; Bot spielt zwei Stunden und misst die Rechenzeit) |
+| `tests/test_jumpocalypse.gd` | Tests für Jumpocalypse (Sprungwerte, Weltgenerator mit erreichbarem Hauptweg, Plattformarten, Gegner, Herzen und Absturz, Nebel, Gegenstände, Figuren, Ereignisse, Punkte, Ablauf mit Tastendrücken; Kletter-Bot prüft die Schaffbarkeit und misst die Rechenzeit) |
 | `CHANGELOG.md` | Änderungen je Version |
 | `VERSION` | Version von Stonehub (Release-Tag `v<VERSION>`) |
 | `starter/VERSION` | Version des Starters |
@@ -70,6 +72,7 @@ $GODOT --headless --path game --script ../tests/test_alge.gd
 $GODOT --headless --path game --script ../tests/test_csno.gd
 $GODOT --headless --path game --script ../tests/test_mondwerk.gd
 $GODOT --headless --path game --script ../tests/test_steinclicker.gd
+$GODOT --headless --path game --script ../tests/test_jumpocalypse.gd
 ```
 
 `--fixed-fps 90` bei Tractioneer: Die Fahrphysik läuft über die Physik-Engine – so gibt es einen

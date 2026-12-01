@@ -3,6 +3,29 @@
 Ausführliches Protokoll mit Ursachen und Entscheidungen: Claude-Projekt „Vibedeck“,
 `dokumentation/entwicklungsprotokoll.md`.
 
+## v0.20.0 – 02.12.2026
+
+- **Neues Spiel „Jumpocalypse“** (elfter Eintrag im Hauptmenü): endloser Kletter-Plattformer in Pixelgrafik –
+  an den Fassaden überwucherter Wolkenkratzer einer verlassenen Großstadt immer weiter nach oben
+- **Sprung mit Schwung:** A springt, gehalten höher; mit Anlauf (X, RB oder RT halten) noch höher.
+  Plattformen sind von unten durchspringbar, Runter + A lässt durchfallen. Die Kamera fährt nur nach oben
+- **3 Herzen:** Gegner, Dornen, Trümmer und Giftnebel kosten ein Herz; ein Absturz unter den Bildrand kostet
+  ein Herz, danach geht es auf einer sicheren Plattform im Bild weiter
+- **Erschwernisse:** steigender Giftnebel (wird mit der Höhe schneller), Mutanten (draufspringen; mehrere ohne
+  Landung zählen mehr), Dornenranken, herabstoßende Krähen; Bröckelbalkone, sinkende Rostgerüste, Kranhaken,
+  Lastenkörbe und einziehende Rankenbrücken; ab 120 m Trümmerregen mit Warnung, ab 200 m Sturmböen, ab 500 m
+  Stromausfall mit Lichtkreis und Blitzen
+- **Gegenstände:** Kronkorken, Versorgungskisten (von unten anstoßen) mit Konservendose (Herz), Sprungstiefeln,
+  Raketenrucksack, Gasmaske und Mülltonnendeckel (Schild); Matratzen schleudern hoch
+- **Sechs Figuren**, freigeschaltet über die erreichte Höhe: Kim, Rocco (150 m, 4 Herzen), Mila (300 m, schnell,
+  2 Herzen), Bruno (500 m, Hund mit Doppelsprung), Ada (750 m, Botanikerin), R-7 (1000 m, gleitet, Magnet)
+- Sechs Zonen von der Straßenschlucht bis über die Wolken mit eigenem Himmel; Höhenschilder alle 50 m,
+  500 Punkte je 100 m; Rekorde je Figur und Statistik werden gespeichert
+- Titelbild mit Vorführung (ein Bot klettert im Hintergrund), Figurenwahl, Steuerung, Pause, Ergebnis;
+  33 eigene Klänge und eine treibende Chiptune-Musik (alle übrigen Klänge bitgleich)
+- Pixelschrift um „<“ und „>“ ergänzt
+- `test_jumpocalypse`: 124 Prüfungen inkl. Kletter-Bot in vier Welten; `test_hub` prüft Jumpocalypse unter Steinclicker
+
 ## v0.19.0 – 01.12.2026
 
 - **Neues Spiel „Steinclicker“** (zehnter Eintrag im Hauptmenü): Klickspiel im Stil klassischer Idle-Spiele.
