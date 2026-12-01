@@ -27,6 +27,9 @@ Stil:
   cs_*            CS:NO – Schüsse je Waffe, Mechanik, Schritte, Granaten, Treffer (Helm-„Dink“), Bombe,
                   Rundenklänge, Menüklicks knackig
   music_csno      treibende Synthesizer-Schleife für Start- und Pausenmenü
+  mw_*            Mondwerk – Bauen (Servo + Klonk), Abreißen, Drehen, Fehler, Missions-Funkton (Quindar-Piepser
+                  wie im Apollo-Sprechfunk) mit Glocken, Countdown, Raketenstart, Mondnacht/Morgen; Menüs sphärisch
+  music_mondwerk  weite, ruhige Weltraum-Schleife (Flächen, Echo-Arpeggio, Sonar, Melodie), läuft im Spiel
 """
 import math
 import random
@@ -1643,6 +1646,152 @@ def brass_lead(freq, dur, vol):
         out.append(y * env * vol)
     return out
 
+
+# --- Mondwerk --------------------------------------------------------------------------------
+mrng = random.Random(1969)  # eigener Zufall, damit alle übrigen Klänge bitgleich bleiben
+
+
+def mnoise(dur, vol=0.4, decay=0.05, lp=1.0, attack=0.001):
+    n = int(dur * RATE)
+    out = []
+    last = 0.0
+    for i in range(n):
+        t = i / RATE
+        last += (mrng.uniform(-1, 1) - last) * lp
+        out.append(last * min(1.0, t / attack) * math.exp(-t / decay) * vol)
+    return out
+
+
+def mpad(dur, freq, vol, att=1.4, rel=1.8, detune=1.005, wob_rate=0.2):
+    """Weiche Fläche mit langsamem Schweben (Sinus + gefilterte Säge)."""
+    n = int(dur * RATE)
+    out = []
+    ph1 = ph2 = 0.0
+    y = 0.0
+    for i in range(n):
+        t = i / RATE
+        ph1 += freq / RATE
+        ph2 += freq * detune / RATE
+        saw = 2.0 * (ph2 % 1.0) - 1.0
+        y += (saw - y) * 0.06
+        env = min(1.0, t / att) * min(1.0, max(0.0, dur - t) / rel)
+        wob = 1.0 + 0.12 * math.sin(2 * math.pi * wob_rate * t)
+        out.append((osc("sine", ph1) * 0.7 + y * 0.5) * env * vol * wob)
+    return out
+
+
+def quindar(f, dur=0.25, vol=0.22):
+    """Funk-Piepton wie im Apollo-Sprechfunk (Einleitung 2525 Hz, Ende 2475 Hz)."""
+    return tone(dur, f, kind="sine", vol=vol, attack=0.004, decay=None)
+
+
+def mw_sounds():
+    # Menüs: sphärische, runde Töne
+    save("mw_menu_move", mix(tone(0.07, 1046, kind="sine", vol=0.2, decay=0.03),
+                             tone(0.07, 1568, kind="sine", vol=0.06, decay=0.02)))
+    save("mw_menu_accept", concat(tone(0.06, midi(81), kind="sine", vol=0.22, decay=0.04),
+                                  mix(tone(0.22, midi(88), kind="sine", vol=0.22, decay=0.09),
+                                      tone(0.22, midi(93), kind="sine", vol=0.07, decay=0.06))))
+    save("mw_menu_back", concat(tone(0.06, midi(84), kind="sine", vol=0.2, decay=0.04),
+                                tone(0.16, midi(76), kind="sine", vol=0.2, decay=0.07)))
+    # Bauen: kurzes Servo-Surren, dann ein satter Klonk
+    servo = tone(0.08, 600, 1100, kind="square", duty=0.3, vol=0.05, decay=0.05, curve=0.6)
+    clonk = mix(tone(0.16, 190, 85, kind="sine", vol=0.55, decay=0.05, curve=0.5),
+                mnoise(0.08, vol=0.28, decay=0.02, lp=0.3),
+                tone(0.12, 1300, kind="triangle", vol=0.06, decay=0.03))
+    save("mw_build", concat(servo, clonk))
+    save("mw_demolish", mix(tone(0.22, 900, 220, kind="square", duty=0.25, vol=0.07, decay=0.12, curve=0.7),
+                            mnoise(0.25, vol=0.35, decay=0.07, lp=0.4),
+                            concat(silence(0.08), tone(0.1, 140, 70, kind="sine", vol=0.4, decay=0.04))))
+    save("mw_rotate", concat(tone(0.03, 1800, kind="square", duty=0.2, vol=0.08, decay=0.01),
+                             silence(0.03), tone(0.04, 1300, kind="square", duty=0.2, vol=0.08, decay=0.012)))
+    save("mw_error", concat(tone(0.09, 196, kind="square", duty=0.4, vol=0.12, decay=0.06), silence(0.04),
+                            tone(0.12, 165, kind="square", duty=0.4, vol=0.12, decay=0.07)))
+    # Mission erfüllt: Funk-Piepser, dann aufsteigende Glocken
+    bells = []
+    for k, n in enumerate((72, 76, 79, 84, 88)):
+        b = mix(tone(1.2, midi(n), kind="sine", vol=0.16, attack=0.003, decay=0.45),
+                tone(1.2, midi(n) * 2.0, kind="sine", vol=0.04, attack=0.003, decay=0.2))
+        bells.append((b, 0.42 + k * 0.11))
+    save("mw_mission", mix(quindar(2525.0), *[b for b, _ in bells],
+                           offsets=[0.0] + [o for _, o in bells]))
+    # Countdown: Funk-Piepser und tiefes Grollen, das anschwillt
+    rumble = []
+    y = 0.0
+    n = int(1.8 * RATE)
+    for i in range(n):
+        t = i / RATE
+        y += (mrng.uniform(-1, 1) - y) * 0.02
+        rumble.append(y * min(1.0, t / 1.4) * 0.9)
+    save("mw_countdown", mix(quindar(2525.0, 0.2), quindar(2475.0, 0.2), rumble, offsets=[0.0, 0.35, 0.3]))
+    # Start: lautes Fauchen mit Knistern, langsam abklingend
+    roar = []
+    y1 = y2 = 0.0
+    n = int(4.5 * RATE)
+    for i in range(n):
+        t = i / RATE
+        w = mrng.uniform(-1, 1)
+        y1 += (w - y1) * 0.08
+        y2 += (w - y2) * 0.015
+        crack = mrng.uniform(-1, 1) * 0.6 if mrng.random() < 0.002 + 0.01 * math.exp(-t) else 0.0
+        env = min(1.0, t / 0.35) * math.exp(-max(0.0, t - 1.2) / 1.4)
+        roar.append((y1 * 0.5 + y2 * 1.6 + crack) * env)
+    save("mw_launch", roar, peak=0.85)
+    # Mondnacht: absinkende Fläche · Morgen: aufsteigende Glöckchen
+    save("mw_night", mix(mpad(1.8, midi(52), 0.12, att=0.3, rel=1.2),
+                         tone(1.6, midi(64), midi(57), kind="sine", vol=0.08, attack=0.2, decay=0.8)))
+    save("mw_day", concat(*[tone(0.18, midi(n), kind="sine", vol=0.13, attack=0.01, decay=0.12) for n in (67, 71, 74)],
+                          tone(0.6, midi(79), kind="sine", vol=0.14, attack=0.01, decay=0.3)))
+
+
+def mw_music():
+    """Weite, ruhige Weltraum-Schleife (66 BPM, 16 Takte, ca. 58 s), nahtlos: Ausklänge werden an den
+    Anfang gefaltet. Em(add9) – Cmaj7 – Gmaj7 – D(sus2), zweite Hälfte mit Melodie; dazu leise
+    Sonar-Pings und ein weicher Bass – kein Schlagzeug, damit sie im Spiel nicht nervt."""
+    bpm = 66
+    beat = 60.0 / bpm
+    bars = 16
+    total = int(bars * 4 * beat * RATE)
+    track = [0.0] * total
+
+    def put(sound, at, vol=1.0):
+        s0 = int(at * RATE)
+        for i, v in enumerate(sound):
+            track[(s0 + i) % total] += v * vol
+
+    chords = [(40, [52, 59, 66, 67]), (36, [52, 55, 59, 64]), (43, [55, 59, 62, 66]), (38, [50, 57, 62, 64])] * 4
+    bar_len = 4 * beat
+    arps = [[0, 2, 1, 3, 2, 1], [3, 1, 2, 0, 2, 3]]
+    for b, (root, ch) in enumerate(chords):
+        at = b * bar_len
+        for k, n in enumerate(ch[:3]):
+            put(mpad(bar_len + 2.0, midi(n), 0.05, wob_rate=0.15 + k * 0.04), at)
+        put(tone(bar_len * 0.9, midi(root - 12), kind="sine", vol=0.26, attack=0.3, decay=2.2), at)
+        put(tone(beat * 1.2, midi(root), kind="triangle", vol=0.07, attack=0.05, decay=0.6), at + 2.5 * beat)
+        pat = arps[(b // 4) % 2]
+        for k, idx in enumerate(pat):
+            t0 = at + k * beat * 2.0 / 3.0
+            note = ch[idx] + 12
+            blip = mix(tone(1.4, midi(note), kind="sine", vol=0.08, attack=0.004, decay=0.4),
+                       tone(1.4, midi(note) * 3.0, kind="sine", vol=0.012, attack=0.004, decay=0.15))
+            put(blip, t0)
+            put(blip, t0 + beat, 0.38)
+            put(blip, t0 + beat * 2.0, 0.15)
+        if b % 4 == 1:
+            ping = mix(tone(2.5, 1318.5, kind="sine", vol=0.05, attack=0.002, decay=0.9),
+                       tone(2.5, 1975.5, kind="sine", vol=0.015, attack=0.002, decay=0.5))
+            put(ping, at + 1.5 * beat)
+            put(ping, at + 3.0 * beat, 0.3)
+    # Melodie in der zweiten Hälfte (Takte 9–16)
+    mel = [(0, 71, 3), (3, 69, 1), (4, 67, 4), (8, 66, 2), (10, 67, 2), (12, 69, 4),
+           (16, 71, 3), (19, 74, 1), (20, 76, 4), (24, 74, 2), (26, 71, 2), (28, 69, 4)]
+    for pos, n, d in mel:
+        put(tone(d * beat * 0.95, midi(n), kind="triangle", vol=0.07, attack=0.08, decay=d * beat * 0.6,
+                 vibrato=0.004, vib_rate=4.5), (32 + pos) * beat)
+        put(tone(d * beat * 0.95, midi(n), kind="triangle", vol=0.025, attack=0.08, decay=d * beat * 0.6,
+                 vibrato=0.004, vib_rate=4.5), (32 + pos) * beat + beat * 0.75)
+    save("music_mondwerk", track, peak=0.55)
+
 if __name__ == "__main__":
     print(f"-> {OUT}")
     hub_sounds()
@@ -1664,3 +1813,5 @@ if __name__ == "__main__":
     pe_music()
     cs_sounds()
     cs_music()
+    mw_sounds()
+    mw_music()

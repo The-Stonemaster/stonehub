@@ -30,6 +30,8 @@ func _initialize() -> void:
 	check(items.has("Steinfall") and items.find("Steinfall") > 4, "Steinfall unter Alge Alge Alge")
 	check(items.has("Poly-evolve") and items.find("Poly-evolve") > items.find("Steinfall"), "Poly-evolve unter Steinfall")
 	check(items.has("CS:NO") and items.find("CS:NO") > items.find("Poly-evolve"), "CS:NO unter Poly-evolve")
+	check(items.has("Mondwerk") and items.find("Mondwerk") > items.find("CS:NO"), "Mondwerk unter CS:NO")
+	check(ResourceLoader.exists("res://games/mondwerk/mondwerk.tscn") and main.games.any(func(g): return g["scene"] == "res://games/mondwerk/mondwerk.tscn"), "Mondwerk-Szene vorhanden")
 	check(ResourceLoader.exists("res://games/csno/csno.tscn") and main.games.any(func(g): return g["scene"] == "res://games/csno/csno.tscn"), "CS:NO-Szene vorhanden")
 	check(items[-2] == "Optionen" and items[-1] == "Über Stonehub", "vorletzter Optionen, letzter Über Stonehub")
 	_check_menu_list(main, "Hauptmenü")

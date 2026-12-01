@@ -8,8 +8,8 @@ Die Spezifikationen liegen im Claude-Projekt „Vibedeck“:
 `spezifikation/bodenlos.md` (Spiel Bodenlos), `spezifikation/galactic-crystal.md` (Spiel Galactic Crystal),
 `spezifikation/tractioneer.md` (Spiel Tractioneer), `spezifikation/wuerfelwelt.md` (Spiel Würfelwelt),
 `spezifikation/alge-alge-alge.md` (Spiel Alge Alge Alge), `spezifikation/steinfall.md` (Spiel Steinfall)
-`spezifikation/poly-evolve.md` (Spiel Poly-evolve) und
-`spezifikation/cs-no.md` (Spiel CS:NO).
+`spezifikation/poly-evolve.md` (Spiel Poly-evolve),
+`spezifikation/cs-no.md` (Spiel CS:NO) und `spezifikation/mondwerk.md` (Spiel Mondwerk).
 
 ## Spiele
 
@@ -23,6 +23,7 @@ Die Spezifikationen liegen im Claude-Projekt „Vibedeck“:
 | Steinfall | `game/games/steinfall/` | Fallende Edelsteine (2D) mit den Standardregeln moderner Fallblock-Spiele: Halten, Geisterstein, SRS, T-Spins; Marathon, Endlos, Sprint, Ultra |
 | Poly-evolve | `game/games/polyevolve/` | Panzer-Arena im Stil bekannter Browser-Arenaspiele (2D), offline mit 35 Bots: kompletter Panzerbaum bis Level 45, Formen, Nest, Bosse; FFA, 2/4 Teams, Domination, Mothership, Maze, Sandbox |
 | CS:NO | `game/games/csno/` | Taktischer Low-Poly-Teamshooter (3D): 3 gegen 3 mit Bots, Bombe legen/entschärfen, Kaufmenü mit 26 Waffen in 6 Klassen, Zielen mit jeder Waffe, Granaten, Schwierigkeit und Zielhilfe einstellbar |
+| Mondwerk | `game/games/mondwerk/` | Automatisierung am Mond-Südpol (2D-Pixelgrafik): Regolith, Ilmenit und Wassereis fördern, Förderbänder, Sortierer, Solar und Akkus für die Mondnacht, Elektrolyse, Wasserstoff-Reduktion, Treibstoff für die Rückkehrrakete; 8 Missionen, danach endlos |
 
 ## Aufbau
 
@@ -47,6 +48,7 @@ Die Spezifikationen liegen im Claude-Projekt „Vibedeck“:
 | `tests/test_steinfall.gd` | Tests für Steinfall (Steine und SRS, 7er-Beutel, T-Spins, Ablegezeit, Punkte, Modi, DAS/ARR, Bot-Dauerlauf, Ablauf, Klänge) |
 | `tests/test_polyevolve.gd` | Tests für Poly-evolve (Panzerbaum, Level, Werte, Kampfregeln, alle Waffen, alle Modi, Bots und Rechenzeit, Ablauf, Klänge) |
 | `tests/test_csno.gd` | Tests für CS:NO (Waffenwerte und -klassen, Zielen mit Zoom, Karte, Bewegung, Treffer, Granaten, Bombe, Wirtschaft, Seitenwechsel, Bots und Schwierigkeit, Zielhilfe, Ablauf, Rechenzeit) |
+| `tests/test_mondwerk.gd` | Tests für Mondwerk (Daten, Karte, Bauregeln, Bänder, Kreuzung/Verteiler/Sortierer, Maschinen, Strom und Mondnacht, Missionen, Rakete, Spielstände, Ablauf; Bot spielt bis zum Raketenstart und misst die Rechenzeit) |
 | `CHANGELOG.md` | Änderungen je Version |
 | `VERSION` | Version von Stonehub (Release-Tag `v<VERSION>`) |
 | `starter/VERSION` | Version des Starters |
@@ -63,6 +65,7 @@ $GODOT --headless --fixed-fps 90 --path game --script ../tests/test_tractioneer.
 $GODOT --headless --path game --script ../tests/test_wuerfelwelt.gd
 $GODOT --headless --path game --script ../tests/test_alge.gd
 $GODOT --headless --path game --script ../tests/test_csno.gd
+$GODOT --headless --path game --script ../tests/test_mondwerk.gd
 ```
 
 `--fixed-fps 90` bei Tractioneer: Die Fahrphysik läuft über die Physik-Engine – so gibt es einen

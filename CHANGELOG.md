@@ -3,6 +3,38 @@
 Ausführliches Protokoll mit Ursachen und Entscheidungen: Claude-Projekt „Vibedeck“,
 `dokumentation/entwicklungsprotokoll.md`.
 
+## v0.18.0 – 01.12.2026
+
+- **Neues Spiel „Mondwerk“** (neunter Eintrag im Hauptmenü): Automatisierung am Mond-Südpol in 2D-Pixelgrafik.
+  Ein Landemodul setzt am Rand des Shackleton-Kraters auf; mit einer Baudrohne entsteht eine ISRU-Anlage,
+  die aus Mondgestein und Eis Treibstoff für die Rückkehrrakete macht
+- **Rohstoffe und Rezepte:** Regolith, Ilmenit (dunkle Vorkommen) und Wassereis (nur im ewigen Kraterschatten);
+  Magnetabscheider (gediegenes Eisen aus Regolith), Sinterofen, Glasofen, Eisschmelze, Elektrolyseur
+  (2 Wasser → 2 Wasserstoff + 1 Sauerstoff), Reduktionsreaktor (Ilmenit + Wasserstoff → Eisen + Wasser, Wasserstoff
+  im Kreislauf), Werkstatt (Bauteile), Verflüssiger (Sauerstoff + 2 Wasserstoff → Treibstoff), Startrampe
+- **Logistik:** Förderbänder (2 Felder/s, Kurven, seitliches Einfädeln), Kreuzung, Verteiler, Sortierer; Maschinen geben
+  nach vorne ab (auch direkt in die nächste Maschine), mehrere Erzeugnisse kommen abwechselnd heraus
+- **Strom:** Strommasten (Versorgung 7 × 7, Leitung bis 9 Felder, Kabel als Spannbaum), Solarmodul und großes Solarfeld,
+  Akkus; die Sonne kreist am Horizont – 6 Minuten je Umlauf, davon 1 Minute Mondnacht. Bei Mangel arbeiten alle
+  Maschinen eines Netzes anteilig langsamer
+- **Karte** 96 × 96 Felder je Spielstand neu: sonniger Kraterrand mit Landeplatz, Ilmenit in Startnähe, steiler Kraterhang
+  (nur Bänder und Masten), dunkler Kraterboden mit Eis, Felsbrocken, kleine Krater
+- **8 Missionen der Bodenkontrolle** schalten die Gebäude nach und nach frei (mit Nachschub-Lieferungen); nach dem
+  Heimflug Endlosbetrieb, jede Rakete braucht 40 Treibstoff mehr
+- **Steuerung für das Deck:** Drohne mit dem linken Stick, Steuerkreuz Feld für Feld, A bauen (gehalten: Bänder in
+  Flugrichtung ziehen), X abreißen, Y drehen, LB/RB Bauleiste, LT Pipette, rechter Stick Zoom, Select Missionen
+- **Anzeige:** Lager, Feld unter dem Cursor, Sonnenuhr mit Mondnacht, Strom und Akkus des Netzes, Missionsfortschritt,
+  Bauleiste mit Kosten und Rezept, Info-Fenster je Gebäude (Sortierer-Filter wählen), Missionsübersicht mit Tipps
+- **Drei Spielstände** (nach Datum und Uhrzeit benannt, löschbar, versionsübergreifend), Autospeichern jede Minute;
+  Titelbild zeigt die eigene Basis im Hintergrund
+- Grafik komplett im Code: Mondboden mit ausgefransten Übergängen, schattierter Kraterhang, Gebäude-Atlas mit
+  Leuchtschicht (nachts leuchten Lampen und Glut), animierte Bänder, Bohrer und Elektrolyseure; alles in zwei
+  MultiMesh-Zeichenaufrufen
+- 13 eigene Klänge (u. a. Funk-Piepser wie im Apollo-Sprechfunk bei erfüllter Mission, Raketenstart) und eine weite,
+  ruhige Weltraum-Musik; alle übrigen Klänge bitgleich
+- `test_mondwerk`: 107 Prüfungen – darunter ein Bot, der vom Start bis zum ersten Raketenstart spielt (echte Kosten und
+  Strom, ca. 25 min Spielzeit) und die Rechenzeit misst; läuft in der Release-Automatik mit
+
 ## v0.17.0 – 30.11.2026
 
 - **CS:NO – Zielen mit jeder Waffe (LT halten):** Vergrößerung je Waffenklasse – Pistolen und
