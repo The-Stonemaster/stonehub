@@ -28,6 +28,10 @@ Ausführliches Protokoll mit Ursachen und Entscheidungen: Claude-Projekt „Vibe
 - Nachrichtenband mit Meldungen aus der Steinwelt, Einblendungen für Erfolge und Goldsteine, Titelbild mit
   glänzendem Schriftzug; 16 eigene Klänge und eine entspannte Lithophon-Lounge als Musik (alle übrigen Klänge bitgleich)
 - `test_steinclicker`: 167 Prüfungen inkl. Bot, der zwei Stunden spielt; `test_hub` prüft Steinclicker unter Mondwerk
+- **Mondwerk: Rückfragen bei den Spielständen funktionieren mit A.** „Slot überschreiben?“ und „Slot löschen?“
+  ließen sich mit A nicht bestätigen – die Slot-Liste darunter wertete denselben Tastendruck aus und öffnete die
+  Rückfrage sofort wieder („Ja“ sprang zurück auf „Nein“). Die Liste ruht jetzt während der Rückfrage;
+  `test_mondwerk` prüft das mit echten Tastendrücken (116 Prüfungen)
 
 ## v0.18.1 – 01.12.2026
 

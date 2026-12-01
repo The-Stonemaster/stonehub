@@ -29,6 +29,7 @@ func _initialize() -> void:
 	_test_missions_and_rocket()
 	_test_save()
 	await _test_scene()
+	await _test_confirm_keys()
 	_test_bot()
 	_test_sounds()
 	_clean_saves()
@@ -74,6 +75,53 @@ func flatten(x: MWWorld, x0: int, y0: int, wdt: int, hgt: int, t := MWDefs.T_REG
 func steps(x: MWWorld, sec: float) -> void:
 	for i in int(sec * 90.0):
 		x.step(1.0 / 90.0)
+
+
+## v0.19.0: Rückfragen mit echtem A bestätigen – vorher öffnete derselbe Druck die Rückfrage über die
+## Slot-Liste darunter sofort wieder („Ja“ sprang zurück auf „Nein“)
+func _test_confirm_keys() -> void:
+	print("Rückfragen mit echten Tasten")
+	_clean_saves()
+	var sc: Node = load("res://games/mondwerk/mondwerk.tscn").instantiate()
+	root.add_child(sc)
+	await process_frame
+	sc.auto_step = false
+	sc._new_game(1)
+	var old_seed: int = sc.world.seed_value
+	sc._save()
+	sc._show_title()
+	sc._open_slots("neu")
+	await process_frame
+	sc.slots_menu.index = 0
+	await _tap("sh_accept")
+	check(sc.state == sc.State.CONFIRM and sc.confirm_menu.active and not sc.slots_menu.active, "A auf belegtem Slot: Rückfrage, Liste ruht")
+	await _tap("sh_down")
+	await _tap("sh_accept")
+	check(sc.state == sc.State.PLAY and sc.slot == 1 and sc.world.seed_value != old_seed, "A auf „Ja“: Slot 1 überschrieben, neues Spiel")
+	sc._save()
+	sc._show_title()
+	sc._open_slots("laden")
+	await process_frame
+	sc.slots_menu.index = 0
+	await _tap("mw_demolish")
+	check(sc.state == sc.State.CONFIRM, "X: Rückfrage zum Löschen")
+	await _tap("sh_accept")
+	check(sc.state == sc.State.SLOTS and MWSave.exists(1) and sc.slots_menu.active, "A auf „Nein“: nichts gelöscht, Liste wieder aktiv")
+	await _tap("mw_demolish")
+	await _tap("sh_down")
+	await _tap("sh_accept")
+	check(sc.state == sc.State.SLOTS and not MWSave.exists(1), "A auf „Ja“: Slot gelöscht")
+	sc.queue_free()
+	await process_frame
+	_clean_saves()
+
+
+func _tap(action: String) -> void:
+	Input.action_press(action)
+	await process_frame
+	Input.action_release(action)
+	await process_frame
+	await process_frame
 
 
 # --- Daten -------------------------------------------------------------------------------

@@ -327,6 +327,7 @@ func _on_slots_back() -> void:
 func _confirm(action: String, s: int, title: String, sub: String) -> void:
 	confirm_action = action
 	confirm_slot = s
+	slots_menu.active = false  # derselbe Tastendruck soll nicht auch die Liste darunter bedienen
 	confirm_menu.set_title(title, sub)
 	confirm_menu.open(0)
 	state = State.CONFIRM
@@ -341,12 +342,15 @@ func _on_confirm(i: int) -> void:
 			if yes:
 				slots_menu.close()
 				_new_game(confirm_slot)
+			else:
+				slots_menu.open(slots_menu.index)
 		"loeschen":
 			state = State.SLOTS
 			if yes:
 				MWSave.delete_slot(confirm_slot)
 				StonehubSound.play("mw_demolish", -3.0)
 				_refresh_slots()
+			slots_menu.open(slots_menu.index)
 
 
 func _open_help(from: State) -> void:
