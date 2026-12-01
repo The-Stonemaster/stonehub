@@ -648,22 +648,22 @@ func _test_scene() -> void:
 	sc.auto_step = false
 	var cx: int = w0.core.x
 	var cy: int = w0.core.y
-	flatten(w0, cx - 9, cy - 1, 8, 3)
+	# nur Felder im garantiert freien Umkreis des Landemoduls (die Karte entsteht beim Laden neu)
 	sc.input_block = 0.0
 	sc.sel = sc.bar.find("band")
 	sc.rot = 0
-	sc.drone = Vector2(cx - 8 + 0.5, cy + 0.5) * 16.0
+	sc.drone = Vector2(cx - 4 + 0.5, cy + 0.5) * 16.0
 	Input.action_press("mw_build")
 	await process_frame
 	await process_frame
-	for i in 5:
+	for i in 3:
 		sc.drone += Vector2(16.0, 0.0)
 		await process_frame
 	Input.action_release("mw_build")
 	await process_frame
 	var all_east := true
-	for i in 6:
-		var b: MWBuilding = w0.building_at(cx - 8 + i, cy)
+	for i in 4:
+		var b: MWBuilding = w0.building_at(cx - 4 + i, cy)
 		if b == null or b.type != "band" or b.rot != 0:
 			all_east = false
 	check(all_east, "A gehalten und fliegen: Bandstrecke in Flugrichtung")
@@ -683,10 +683,10 @@ func _test_scene() -> void:
 	await process_frame
 	Input.action_release("mw_demolish")
 	await process_frame
-	check(w0.building_at(cx - 3, cy) == null, "X reißt ab")
+	check(w0.building_at(cx - 1, cy) == null, "X reißt ab")
 	# Info-Fenster
 	sc.sel = -1
-	sc.drone = Vector2(cx - 6 + 0.5, cy + 0.5) * 16.0
+	sc.drone = Vector2(cx - 3 + 0.5, cy + 0.5) * 16.0
 	Input.action_press("mw_build")
 	await process_frame
 	Input.action_release("mw_build")
@@ -712,7 +712,7 @@ func _test_scene() -> void:
 	check(sc.state == sc.State.TITLE and sc.title_menu.items[0] == "Weiterspielen", "Zurück zum Titelbild: gespeichert, „Weiterspielen“")
 	sc._load_slot(1)
 	await process_frame
-	check(sc.state == sc.State.PLAY and sc.world.building_at(cx - 8, cy) != null, "Weiterspielen lädt den Stand mit der Bandstrecke")
+	check(sc.state == sc.State.PLAY and sc.world.building_at(cx - 4, cy) != null, "Weiterspielen lädt den Stand mit der Bandstrecke")
 	# Ein paar Bilder mit allen Fenstern ohne Fehler
 	sc.auto_step = true
 	sc.missions.open()
