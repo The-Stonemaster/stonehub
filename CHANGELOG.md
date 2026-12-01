@@ -3,6 +3,32 @@
 Ausführliches Protokoll mit Ursachen und Entscheidungen: Claude-Projekt „Vibedeck“,
 `dokumentation/entwicklungsprotokoll.md`.
 
+## v0.19.0 – 01.12.2026
+
+- **Neues Spiel „Steinclicker“** (zehnter Eintrag im Hauptmenü): Klickspiel im Stil klassischer Idle-Spiele.
+  Ein großer, glänzend gezeichneter Facetten-Stein – mit A (Auswahl auf dem Stein) oder durch Antippen am
+  Touchscreen darauf klopfen; Splitter fliegen, die Zahl steigt auf, gekaufte Meißel klopfen im Kreis mit
+- **16 Gebäude** vom Meißel über Steinmetz, Kiesgrube, Steinbruch, Brecherwerk, Sprengmeister, Tunnelbohrer,
+  Vulkan und Tiefenbohrung bis zu Meteorfänger, Asteroidenmine, Planetenschmiede, Zeitbrunnen, Neutronenpresse,
+  Kristallresonator und Urknall-Labor; jedes weitere kostet 15 % mehr, Kaufmenge 1 / 10 / 100 (X)
+- **153 Upgrades:** acht Stufen je Gebäude (Bronze bis Sternenstaub, je × 2), Meißel-Reihe (Meißel und Klopfer
+  × 2, „Tausend Meißel“: +0,1 je anderes Gebäude), Hämmer (Klopfer +1 % der Steine/s), 14 Steinsorten
+  (Sandstein bis Diamant, +5 bis +20 %), drei Goldstein-Upgrades
+- **Goldsteine** erscheinen alle 2–5 Minuten für 13 Sekunden: Glücksfund, Goldader (Steine/s × 7 für 77 s)
+  oder Hammerrausch (Klopfer × 777 für 13 s); fangen mit Y oder antippen
+- **118 Erfolge** (je +1 % Steine/s), **Statistik** und **Urgestein:** ein neues Zeitalter setzt Steine,
+  Gebäude und Upgrades zurück und bringt Urgestein (Stufe = Kubikwurzel aller Steine / 1 Bio., je Stufe +1 %);
+  mit Urgestein gibt es 9 dauerhafte Erbe-Verbesserungen (u. a. mehr Offline-Ertrag, billigere Gebäude)
+- **Drei Spielstände** (versionsübergreifend, Autospeichern alle 30 s) und **Offline-Ertrag:** 25 % der
+  Steine/s für die Zeit, in der das Spiel geschlossen war oder das Deck geschlafen hat (höchstens 7 Tage;
+  mit Erbe bis 75 %)
+- **Steuerung fürs Deck:** Stein, Upgrades und Gebäude mit Steuerkreuz/Stick oder LB/RB, A klopft bzw.
+  kauft (gehalten: mehrfach), B zurück zum Stein, Select Übersicht, Start Pause; Touchscreen und Maus
+  (Gebäude antippen kauft, Upgrades zweimal antippen, Listen ziehen)
+- Nachrichtenband mit Meldungen aus der Steinwelt, Einblendungen für Erfolge und Goldsteine, Titelbild mit
+  glänzendem Schriftzug; 16 eigene Klänge und eine entspannte Lithophon-Lounge als Musik (alle übrigen Klänge bitgleich)
+- `test_steinclicker`: 167 Prüfungen inkl. Bot, der zwei Stunden spielt; `test_hub` prüft Steinclicker unter Mondwerk
+
 ## v0.18.1 – 01.12.2026
 
 - **Mondwerk: Gebäude auf dem Steam Deck wieder sichtbar.** Gebäude und Teile auf Bändern wurden über ein

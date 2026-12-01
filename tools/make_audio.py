@@ -30,6 +30,9 @@ Stil:
   mw_*            Mondwerk – Bauen (Servo + Klonk), Abreißen, Drehen, Fehler, Missions-Funkton (Quindar-Piepser
                   wie im Apollo-Sprechfunk) mit Glocken, Countdown, Raketenstart, Mondnacht/Morgen; Menüs sphärisch
   music_mondwerk  weite, ruhige Weltraum-Schleife (Flächen, Echo-Arpeggio, Sonar, Melodie), läuft im Spiel
+  sc_*            Steinclicker – Klopfen auf Stein (dumpfer Schlag + Splitter-Klick), Kaufen (Holzschlag + Marimba),
+                  Upgrade, Goldstein (Funkeln, Glocken), Erfolg, neues Zeitalter (Grollen + Glocken); Menüs als Kieselklacken
+  music_steinclicker  entspannte Lithophon-Lounge (Marimba, weiche Flächen, Bass, leiser Shaker), nahtlose Schleife
 """
 import math
 import random
@@ -1792,6 +1795,129 @@ def mw_music():
                  vibrato=0.004, vib_rate=4.5), (32 + pos) * beat + beat * 0.75)
     save("music_mondwerk", track, peak=0.55)
 
+
+# --- Steinclicker ----------------------------------------------------------------------------
+scrng = random.Random(4711)  # eigener Zufall, damit alle übrigen Klänge bitgleich bleiben
+
+
+def cnz(dur, vol=0.4, decay=0.05, lp=1.0, attack=0.0005):
+    n = int(dur * RATE)
+    out = []
+    last = 0.0
+    for i in range(n):
+        t = i / RATE
+        last += (scrng.uniform(-1, 1) - last) * lp
+        out.append(last * min(1.0, t / attack) * math.exp(-t / decay) * vol)
+    return out
+
+
+def mallet(freq, dur, vol, decay=0.35):
+    """Marimba/Lithophon: Grundton mit hellem Anschlag (Teiltöne klingen schnell ab)."""
+    return mix(tone(dur, freq, kind="sine", vol=vol, attack=0.002, decay=decay),
+               tone(dur, freq * 4.0, kind="sine", vol=vol * 0.35, attack=0.001, decay=0.035),
+               tone(dur, freq * 9.9, kind="sine", vol=vol * 0.12, attack=0.001, decay=0.01))
+
+
+def knock(f0=210.0, vol=0.6):
+    """Schlag auf Stein: kurzer dumpfer Körper, trockenes Knacken, Splitter."""
+    return mix(tone(0.12, f0, f0 * 0.55, kind="sine", vol=vol, attack=0.001, decay=0.028, curve=0.4),
+               cnz(0.06, vol=vol * 0.55, decay=0.008, lp=0.6),
+               tone(0.05, 2300.0, kind="triangle", vol=vol * 0.12, attack=0.0005, decay=0.008),
+               concat(silence(0.012), cnz(0.05, vol=vol * 0.18, decay=0.01, lp=0.9)))
+
+
+def sc_sounds():
+    save("sc_menu_move", mix(tone(0.05, 1150, kind="triangle", vol=0.22, attack=0.0008, decay=0.01),
+                             cnz(0.02, vol=0.05, decay=0.004, lp=0.8)))
+    save("sc_menu_accept", concat(mix(tone(0.05, 980, kind="triangle", vol=0.22, decay=0.012), cnz(0.02, vol=0.05, decay=0.004, lp=0.8)),
+                                  silence(0.03), mallet(midi(84), 0.3, 0.2, decay=0.12)))
+    save("sc_menu_back", concat(tone(0.05, 1150, kind="triangle", vol=0.2, decay=0.012), silence(0.03),
+                                tone(0.08, 760, kind="triangle", vol=0.2, decay=0.02)))
+    save("sc_click", knock())
+    save("sc_click_gold", mix(knock(260.0, 0.5), mallet(midi(91), 0.4, 0.12, decay=0.15)))
+    # Kaufen: Holzschlag und zwei Marimba-Töne
+    save("sc_buy", mix(tone(0.1, 320, 180, kind="sine", vol=0.4, decay=0.03), cnz(0.04, vol=0.18, decay=0.006, lp=0.5),
+                       concat(silence(0.03), mallet(midi(76), 0.25, 0.2, decay=0.09)),
+                       concat(silence(0.09), mallet(midi(83), 0.4, 0.2, decay=0.14))))
+    save("sc_upgrade", mix(*[concat(silence(k * 0.07), mallet(midi(n), 0.6, 0.2, decay=0.2)) for k, n in enumerate((72, 76, 79, 84))],
+                           concat(silence(0.28), tone(0.6, midi(96), kind="sine", vol=0.06, attack=0.003, decay=0.2))))
+    save("sc_unlock", mix(tone(0.5, midi(91), kind="sine", vol=0.12, attack=0.003, decay=0.16),
+                          tone(0.5, midi(98), kind="sine", vol=0.05, attack=0.003, decay=0.1)))
+    save("sc_error", concat(tone(0.09, 150, 120, kind="sine", vol=0.4, decay=0.03), silence(0.03),
+                            tone(0.11, 120, 95, kind="sine", vol=0.4, decay=0.035)))
+    # Goldstein erscheint: leises Funkeln (schnelles hohes Arpeggio)
+    sparkle = []
+    for k, n in enumerate((88, 92, 95, 100, 104, 100, 107)):
+        sparkle.append(concat(silence(k * 0.045), tone(0.35, midi(n), kind="sine", vol=0.09, attack=0.002, decay=0.09)))
+    save("sc_gold_appear", mix(*sparkle))
+    # Goldstein gefangen: Glockenakkord mit Funkeln
+    bells = [concat(silence(k * 0.05), mix(tone(1.3, midi(n), kind="sine", vol=0.16, attack=0.002, decay=0.5),
+                                           tone(1.3, midi(n) * 2.76, kind="sine", vol=0.04, attack=0.002, decay=0.15)))
+             for k, n in enumerate((79, 83, 86, 91))]
+    save("sc_gold", mix(knock(300.0, 0.35), *bells, *[concat(silence(0.25 + k * 0.04), tone(0.25, midi(n), kind="sine", vol=0.05, decay=0.06))
+                                                        for k, n in enumerate((98, 103, 107, 110))]))
+    save("sc_buff_end", tone(0.5, midi(86), midi(74), kind="sine", vol=0.14, attack=0.005, decay=0.2, curve=0.7))
+    # Erfolg: kleine Marimba-Melodie mit Glocke
+    jingle = [concat(silence(t), mallet(midi(n), 0.5, 0.18, decay=0.16)) for t, n in ((0.0, 72), (0.09, 76), (0.18, 79), (0.3, 84))]
+    save("sc_achievement", mix(*jingle, concat(silence(0.3), tone(1.0, midi(96), kind="sine", vol=0.07, attack=0.003, decay=0.35))))
+    # Neues Zeitalter: tiefes Grollen, dann aufsteigende Glocken
+    rumble = []
+    y = 0.0
+    n = int(2.2 * RATE)
+    for i in range(n):
+        t = i / RATE
+        y += (scrng.uniform(-1, 1) - y) * 0.03
+        rumble.append(y * min(1.0, t / 0.3) * math.exp(-max(0.0, t - 0.6) / 0.6) * 1.2)
+    rise = [concat(silence(0.6 + k * 0.14), mix(tone(1.6, midi(nn), kind="sine", vol=0.14, attack=0.004, decay=0.6),
+                                                  tone(1.6, midi(nn) * 2.0, kind="sine", vol=0.03, attack=0.004, decay=0.3)))
+            for k, nn in enumerate((60, 67, 72, 76, 79, 84))]
+    save("sc_prestige", mix(rumble, tone(1.4, 55, 41, kind="sine", vol=0.35, attack=0.05, decay=0.6), *rise), peak=0.85)
+    save("sc_prestige_buy", mix(tone(0.9, midi(81), kind="sine", vol=0.16, attack=0.003, decay=0.3),
+                                concat(silence(0.08), tone(0.9, midi(88), kind="sine", vol=0.14, attack=0.003, decay=0.35)),
+                                concat(silence(0.08), tone(0.9, midi(88) * 2.76, kind="sine", vol=0.03, attack=0.003, decay=0.12))))
+    save("sc_welcome", mix(*[concat(silence(k * 0.11), mallet(midi(nn), 0.8, 0.17, decay=0.3)) for k, nn in enumerate((67, 72, 76, 79, 84))]))
+
+
+def sc_music():
+    """Entspannte Lithophon-Lounge (92 BPM, 16 Takte, ca. 42 s), nahtlos: Ausklänge werden an den Anfang
+    gefaltet. Cmaj9 – Am9 – Dm9 – G13sus, Marimba-Begleitung mit Echo, weiche Flächen, runder Bass, leiser
+    Shaker; Melodie in der zweiten Hälfte. Läuft im Spiel durchgehend, darum ruhig und ohne Spitzen."""
+    bpm = 92
+    beat = 60.0 / bpm
+    bars = 16
+    total = int(bars * 4 * beat * RATE)
+    track = [0.0] * total
+
+    def put(sound, at, vol=1.0):
+        s0 = int(at * RATE)
+        for i, v in enumerate(sound):
+            track[(s0 + i) % total] += v * vol
+
+    chords = [(36, [52, 55, 59, 62]), (33, [52, 55, 60, 64]), (38, [53, 57, 60, 64]), (31, [53, 57, 62, 64])] * 4
+    bar_len = 4 * beat
+    pattern = [(0.0, 0), (0.75, 2), (1.5, 1), (2.0, 3), (2.75, 2), (3.5, 1)]
+    for b, (root, ch) in enumerate(chords):
+        at = b * bar_len
+        for k, n in enumerate(ch[:3]):
+            put(mpad(bar_len + 1.6, midi(n), 0.028, att=0.6, rel=1.2, wob_rate=0.18 + k * 0.05), at)
+        put(tone(beat * 1.6, midi(root - 12), kind="sine", vol=0.24, attack=0.01, decay=0.7), at)
+        put(tone(beat * 1.2, midi(root - 12 + 7), kind="sine", vol=0.16, attack=0.01, decay=0.5), at + 2.5 * beat)
+        for pos, idx in pattern:
+            note = ch[idx] + 12
+            m = mallet(midi(note), 1.0, 0.075, decay=0.25)
+            put(m, at + pos * beat)
+            put(m, at + pos * beat + beat * 0.75, 0.25)
+        for k in range(8):
+            put(cnz(0.06, vol=0.03 if k % 2 else 0.018, decay=0.012, lp=0.9), at + k * beat * 0.5 + 0.01)
+    mel = [(0, 76, 1.5), (1.5, 74, 0.5), (2, 72, 1), (3, 71, 1), (4, 72, 3), (8, 77, 1.5), (9.5, 76, 0.5), (10, 74, 2),
+           (12, 71, 1), (13, 72, 1), (14, 74, 2), (16, 76, 1.5), (17.5, 79, 0.5), (18, 81, 2), (20, 79, 1), (21, 76, 1),
+           (22, 77, 2), (24, 76, 1), (25, 74, 1), (26, 72, 2), (28, 71, 2), (30, 72, 2)]
+    for pos, n, d in mel:
+        put(mallet(midi(n), d * beat + 0.8, 0.1, decay=0.45), (32 + pos) * beat)
+        put(mallet(midi(n + 12), d * beat + 0.4, 0.02, decay=0.25), (32 + pos) * beat + beat * 0.5)
+    save("music_steinclicker", track, peak=0.55)
+
+
 if __name__ == "__main__":
     print(f"-> {OUT}")
     hub_sounds()
@@ -1815,3 +1941,5 @@ if __name__ == "__main__":
     cs_music()
     mw_sounds()
     mw_music()
+    sc_sounds()
+    sc_music()
