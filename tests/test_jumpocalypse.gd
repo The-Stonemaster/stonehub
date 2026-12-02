@@ -99,6 +99,13 @@ func _test_data() -> void:
 			missing.append(n)
 	check(missing.is_empty(), "alle Bilder im Atlas %s" % str(missing))
 	check(JPArt.atlas.get_width() == 512, "ein Atlas 512 × 512")
+	var fits := true
+	for k: String in JPArt.regions:
+		var rg: Rect2 = JPArt.regions[k]
+		if rg.end.x > 512 or rg.end.y > 512:
+			fits = false
+	check(fits and JPArt.has_region("laundry_jeans"), "alle Bilder passen in den Atlas (auch die Wäsche)")
+	check(JPArt.skyline != null and JPArt.clouds.get_width() == 512, "Skyline und Quellwolken vorhanden")
 
 
 func _jump_height(held: bool, run_up: bool, id: String = "kim") -> float:

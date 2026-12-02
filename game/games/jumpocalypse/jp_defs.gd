@@ -81,13 +81,14 @@ const BOTANIST_FOG_DELAY := 1.5
 
 # --- Zonen -----------------------------------------------------------------------------------
 ## from: ab Meter · sky: Himmel oben/unten · haze: Dunst für ferne Türme · tint: Tönung der Fassade
+## Tageszeit wandert mit der Höhe: unten sonniger Tag (Vorlage Leon), dann Nachmittag, Sonnenuntergang, Nacht.
 const ZONES := [
-	{"from": 0, "name": "Straßenschlucht", "sky_top": Color8(64, 72, 120), "sky_bottom": Color8(236, 150, 92), "haze": Color8(196, 132, 108), "tint": Color8(255, 236, 214)},
-	{"from": 120, "name": "Bürotürme", "sky_top": Color8(58, 52, 112), "sky_bottom": Color8(224, 116, 108), "haze": Color8(176, 104, 116), "tint": Color8(246, 224, 220)},
-	{"from": 300, "name": "Kranwald", "sky_top": Color8(40, 32, 84), "sky_bottom": Color8(150, 78, 120), "haze": Color8(118, 74, 118), "tint": Color8(220, 206, 230)},
-	{"from": 500, "name": "Wolkengrenze", "sky_top": Color8(14, 18, 48), "sky_bottom": Color8(52, 66, 120), "haze": Color8(58, 70, 112), "tint": Color8(184, 196, 236)},
-	{"from": 750, "name": "Sturmspitzen", "sky_top": Color8(16, 22, 26), "sky_bottom": Color8(60, 82, 78), "haze": Color8(62, 80, 78), "tint": Color8(184, 210, 200)},
-	{"from": 1000, "name": "Über den Wolken", "sky_top": Color8(10, 6, 30), "sky_bottom": Color8(66, 40, 104), "haze": Color8(70, 46, 100), "tint": Color8(214, 196, 240)},
+	{"from": 0, "name": "Straßenschlucht", "sky_top": Color8(28, 116, 232), "sky_bottom": Color8(150, 214, 252), "haze": Color8(176, 214, 244), "tint": Color8(255, 255, 255)},
+	{"from": 120, "name": "Bürotürme", "sky_top": Color8(22, 104, 228), "sky_bottom": Color8(136, 206, 252), "haze": Color8(166, 208, 244), "tint": Color8(255, 254, 250)},
+	{"from": 300, "name": "Kranwald", "sky_top": Color8(40, 110, 214), "sky_bottom": Color8(248, 222, 176), "haze": Color8(226, 214, 200), "tint": Color8(255, 244, 226)},
+	{"from": 500, "name": "Wolkengrenze", "sky_top": Color8(64, 72, 170), "sky_bottom": Color8(255, 160, 116), "haze": Color8(236, 164, 150), "tint": Color8(255, 218, 196)},
+	{"from": 750, "name": "Sturmspitzen", "sky_top": Color8(24, 36, 92), "sky_bottom": Color8(92, 112, 168), "haze": Color8(96, 116, 160), "tint": Color8(178, 192, 228)},
+	{"from": 1000, "name": "Über den Wolken", "sky_top": Color8(8, 14, 52), "sky_bottom": Color8(42, 66, 140), "haze": Color8(56, 78, 140), "tint": Color8(164, 180, 232)},
 ]
 
 # --- Plattformen ------------------------------------------------------------------------------

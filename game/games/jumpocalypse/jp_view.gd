@@ -129,7 +129,7 @@ func _ambient(dt: float) -> void:
 			"life": 2.2, "max": 2.2, "c": Color8(120, 190, 90) if randf() < 0.6 else Color8(220, 220, 210), "k": "leaf" if randf() < 0.6 else "dot", "g": 0.0})
 	if run.fog_y < cam + D.VIEW_H + 10.0 and randf() < 0.4:
 		parts.append({"p": Vector2(randf_range(D.PLAY_L, D.PLAY_R), run.fog_y + randf_range(4, 30)), "v": Vector2(randf_range(-6, 6), randf_range(-18, -8)),
-			"life": 1.2, "max": 1.2, "c": Color8(170, 255, 120), "k": "dot", "g": 0.0})
+			"life": 1.2, "max": 1.2, "c": Color8(236, 250, 120), "k": "dot", "g": 0.0})
 	if run.rocket_t > 0.0 or run.hovering:
 		var pp := player_pos()
 		parts.append({"p": pp + Vector2(randf_range(-3, 3), 0), "v": Vector2(randf_range(-15, 15), randf_range(60, 120)),
@@ -169,32 +169,48 @@ func _draw_world() -> void:
 	if run == null:
 		return
 	var m := -cam / T + D.VIEW_H / T * 0.5
-	var zc := _zone_colors(maxf(m, 0.0))
+	m = maxf(m, 0.0)
+	var zc := _zone_colors(m)
 	var view := Rect2(-_offset_x / D.ZOOM - 2.0, cam - 2.0, D.VIEW_W + 4.0, D.VIEW_H + 4.0)
+	var haze: Color = zc[2]
+	var tint: Color = zc[3]
 	# Himmel
 	world.draw_polygon(PackedVector2Array([view.position, Vector2(view.end.x, view.position.y), view.end, Vector2(view.position.x, view.end.y)]),
 		PackedColorArray([zc[0], zc[0], zc[1], zc[1]]))
-	var night := clampf((m - 420.0) / 160.0, 0.0, 1.0)
+	var night := clampf((m - 760.0) / 140.0, 0.0, 1.0)
 	if night > 0.0:
 		_layer(JPArt.stars, 0.03, view.position.x, view.size.x, Color(1, 1, 1, night))
-	# ferne und nahe Türme (verblassen über den Wolken)
-	var tower_a := 1.0 - clampf((m - 950.0) / 200.0, 0.0, 0.75)
-	var haze: Color = zc[2]
-	_layer(JPArt.towers_far, 0.12, view.position.x - 40.0, view.size.x + 80.0, Color(haze.lightened(0.15), tower_a))
-	var cloud_a := clampf((m - 380.0) / 200.0, 0.0, 0.8)
+	# Quellwolken und ferne Skyline: stehen fast still und versinken beim Klettern langsam
+	var sink := minf(m * 0.24, 420.0)
+	var cloud_mod := Color(1, 1, 1).lerp(tint, 0.6)
+	cloud_mod.a = 1.0 - night * 0.6
+	var cw := float(JPArt.clouds.get_width())
+	world.draw_texture_rect(JPArt.clouds, Rect2(view.position.x - fmod(_t * 2.5, cw), cam - 20.0 + sink * 0.55, view.size.x + cw, JPArt.clouds.get_height()), true, cloud_mod)
+	var sky_a := 1.0 - clampf((m - 700.0) / 200.0, 0.0, 1.0)
+	if sky_a > 0.0:
+		var sw := float(JPArt.skyline.get_width())
+		world.draw_texture_rect(JPArt.skyline, Rect2(view.position.x - 60.0, cam + 72.0 + sink, view.size.x + sw, JPArt.skyline.get_height()), true, Color(tint, sky_a))
+	_haze(view, haze, 0.55, 0.25)
+	# Hochhäuser in zwei Ebenen (Parallaxe), ferne stark im Dunst; über den Wolken blassen sie aus
+	var tower_a := 1.0 - clampf((m - 950.0) / 200.0, 0.0, 0.8)
+	_layer(JPArt.towers_far, 0.12, view.position.x - 40.0, view.size.x + 80.0, Color(tint, tower_a))
+	_haze(view, haze, 0.58, 0.42)
+	var cloud_a := clampf((m - 420.0) / 200.0, 0.0, 0.7)
 	if cloud_a > 0.0:
-		_layer(JPArt.clouds, 0.22, view.position.x - fmod(_t * 4.0, 256.0), view.size.x + 256.0, Color(haze.lightened(0.5), cloud_a * 0.5), 40.0)
-	_layer(JPArt.towers_near, 0.3, view.position.x - 70.0, view.size.x + 140.0, Color(haze.darkened(0.25), tower_a))
-	# Straße
+		var low := Color(1, 1, 1).lerp(tint, 0.6)
+		low.a = cloud_a
+		_layer(JPArt.clouds, 0.2, view.position.x - fmod(_t * 6.0, cw), view.size.x + cw, low, 40.0)
+	_layer(JPArt.towers_near, 0.3, view.position.x - 70.0, view.size.x + 140.0, Color(tint, tower_a))
+	_haze(view, haze, 0.34, 0.24)
+	# Straße mit Kanal
 	if cam + D.VIEW_H > -60.0:
 		_draw_street()
 	# Fassaden links und rechts
-	var tint: Color = zc[3]
-	var fac := tint.darkened(0.15 + night * 0.25)
+	var fac := tint.darkened(night * 0.3)
 	_layer(JPArt.facade_l, 1.0, D.PLAY_L - 40.0, 40.0, fac)
 	_layer(JPArt.facade_r, 1.0, D.PLAY_R, 40.0, fac)
-	world.draw_rect(Rect2(D.PLAY_L - 2.0, view.position.y, 2.0, view.size.y), Color(0, 0, 0, 0.35))
-	world.draw_rect(Rect2(D.PLAY_R, view.position.y, 2.0, view.size.y), Color(0, 0, 0, 0.35))
+	world.draw_rect(Rect2(D.PLAY_L - 1.0, view.position.y, 1.0, view.size.y), Color(0, 0, 0, 0.25))
+	world.draw_rect(Rect2(D.PLAY_R, view.position.y, 1.0, view.size.y), Color(0, 0, 0, 0.25))
 	_draw_markers()
 	_draw_platforms()
 	_draw_objects()
@@ -205,18 +221,54 @@ func _draw_world() -> void:
 	_draw_fog()
 
 
+## Dunst (Luftperspektive): Farbe des Horizonts, oben schwächer, unten stärker.
+func _haze(view: Rect2, c: Color, a_bottom: float, a_top: float) -> void:
+	var top := Color(c, a_top)
+	var bot := Color(c, a_bottom)
+	world.draw_polygon(PackedVector2Array([view.position, Vector2(view.end.x, view.position.y), view.end, Vector2(view.position.x, view.end.y)]),
+		PackedColorArray([top, top, bot, bot]))
+
+
 func _draw_street() -> void:
-	world.draw_rect(Rect2(-20, 0, D.WORLD_W + 40, 4), Color8(150, 146, 140))
-	world.draw_rect(Rect2(-20, 4, D.WORLD_W + 40, 80), Color8(52, 52, 58))
-	for x in range(-8, D.WORLD_W + 20, 40):
-		world.draw_rect(Rect2(x, 26, 18, 2), Color8(200, 190, 120, 160))
-	for x in [70.0, 250.0, 330.0]:
-		world.draw_rect(Rect2(x, 8, 6, 2), Color8(40, 40, 44))
+	var x0 := -_offset_x / D.ZOOM - 4.0
+	var w := D.WORLD_W + _offset_x / D.ZOOM * 2.0 + 8.0
+	# Kanal mit Lichtreflexen
+	world.draw_rect(Rect2(x0, 14, w, 120), Color8(52, 132, 206))
+	world.draw_rect(Rect2(x0, 16, w, 6), Color8(84, 162, 226))
+	for i in 7:
+		var yy := 24.0 + i * 8.0
+		var off := fmod(_t * (6.0 + i), 40.0)
+		for xx in range(int(x0) - 40, int(x0 + w), 40):
+			world.draw_rect(Rect2(xx + off + (i % 2) * 17.0, yy, 9.0 - i * 0.6, 1), Color8(170, 220, 250, 200))
+	# Uferkante und Pflaster
+	world.draw_rect(Rect2(x0, 10, w, 4), Color8(176, 168, 152))
+	world.draw_rect(Rect2(x0, 13, w, 1), Color8(120, 110, 96))
+	world.draw_rect(Rect2(x0, 0, w, 10), Color8(224, 216, 200))
+	world.draw_rect(Rect2(x0, 5, w, 1), Color8(190, 180, 164))
+	for xx in range(int(x0), int(x0 + w), 10):
+		world.draw_rect(Rect2(xx, 0, 1, 10), Color8(190, 180, 164))
+		if (xx / 10) % 3 == 0:
+			world.draw_rect(Rect2(xx + 1, 4, 3, 2), Color8(96, 176, 80))
+			world.draw_rect(Rect2(xx + 2, 3, 1, 1), Color8(140, 210, 96))
+	# Wäscheleine zwischen den Laternen
+	var a := Vector2(56, -44)
+	var b := Vector2(360, -44)
+	var pts := PackedVector2Array()
+	for i in 21:
+		var k := i / 20.0
+		pts.append(a.lerp(b, k) + Vector2(0, sin(k * PI) * 6.0))
+	world.draw_polyline(pts, Color8(90, 90, 96), 1.0)
+	var sway := sin(_t * 1.3) * 0.6
+	for c: Array in [["jacke", 0.22], ["shirt", 0.3], ["shirt_blau", 0.62], ["jeans", 0.7]]:
+		var k: float = c[1]
+		var p := a.lerp(b, k) + Vector2(0, sin(k * PI) * 6.0)
+		_spr("laundry_" + String(c[0]), p + Vector2(-7 + sway, -1))
 	_spr("lamp", Vector2(48, -48))
 	_spr("lamp", Vector2(356, -48), true)
 	_spr("car", Vector2(120, -18))
 	_spr("bush", Vector2(250, -14))
 	_spr("bush", Vector2(300, -14), true)
+	_spr("bush", Vector2(36, -12))
 
 
 func _label(text: String) -> ImageTexture:
@@ -434,8 +486,8 @@ func _draw_fog() -> void:
 	while x <= x1 + 0.1:
 		top.append(Vector2(x, fy + sin(x * 0.05 + _t * 2.0) * 2.5 + sin(x * 0.13 - _t * 3.0) * 1.5))
 		x += 8.0
-	var c_top := Color(0.45, 0.85, 0.25, 0.5)
-	var c_bot := Color(0.16, 0.36, 0.12, 0.9)
+	var c_top := Color(0.82, 0.90, 0.28, 0.55)
+	var c_bot := Color(0.40, 0.46, 0.12, 0.9)
 	for v: Vector2 in top:
 		pts.append(v)
 		cols.append(c_top)
@@ -444,7 +496,7 @@ func _draw_fog() -> void:
 	pts.append(Vector2(x0, bottom))
 	cols.append(c_bot)
 	world.draw_polygon(pts, cols)
-	world.draw_polyline(top, Color(0.75, 1.0, 0.45, 0.85), 1.0)
+	world.draw_polyline(top, Color(0.96, 1.0, 0.58, 0.95), 1.0)
 
 
 # --- Überlagerung (Bildschirm) --------------------------------------------------------------------
@@ -475,7 +527,7 @@ func _draw_overlay() -> void:
 		overlay.draw_rect(Rect2(0, 24, 24, 752), hc)
 		overlay.draw_rect(Rect2(1256, 24, 24, 752), hc)
 	if run.in_fog() and not run.over:
-		overlay.draw_rect(Rect2(0, 0, 1280, 800), Color(0.3, 0.7, 0.2, 0.12 + 0.05 * sin(_t * 6.0)))
+		overlay.draw_rect(Rect2(0, 0, 1280, 800), Color(0.75, 0.82, 0.2, 0.14 + 0.05 * sin(_t * 6.0)))
 
 
 # --- Reaktion auf Ereignisse des Laufs ------------------------------------------------------------

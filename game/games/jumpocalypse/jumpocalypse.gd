@@ -478,14 +478,15 @@ func _build_title() -> void:
 	title_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui.add_child(title_root)
 	var shade := ColorRect.new()
-	shade.color = Color(0.02, 0.03, 0.04, 0.45)
+	shade.color = Color(0.02, 0.05, 0.12, 0.22)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	title_root.add_child(shade)
 	logo = JPLogo.new()
 	logo.position = Vector2(640, 64)
 	title_root.add_child(logo)
-	var sub := PixelText.new("Klettere aus der Stadt, bevor der Nebel dich holt", 3.0, Color8(200, 230, 180), PixelText.Align.CENTER)
+	var sub := PixelText.new("Klettere aus der Stadt, bevor der Nebel dich holt", 3.0, Color8(255, 255, 255), PixelText.Align.CENTER)
+	sub.shadow_color = Color(0.06, 0.14, 0.36, 0.9)
 	sub.position = Vector2(640, 196)
 	title_root.add_child(sub)
 	title_menu = JPMenu.new()

@@ -33,7 +33,7 @@ func _ready() -> void:
 	score_t = _txt("0", Vector2(1248, 22), 5.0, StonehubStyle.TEXT, PixelText.Align.RIGHT)
 	caps_t = _txt("0", Vector2(1248, 66), 3.0, Color8(255, 220, 110), PixelText.Align.RIGHT)
 	warn_t = _txt("", Vector2(640, 128), 4.0, Color8(255, 210, 80), PixelText.Align.CENTER)
-	fog_t = _txt("", Vector2(32, 760), 3.0, Color8(170, 240, 120))
+	fog_t = _txt("", Vector2(32, 760), 3.0, Color8(226, 244, 110))
 	banner_t = _txt("", Vector2(640, 250), 7.0, StonehubStyle.TEXT, PixelText.Align.CENTER)
 	banner_sub = _txt("", Vector2(640, 314), 3.5, StonehubStyle.ACCENT, PixelText.Align.CENTER)
 	hint_t = _txt("A Springen · X Sprinten · Runter + A Durchfallen · Start Pause", Vector2(640, 700), 2.5, StonehubStyle.TEXT, PixelText.Align.CENTER)
@@ -92,7 +92,7 @@ func _process(delta: float) -> void:
 	var fog_m := (run.fog_y - run.pos.y) / D.TILE
 	if run.fog_active and fog_m < 30.0 and not run.over:
 		fog_t.text = "Giftnebel %d M unter dir" % maxi(0, int(fog_m)) if fog_m > 0.5 else "Im Giftnebel!"
-		fog_t.color = Color8(170, 240, 120) if fog_m > 10.0 else Color8(255, 140, 110)
+		fog_t.color = Color8(226, 244, 110) if fog_m > 10.0 else Color8(255, 140, 110)
 	else:
 		fog_t.text = ""
 	if _banner_time > 0.0:
@@ -114,6 +114,10 @@ func _icon(name: String, pos: Vector2, scale_f: float = S, mod: Color = Color.WH
 func _draw() -> void:
 	if run == null:
 		return
+	# leichte Leiste oben, damit Zahlen vor hellem Himmel lesbar bleiben
+	var c0 := Color(0.02, 0.05, 0.12, 0.42)
+	var c1 := Color(0.02, 0.05, 0.12, 0.0)
+	draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(1280, 0), Vector2(1280, 120), Vector2(0, 120)]), PackedColorArray([c0, c0, c1, c1]))
 	var x := 32.0
 	for i in run.max_hearts:
 		var full := i < run.hearts

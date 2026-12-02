@@ -16,6 +16,7 @@ static var towers_near: ImageTexture
 static var facade_l: ImageTexture
 static var facade_r: ImageTexture
 static var clouds: ImageTexture
+static var skyline: ImageTexture
 static var stars: ImageTexture
 static var light_hole: ImageTexture
 
@@ -45,8 +46,9 @@ static func ensure() -> void:
 	_build_items()
 	_build_misc()
 	atlas = ImageTexture.create_from_image(_img)
-	towers_far = ImageTexture.create_from_image(_make_towers(256, 256, 0.55, 3))
-	towers_near = ImageTexture.create_from_image(_make_towers(320, 320, 1.0, 7))
+	towers_far = ImageTexture.create_from_image(_make_towers(256, 256, true, 3))
+	towers_near = ImageTexture.create_from_image(_make_towers(384, 320, false, 7))
+	skyline = ImageTexture.create_from_image(_make_skyline())
 	facade_l = ImageTexture.create_from_image(_make_facade(false))
 	facade_r = ImageTexture.create_from_image(_make_facade(true))
 	clouds = ImageTexture.create_from_image(_make_clouds())
@@ -150,8 +152,8 @@ static func _palette(id: String) -> Dictionary:
 			return {"s": Color8(150, 162, 176), "h": Color8(110, 122, 140), "H": Color8(190, 200, 214), "j": Color8(236, 170, 50), "J": Color8(255, 210, 100),
 				"p": Color8(100, 110, 126), "b": Color8(70, 76, 90), "a": Color8(90, 240, 220), "g": Color8(0, 0, 0, 0)}
 		_:  # kim
-			return {"s": Color8(240, 200, 164), "h": Color8(60, 44, 40), "H": Color8(96, 70, 60), "j": Color8(60, 110, 150), "J": Color8(96, 150, 190),
-				"p": Color8(62, 66, 84), "b": Color8(120, 70, 44), "a": Color8(214, 60, 52), "g": Color8(104, 90, 70)}
+			return {"s": Color8(248, 216, 188), "h": Color8(34, 36, 58), "H": Color8(80, 90, 134), "j": Color8(226, 232, 238), "J": Color8(252, 253, 255),
+				"p": Color8(74, 116, 180), "b": Color8(236, 238, 240), "a": Color8(214, 60, 52), "g": Color8(0, 0, 0, 0), "shorts": true}
 
 
 static func _make_char(id: String, frame: String) -> Image:
@@ -172,6 +174,8 @@ static func _make_char(id: String, frame: String) -> Image:
 		var kick: int = leg[2]
 		var bottom := 14 if kick != 2 else 12
 		_rect(img, lx, ly, 2, bottom - ly - 1, P["p"])
+		if P.get("shorts", false):
+			_rect(img, lx, ly + 1, 2, bottom - ly - 2, P["s"])   # Shorts: Beine darunter frei
 		var fx := lx + (1 if kick >= 0 else -1)
 		_rect(img, mini(lx, fx), bottom - 1, 3, 2, P["b"])
 	# Rumpf
@@ -180,8 +184,8 @@ static func _make_char(id: String, frame: String) -> Image:
 	if id == "rocco":
 		_rect(img, 3, 6, 3, 5, P["g"])        # großer Rucksack
 		_px(img, 4, 7, P["a"])
-	elif id == "kim" or id == "ada":
-		_rect(img, 4, 7, 2, 3, P["g"])        # kleiner Rucksack / Tasche
+	elif id == "ada":
+		_rect(img, 4, 7, 2, 3, P["g"])        # Tasche
 	elif robot:
 		_rect(img, 6, 8, 4, 2, P["J"])
 		_px(img, 7, 9, P["a"])
@@ -200,11 +204,16 @@ static func _make_char(id: String, frame: String) -> Image:
 			_px(img, 10, 5, OUTLINE)
 		match id:
 			"kim":
-				_rect(img, 6, 1, 5, 2, P["a"])    # Kopftuch
-				_px(img, 5, 2, P["a"])
-				_px(img, 4, 3, P["a"])
-				_rect(img, 6, 3, 1, 3, P["h"])
-				_rect(img, 4, 4, 2, 2, P["h"])    # Zopf
+				# lange schwarze Haare, wehen beim Laufen und Springen nach hinten
+				_rect(img, 6, 1, 5, 2, P["h"])
+				_px(img, 10, 3, P["h"])           # Pony
+				_rect(img, 5, 2, 2, 7, P["h"])
+				var flow := 2 if frame in ["run1", "run3", "jump", "fall", "skid"] else 0
+				_rect(img, 4 - flow, 4, 2 + flow, 5, P["h"])
+				_rect(img, 4 - flow, 9, 2, 1 + (1 if flow == 0 else 0), P["h"])
+				_px(img, 7, 1, P["H"])
+				_px(img, 8, 1, P["H"])
+				_px(img, 5, 4, P["H"])
 			"rocco":
 				_rect(img, 6, 1, 5, 2, P["h"])    # Mütze
 				_rect(img, 6, 2, 5, 1, P["H"])
@@ -277,15 +286,15 @@ static func _make_dog(frame: String) -> Image:
 ## Jede Plattformart als links/mitte/rechts, 16 × 12; die Lauffläche liegt in Zeile 2 des Bildes.
 
 static func _build_platforms() -> void:
-	var rust := Color8(168, 82, 48)
-	var rust_l := Color8(214, 120, 70)
-	var rust_d := Color8(110, 50, 34)
-	var conc := Color8(150, 146, 140)
-	var conc_l := Color8(196, 192, 182)
-	var conc_d := Color8(98, 94, 92)
-	var leaf := Color8(70, 150, 70)
-	var leaf_l := Color8(118, 196, 96)
-	var leaf_d := Color8(40, 100, 52)
+	var rust := Color8(196, 94, 46)
+	var rust_l := Color8(236, 140, 72)
+	var rust_d := Color8(130, 58, 34)
+	var conc := Color8(204, 196, 178)
+	var conc_l := Color8(236, 230, 214)
+	var conc_d := Color8(150, 140, 124)
+	var leaf := Color8(70, 160, 70)
+	var leaf_l := Color8(132, 210, 92)
+	var leaf_d := Color8(38, 110, 58)
 	for part in ["l", "m", "r"]:
 		# Stahlträger (Doppel-T)
 		var s := _new(16, 12)
@@ -306,7 +315,10 @@ static func _build_platforms() -> void:
 		_rect(b, 0, 2, 16, 1, conc_l)
 		_rect(b, 0, 3, 16, 3, conc)
 		_rect(b, 0, 6, 16, 1, conc_d)
-		_rect(b, 1, 7, 14, 2, Color8(70, 66, 66))
+		_rect(b, 1, 7, 14, 2, Color8(120, 112, 100))
+		_px(b, 5, 7, Color8(176, 100, 60))
+		_px(b, 5, 8, Color8(176, 100, 60))
+		_px(b, 12, 7, Color8(176, 100, 60))
 		if part != "m":
 			_rect(b, 3 if part == "l" else 11, 3, 2, 2, conc_d)
 		_px(b, 9, 7, leaf)
@@ -315,20 +327,21 @@ static func _build_platforms() -> void:
 		_edge(b, part)
 		_add("balcony_" + part, b)
 		var rail := _new(16, 9)
-		_rect(rail, 0, 0, 16, 1, Color8(120, 130, 136))
+		_rect(rail, 0, 0, 16, 1, Color8(220, 116, 56))
+		_rect(rail, 0, 1, 16, 1, Color8(150, 72, 40))
 		for x in [1, 5, 9, 13]:
-			_rect(rail, x, 1, 1, 8, Color8(96, 104, 110))
+			_rect(rail, x, 2, 1, 7, Color8(170, 84, 44))
 		if part == "l":
-			_rect(rail, 0, 0, 1, 9, Color8(120, 130, 136))
+			_rect(rail, 0, 0, 1, 9, Color8(200, 102, 50))
 		if part == "r":
-			_rect(rail, 15, 0, 1, 9, Color8(120, 130, 136))
+			_rect(rail, 15, 0, 1, 9, Color8(200, 102, 50))
 		_rect(rail, 6, 1, 3, 2, leaf)
 		_add("rail_" + part, rail)
 		# Bröckelbalkon
 		var c := _new(16, 12)
-		_rect(c, 0, 2, 16, 1, Color8(186, 172, 156))
-		_rect(c, 0, 3, 16, 3, Color8(146, 130, 116))
-		_rect(c, 0, 6, 16, 1, Color8(96, 84, 76))
+		_rect(c, 0, 2, 16, 1, Color8(232, 214, 186))
+		_rect(c, 0, 3, 16, 3, Color8(198, 176, 148))
+		_rect(c, 0, 6, 16, 1, Color8(140, 120, 100))
 		_line(c, Vector2i(4, 2), Vector2i(6, 5), Color8(70, 58, 52))
 		_line(c, Vector2i(11, 3), Vector2i(10, 6), Color8(70, 58, 52))
 		if part == "l":
@@ -340,27 +353,27 @@ static func _build_platforms() -> void:
 		_add("crumble_" + part, c)
 		# Rostgerüst (Bretter auf Rohren)
 		var g := _new(16, 12)
-		_rect(g, 0, 2, 16, 2, Color8(170, 126, 76))
-		_rect(g, 0, 4, 16, 1, Color8(116, 82, 50))
+		_rect(g, 0, 2, 16, 2, Color8(196, 150, 96))
+		_rect(g, 0, 4, 16, 1, Color8(132, 94, 58))
 		for x in [5, 11]:
-			_px(g, x, 2, Color8(110, 76, 46))
-		_line(g, Vector2i(1, 5), Vector2i(14, 11), Color8(140, 130, 120))
-		_line(g, Vector2i(14, 5), Vector2i(1, 11), Color8(120, 110, 100))
+			_px(g, x, 2, Color8(130, 90, 54))
+		_line(g, Vector2i(1, 5), Vector2i(14, 11), Color8(206, 108, 54))
+		_line(g, Vector2i(14, 5), Vector2i(1, 11), Color8(160, 80, 44))
 		_edge(g, part)
 		_add("scaffold_" + part, g)
 		# Kranhaken-Palette
 		var h := _new(16, 12)
-		_rect(h, 0, 2, 16, 2, Color8(80, 120, 160))
-		_rect(h, 0, 4, 16, 2, Color8(54, 84, 120))
+		_rect(h, 0, 2, 16, 2, Color8(70, 130, 200))
+		_rect(h, 0, 4, 16, 2, Color8(46, 94, 156))
 		for x in [2, 7, 12]:
-			_rect(h, x, 6, 2, 2, Color8(54, 84, 120))
-		_rect(h, 0, 2, 16, 1, Color8(130, 170, 200))
+			_rect(h, x, 6, 2, 2, Color8(46, 94, 156))
+		_rect(h, 0, 2, 16, 1, Color8(150, 200, 240))
 		_edge(h, part)
 		_add("hook_" + part, h)
 		# Lastenkorb
 		var lf := _new(16, 12)
-		_rect(lf, 0, 2, 16, 2, Color8(200, 170, 60))
-		_rect(lf, 0, 4, 16, 2, Color8(140, 116, 40))
+		_rect(lf, 0, 2, 16, 2, Color8(226, 130, 64))
+		_rect(lf, 0, 4, 16, 2, Color8(160, 82, 44))
 		for x in range(0, 16, 4):
 			_rect(lf, x, 4, 2, 2, Color8(40, 36, 30))
 		_edge(lf, part)
@@ -380,6 +393,9 @@ static func _build_platforms() -> void:
 			_px(v, x + 1, 1, leaf)
 			_px(v, x, 7, leaf)
 			_px(v, x, 8, leaf_d)
+		_px(v, 5, 2, Color8(255, 236, 250))      # kleine Blüten
+		_px(v, 10, 3, Color8(255, 220, 90))
+		_px(v, 14, 2, Color8(250, 150, 190))
 		_edge(v, part)
 		_add("vine_" + part, v)
 		# Rettungsbrett
@@ -392,8 +408,8 @@ static func _build_platforms() -> void:
 	# Korb-Gitter (hinter der Figur) und Kranhaken
 	var cage := _new(16, 14)
 	for x in [0, 5, 10, 15]:
-		_rect(cage, x, 0, 1, 14, Color8(120, 104, 50))
-	_rect(cage, 0, 0, 16, 1, Color8(160, 140, 60))
+		_rect(cage, x, 0, 1, 14, Color8(170, 88, 46))
+	_rect(cage, 0, 0, 16, 1, Color8(220, 120, 60))
 	_add("cage", cage)
 	var hook := _new(9, 10)
 	_rect(hook, 3, 0, 3, 3, Color8(220, 180, 50))
@@ -439,18 +455,41 @@ static func _build_platforms() -> void:
 		_add("crate_%d" % used, cr)
 
 
-## Seitenabschluss der Plattform (links/rechts abgerundet + Umriss oben/unten).
+## Seitenabschluss der Plattform: Ecken abgerundet, dunkler Umriss oben, unten und an den Außenseiten
+## (hebt die Plattform vom hellen, belebten Hintergrund ab; zwischen den Kacheln keine Naht).
 static func _edge(img: Image, part: String) -> void:
 	if part == "l":
 		_px(img, 0, 2, Color(0, 0, 0, 0))
 	elif part == "r":
 		_px(img, 15, 2, Color(0, 0, 0, 0))
-	# dunkle Unterkante als Abschluss
+	var oc := Color(OUTLINE, 0.9)
+	var marks: Array[Vector2i] = []
 	for x in 16:
-		for y in range(11, 1, -1):
+		for y in range(11, 0, -1):
 			if img.get_pixel(x, y).a > 0.5:
-				_px(img, x, y + 1, Color(OUTLINE, 0.85))
+				marks.append(Vector2i(x, y + 1))
 				break
+		for y in range(0, 12):
+			if img.get_pixel(x, y).a > 0.5:
+				if y > 0:
+					marks.append(Vector2i(x, y - 1))
+				break
+	for y in 12:
+		if part == "l":
+			for x in 16:
+				if img.get_pixel(x, y).a > 0.5:
+					if x > 0:
+						marks.append(Vector2i(x - 1, y))
+					break
+		elif part == "r":
+			for x in range(15, -1, -1):
+				if img.get_pixel(x, y).a > 0.5:
+					if x < 15:
+						marks.append(Vector2i(x + 1, y))
+					break
+	for mk: Vector2i in marks:
+		if mk.x >= 0 and mk.y >= 0 and mk.x < img.get_width() and mk.y < img.get_height() and img.get_pixel(mk.x, mk.y).a < 0.5:
+			_px(img, mk.x, mk.y, oc)
 
 
 # --- Gegner ----------------------------------------------------------------------------------------
@@ -646,14 +685,37 @@ static func _build_misc() -> void:
 	_outline(bush)
 	_add("bush", bush)
 	var lamp := _new(12, 48)
-	_rect(lamp, 5, 4, 2, 44, Color8(70, 80, 84))
-	_rect(lamp, 5, 2, 6, 2, Color8(70, 80, 84))
+	_rect(lamp, 5, 4, 2, 44, Color8(176, 92, 50))
+	_rect(lamp, 5, 2, 6, 2, Color8(176, 92, 50))
 	_rect(lamp, 9, 4, 2, 2, Color8(200, 190, 120))
 	for y in range(10, 44, 5):
 		_px(lamp, 4 + (y % 3), y, Color8(80, 160, 70))
 		_px(lamp, 6, y + 1, Color8(60, 130, 64))
 	_outline(lamp)
 	_add("lamp", lamp)
+	# Wäsche an der Leine (Gruß an die Vorlage): Trainingsjacke, Shirt, Shirt blau, Jeans
+	var cloth := [["jacke", Color8(240, 242, 246), Color8(60, 118, 196)], ["shirt", Color8(244, 246, 248), Color8(214, 220, 228)],
+		["shirt_blau", Color8(56, 96, 190), Color8(40, 74, 156)], ["jeans", Color8(110, 150, 206), Color8(80, 118, 176)]]
+	for c: Array in cloth:
+		var im := _new(14, 16)
+		var c1: Color = c[1]
+		var c2: Color = c[2]
+		_rect(im, 6, 0, 2, 2, Color8(150, 110, 70))            # Bügel
+		if c[0] == "jeans":
+			_rect(im, 3, 2, 8, 3, c1)
+			_rect(im, 3, 5, 3, 10, c1)
+			_rect(im, 8, 5, 3, 10, c1)
+			_rect(im, 4, 5, 1, 10, c2)
+			_rect(im, 9, 5, 1, 10, c2)
+		else:
+			_rect(im, 1, 2, 12, 4, c1)                          # Ärmel
+			_rect(im, 3, 2, 8, 11, c1)
+			_rect(im, 9, 3, 2, 10, c2)
+			if c[0] == "jacke":
+				_rect(im, 3, 8, 8, 5, c2)
+				_rect(im, 6, 2, 1, 11, Color8(200, 60, 60))
+		_outline(im)
+		_add("laundry_" + String(c[0]), im)
 	# Schild für Höhenmarken
 	var sign := _new(30, 14)
 	_rect(sign, 0, 0, 30, 12, Color8(46, 120, 76))
@@ -675,134 +737,248 @@ static func _build_misc() -> void:
 
 
 # --- Große Texturen -----------------------------------------------------------------------------
+## Stil (Vorlage Leon, 02.12.): sonnige, verlassene Großstadt im Anime-Look – heller Beton mit Moos,
+## blaue Glasfenster, rostorange Rohre, üppiges Grün, Quellwolken am kräftig blauen Himmel.
 
-## Kachelbare Hochhaus-Silhouetten (senkrecht endlos): Türme mit Fensterrastern, Löchern, Efeu.
-static func _make_towers(w: int, h: int, bright: float, seed_k: int) -> Image:
+const TOWER_BASES := [Color8(204, 202, 190), Color8(184, 198, 184), Color8(212, 198, 172), Color8(192, 192, 204), Color8(198, 204, 196)]
+const BRICK := Color8(184, 104, 76)
+const GLASS := Color8(78, 142, 206)
+const GLASS_SHADE := Color8(56, 108, 170)
+const GLASS_SHINE := Color8(168, 214, 248)
+const GLASS_BROKEN := Color8(38, 52, 72)
+const MOSS := Color8(70, 152, 74)
+const MOSS_L := Color8(128, 200, 88)
+const MOSS_D := Color8(40, 106, 60)
+const RUST := Color8(186, 98, 52)
+
+
+static func _mix(a: Color, b: Color, k: float) -> Color:
+	return a.lerp(b, k)
+
+
+## Laubbüschel: dunkler Körper, helle Blätter oben links (auch über die Kachelkante hinweg).
+static func _bush(img: Image, cx: float, cy: float, r: float, rr: RandomNumberGenerator, wrap_h: int = 0) -> void:
+	var offs := [0.0]
+	if wrap_h > 0:
+		offs = [0.0, float(wrap_h), -float(wrap_h)]
+	for o: float in offs:
+		_circle(img, cx, cy + o, r, MOSS_D)
+		_circle(img, cx - r * 0.25, cy - r * 0.25 + o, r * 0.75, MOSS)
+		for i in int(r * 2.0):
+			var a := rr.randf() * TAU
+			var d := rr.randf() * r * 0.7
+			_px(img, int(cx + cos(a) * d - r * 0.3), int(cy + sin(a) * d - r * 0.35 + o), MOSS_L)
+
+
+## Kachelbare Hochhäuser (senkrecht endlos): heller Beton mit Licht- und Schattenseite, Geschossbänder,
+## blaue Glasfenster mit Glanz, Moos auf Simsen, Rostspuren, Ranken und Laubbüschel, abgebrochene Stellen.
+static func _make_towers(w: int, h: int, far: bool, seed_k: int) -> Image:
 	var img := _new(w, h)
 	var r := RandomNumberGenerator.new()
 	r.seed = 1000 + seed_k
-	var x := r.randi_range(0, 12)
-	while x < w - 10:
-		var tw := r.randi_range(26, 54)
-		tw = mini(tw, w - x - 4)
-		if tw < 16:
-			break
-		var base := Color(0.62, 0.62, 0.66) * bright
-		base.a = 1.0
-		var body := base.darkened(r.randf_range(0.0, 0.18))
-		_rect(img, x, 0, tw, h, body)
-		_rect(img, x, 0, 1, h, body.lightened(0.15))
-		_rect(img, x + tw - 2, 0, 2, h, body.darkened(0.25))
-		# Fensterraster
-		var fw := r.randi_range(2, 3)
-		var fh := r.randi_range(3, 4)
-		var gx := fw + r.randi_range(2, 3)
-		var gy := fh + r.randi_range(3, 5)
-		gy = int(h / float(maxi(1, int(h / float(gy)))))   # passt senkrecht genau → nahtlos
-		for wy in range(2, h, gy):
-			for wx in range(x + 3, x + tw - 3 - fw, gx):
-				var lit := r.randf()
-				var c := Color(0.30, 0.32, 0.38) * bright
-				if lit < 0.05:
-					c = Color(1.0, 0.85, 0.5)
-				elif lit < 0.2:
-					c = Color(0.80, 0.84, 0.92) * bright
-				c.a = 1.0
-				_rect(img, wx, wy, fw, fh, c)
-		# Löcher und Efeu
-		for i in r.randi_range(1, 3):
-			var hy := r.randi_range(0, h - 20)
-			var hx := x + r.randi_range(2, maxi(3, tw - 12))
-			_rect(img, hx, hy, r.randi_range(5, 10), r.randi_range(6, 14), Color(0, 0, 0, 0))
-		for i in r.randi_range(2, 5):
+	var fh := 8 if far else 16          # Geschosshöhe – teilt die Bildhöhe genau (nahtlos)
+	var x := r.randi_range(0, 16)
+	while x < w - 18:
+		var tw := r.randi_range(22, 40) if far else r.randi_range(34, 60)
+		tw = mini(tw, w - x - 2)
+		var base: Color = TOWER_BASES[r.randi_range(0, TOWER_BASES.size() - 1)]
+		if far and r.randf() < 0.2:
+			base = BRICK
+		var shade := base.darkened(0.24)
+		var sw := int(tw * 0.32)
+		_rect(img, x, 0, tw - sw, h, base)
+		_rect(img, x + tw - sw, 0, sw, h, shade)
+		_rect(img, x, 0, 1, h, base.lightened(0.3))
+		var ww := 1 if far else 3
+		var step := 3 if far else 5
+		for fy in range(0, h, fh):
+			_rect(img, x, fy, tw, 1, base.lightened(0.2))
+			_rect(img, x, fy + 1, tw, 1, base.darkened(0.12))
+			var wx := x + 2
+			while wx + ww < x + tw - 1:
+				var in_shade := wx >= x + tw - sw
+				var roll := r.randf()
+				if roll > 0.08:
+					var g := GLASS_SHADE if in_shade else GLASS
+					if roll < 0.2:
+						g = GLASS_BROKEN
+					_rect(img, wx, fy + 3, ww, fh - 5, g)
+					if g != GLASS_BROKEN and not far:
+						_px(img, wx, fy + 3, GLASS_SHINE)
+						_px(img, wx + 1, fy + 4, GLASS_SHINE.lerp(g, 0.5))
+				wx += step
+			# Moos auf dem Sims, Rostfahnen darunter
+			var mx := x
+			while mx < x + tw:
+				var run := r.randi_range(2, 9)
+				if r.randf() < 0.45:
+					_rect(img, mx, fy - 1, mini(run, x + tw - mx), 2, MOSS if r.randf() < 0.6 else MOSS_L)
+				elif r.randf() < 0.25 and not far:
+					var sx := mx + r.randi_range(0, 2)
+					for k in r.randi_range(2, 7):
+						_px(img, sx, (fy + 2 + k) % h, base.lerp(RUST, 0.55))
+				mx += run
+		# Ranken
+		for i in r.randi_range(2, 6):
 			var vx := x + r.randi_range(0, tw - 1)
 			var vy := r.randi_range(0, h - 1)
-			var vl := r.randi_range(10, 40)
-			var vc := Color(0.22, 0.42, 0.24) * bright
-			vc.a = 1.0
+			var vl := r.randi_range(16, 90 if not far else 40)
 			for k in vl:
-				_px(img, vx + int(sin(k * 0.4) * 1.5), (vy + k) % h, vc)
+				var xx := vx + int(sin(k * 0.3 + i) * 1.5)
+				_px(img, xx, (vy + k) % h, MOSS_D if k % 4 else MOSS)
 				if k % 3 == 0:
-					_px(img, vx + 1 + int(sin(k * 0.4) * 1.5), (vy + k) % h, vc.lightened(0.2))
-		x += tw + r.randi_range(14, 40)
+					_px(img, xx + 1, (vy + k) % h, MOSS_L)
+		# Laubbüschel
+		if not far:
+			for i in r.randi_range(2, 5):
+				_bush(img, x + r.randf_range(2, tw - 2), float(r.randi_range(0, h / fh - 1) * fh), r.randf_range(3.0, 6.5), r, h)
+		# abgebrochene Stellen
+		if r.randf() < 0.5:
+			var hy := r.randi_range(0, h - 30)
+			var hx := x + (0 if r.randf() < 0.5 else tw - 8)
+			_rect(img, hx, hy, r.randi_range(4, 9), r.randi_range(6, 18), Color(0, 0, 0, 0))
+		x += tw + (r.randi_range(16, 44) if far else r.randi_range(56, 120))
 	return img
 
 
-## Fassade am Rand des Spielfelds (32 × 384, senkrecht kachelbar): Fenster, Klimageräte, Efeu, Schilder.
+## Ferne Skyline mit abgebrochenen Spitzen (nicht senkrecht kachelbar): versinkt beim Klettern langsam.
+static func _make_skyline() -> Image:
+	var w := 512
+	var h := 200
+	var img := _new(w, h)
+	var r := RandomNumberGenerator.new()
+	r.seed = 3131
+	var x := 0
+	while x < w:
+		var tw := r.randi_range(18, 46)
+		var top := r.randi_range(10, 120)
+		var base: Color = TOWER_BASES[r.randi_range(0, TOWER_BASES.size() - 1)]
+		var shade := base.darkened(0.2)
+		for xx in range(x, mini(x + tw, w)):
+			# zerklüftete Oberkante: Stufen und Bruchkanten
+			var t := top + (r.randi_range(0, 4) if (xx - x) % 6 < 3 else 0)
+			if (xx - x) > tw * 0.6 and r.randf() < 0.3:
+				t += r.randi_range(2, 10)
+			for yy in range(t, h):
+				_px(img, xx, yy, shade if xx > x + tw * 0.68 else base)
+		for fy in range(top + 4, h, 6):
+			for wx in range(x + 2, x + tw - 2, 3):
+				if r.randf() < 0.8:
+					_px(img, wx, fy, GLASS_SHADE if wx > x + tw * 0.68 else GLASS)
+		if r.randf() < 0.35:
+			_rect(img, x + tw / 2, top - r.randi_range(6, 16), 1, 16, base.darkened(0.3))   # Antenne
+		for i in r.randi_range(1, 3):
+			_circle(img, x + r.randf_range(2, tw - 2), top + r.randf_range(0, 3), r.randf_range(2.0, 4.5), MOSS)
+		x += tw + r.randi_range(2, 12)
+	return img
+
+
+## Quellwolken (waagerecht kachelbar): flache Unterkante, weiße Kuppen, blaugraue Schattenseite unten.
+static func _make_clouds() -> Image:
+	var w := 512
+	var h := 170
+	var img := _new(w, h)
+	var r := RandomNumberGenerator.new()
+	r.seed = 4242
+	var white := Color8(255, 255, 255)
+	var shade := Color8(208, 224, 244)
+	var shade2 := Color8(184, 204, 232)
+	for c in 3:
+		var cx := 60.0 + c * 170.0 + r.randf_range(-20, 20)
+		var base_y := r.randf_range(110, 150)
+		var span := r.randf_range(80, 140)
+		var puffs: Array[Vector3] = []
+		for i in 9:
+			var k := float(i) / 8.0
+			var rad := r.randf_range(12, 26) * (1.0 - absf(k - 0.5) * 0.9)
+			var px := cx - span * 0.5 + k * span
+			puffs.append(Vector3(px, base_y - rad * 0.6 - r.randf_range(0, 14) * (1.0 - absf(k - 0.5) * 1.6), rad))
+		puffs.append(Vector3(cx + r.randf_range(-15, 15), base_y - 46, r.randf_range(22, 30)))
+		for dx in [-w, 0, w]:
+			for p: Vector3 in puffs:
+				for y in range(int(p.y - p.z), int(minf(p.y + p.z, base_y)) + 1):
+					for xx in range(int(p.x - p.z) + dx, int(p.x + p.z) + 1 + dx):
+						var ddx: float = xx - dx + 0.5 - p.x
+						var ddy := y + 0.5 - p.y
+						if ddx * ddx + ddy * ddy <= p.z * p.z and xx >= 0 and xx < w:
+							var lower := (y - (p.y - p.z * 0.1)) / maxf(p.z, 1.0)
+							var col := white
+							if y > base_y - 7:
+								col = shade2
+							elif lower > 0.35:
+								col = shade
+							var cur := img.get_pixel(xx, y)
+							if cur.a < 0.5 or col == white:
+								img.set_pixel(xx, y, col)
+	return img
+
+
+## Fassade am Rand des Spielfelds (40 × 384, senkrecht kachelbar): heller Beton, blaue Fenster,
+## rostiges Fallrohr, Klimageräte, Leiterstücke, Rostspuren und üppiges Grün.
 static func _make_facade(right: bool) -> Image:
 	var w := 40
 	var h := 384
 	var img := _new(w, h)
 	var r := RandomNumberGenerator.new()
 	r.seed = 77 if right else 55
-	var conc := Color8(108, 100, 96)
+	var conc := Color8(212, 204, 188)
 	_rect(img, 0, 0, w, h, conc)
-	for y in range(0, h, 4):
+	for y in range(0, h, 2):
 		for x in range(0, w, 2):
-			if r.randf() < 0.18:
-				_px(img, x, y + r.randi_range(0, 3), conc.darkened(r.randf_range(0.05, 0.15)))
+			if r.randf() < 0.14:
+				_px(img, x, y + r.randi_range(0, 1), conc.darkened(r.randf_range(0.04, 0.12)))
+	# zur Spielfeldseite hin (rechts) leicht schattiert
+	for x in range(30, w):
+		for y in h:
+			img.set_pixel(x, y, img.get_pixel(x, y).darkened((x - 30) * 0.03))
 	var floor_h := 32
 	for fy in range(0, h, floor_h):
-		_rect(img, 0, fy, w, 2, conc.lightened(0.18))
-		_rect(img, 0, fy + 2, w, 1, conc.darkened(0.3))
-		for wx in [6, 22]:
-			var broken := r.randf() < 0.3
-			var lit := r.randf() < 0.08
-			_rect(img, wx, fy + 8, 12, 16, Color8(30, 34, 44))
-			if lit:
-				_rect(img, wx + 1, fy + 9, 10, 14, Color8(240, 190, 100))
-			elif not broken:
-				_rect(img, wx + 1, fy + 9, 10, 14, Color8(70, 90, 110))
-				_line(img, Vector2i(wx + 2, fy + 22), Vector2i(wx + 9, fy + 10), Color8(120, 140, 160))
-			else:
-				_line(img, Vector2i(wx + 2, fy + 9), Vector2i(wx + 6, fy + 16), Color8(110, 130, 150))
-			_rect(img, wx - 1, fy + 24, 14, 2, conc.lightened(0.25))
-		if r.randf() < 0.35:
-			var ax := r.randi_range(4, 24)
-			_rect(img, ax, fy + 26, 10, 6, Color8(170, 172, 168))
-			_rect(img, ax + 2, fy + 27, 6, 3, Color8(110, 112, 110))
-	# Efeu in Bahnen
-	for i in 7:
+		_rect(img, 0, fy, w, 2, conc.lightened(0.15))
+		_rect(img, 0, fy + 2, w, 1, conc.darkened(0.25))
+		for wx in [3, 17]:
+			var broken := r.randf() < 0.25
+			_rect(img, wx, fy + 8, 11, 15, Color8(150, 140, 126))
+			_rect(img, wx + 1, fy + 9, 9, 13, GLASS_BROKEN if broken else GLASS)
+			if not broken:
+				_rect(img, wx + 1, fy + 9, 9, 1, GLASS_SHINE)
+				_line(img, Vector2i(wx + 2, fy + 20), Vector2i(wx + 7, fy + 11), GLASS_SHINE.lerp(GLASS, 0.4))
+				_rect(img, wx + 5, fy + 9, 1, 13, Color8(150, 140, 126))
+			_rect(img, wx - 1, fy + 23, 13, 2, conc.lightened(0.2))
+			for k in r.randi_range(2, 8):
+				_px(img, wx + r.randi_range(1, 9), fy + 25 + k, conc.lerp(RUST, 0.45))
+		if r.randf() < 0.3:
+			var ax := r.randi_range(2, 18)
+			_rect(img, ax, fy + 25, 10, 6, Color8(220, 222, 216))
+			_rect(img, ax + 2, fy + 26, 6, 3, Color8(150, 154, 150))
+			_px(img, ax + 9, fy + 31, RUST)
+	# rostiges Fallrohr nahe der Spielfeldkante, mit Schellen
+	_rect(img, 33, 0, 3, h, RUST)
+	_rect(img, 33, 0, 1, h, Color8(226, 140, 82))
+	_rect(img, 35, 0, 1, h, Color8(130, 64, 36))
+	for y in range(10, h, 48):
+		_rect(img, 32, y, 5, 2, Color8(110, 60, 40))
+	# Leiterstück
+	var ly := r.randi_range(0, h - 100)
+	for y in range(ly, ly + 90):
+		_px(img, 26, y, Color8(150, 82, 48))
+		_px(img, 30, y, Color8(150, 82, 48))
+		if (y - ly) % 6 == 0:
+			_rect(img, 26, y, 5, 1, Color8(176, 96, 56))
+	# Efeu-Bahnen und Büsche
+	for i in 6:
 		var vx := r.randi_range(0, w - 1)
 		var vy := r.randi_range(0, h - 1)
-		var vl := r.randi_range(40, 160)
+		var vl := r.randi_range(50, 170)
 		for k in vl:
 			var yy := (vy + k) % h
-			var xx := vx + int(sin(k * 0.15 + i) * 4.0)
+			var xx := vx + int(sin(k * 0.12 + i) * 5.0)
 			for d in range(-2, 3):
-				if r.randf() < 0.55:
-					var c := Color8(52, 120, 58) if r.randf() < 0.6 else Color8(92, 168, 80)
-					_px(img, clampi(xx + d, 0, w - 1), yy, c)
+				if r.randf() < 0.5:
+					_px(img, clampi(xx + d, 0, w - 1), yy, MOSS if r.randf() < 0.55 else (MOSS_L if r.randf() < 0.6 else MOSS_D))
+	for i in 7:
+		_bush(img, r.randf_range(0, w), float(r.randi_range(0, h / floor_h - 1) * floor_h + 1), r.randf_range(3.5, 7.0), r, h)
 	if right:
 		img.flip_x()
-	return img
-
-
-static func _make_clouds() -> Image:
-	var w := 256
-	var h := 160
-	var img := _new(w, h)
-	var r := RandomNumberGenerator.new()
-	r.seed = 4242
-	for i in 5:
-		var cx := r.randf_range(0, w)
-		var cy := r.randf_range(20, h - 20)
-		var len := r.randf_range(50, 90)
-		for dx in [-w, 0, w]:
-			# flache Wolkenbank: Ellipsen mit gerader Unterkante
-			for k in 5:
-				var ox: float = cx + dx - len * 0.5 + k * len / 4.0
-				var rx := r.randf_range(10, 16)
-				var ry := rx * 0.55
-				for y in range(int(cy - ry - 1), int(cy + 1)):
-					for x in range(int(ox - rx), int(ox + rx) + 1):
-						var nx: float = (x + 0.5 - ox) / rx
-						var ny := (y + 0.5 - (cy - ry * 0.2)) / ry
-						if nx * nx + ny * ny <= 1.0:
-							_px(img, x, y, Color(1, 1, 1, 1))
-			for x in range(int(cx + dx - len * 0.5 - 6), int(cx + dx + len * 0.5 + 6)):
-				_px(img, x, int(cy), Color(0.84, 0.86, 0.94, 1))
-				_px(img, x, int(cy) + 1, Color(0.84, 0.86, 0.94, 1))
 	return img
 
 

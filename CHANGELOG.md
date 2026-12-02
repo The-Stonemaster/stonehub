@@ -3,6 +3,18 @@
 Ausführliches Protokoll mit Ursachen und Entscheidungen: Claude-Projekt „Vibedeck“,
 `dokumentation/entwicklungsprotokoll.md`.
 
+## v0.20.1 – 02.12.2026
+
+- **Jumpocalypse: neuer Look** nach Leons Vorlage – sonnige, verlassene Großstadt im Anime-Stil statt Abenddämmerung:
+  kräftig blauer Himmel mit Quellwolken, ferne Skyline mit abgebrochenen Spitzen, helle bemooste Betontürme mit
+  blauen Glasfenstern, Laubbüscheln und Ranken, Dunst für die Tiefe; Fassaden mit rostigem Fallrohr und Leitern
+- Rostorange Geländer und Körbe, helle Betonbalkone, Rankenbrücken mit Blüten; alle Plattformen mit dunklem Umriss,
+  damit sie sich vom hellen Hintergrund abheben
+- Unten ein Kanal mit Lichtreflexen, Pflaster mit Grasbüscheln und eine Wäscheleine zwischen den Laternen
+- Tageszeit wandert mit der Höhe: Tag, Nachmittag, Sonnenuntergang ab 500 m, Nacht ab 750 m
+- Kim mit langen schwarzen Haaren, weißem Shirt und Jeansshorts; Giftnebel jetzt giftig gelbgrün (hebt sich vom Laub ab)
+- Schriftzug weiß-himmelblau mit tiefblauem Umriss; leichte Leiste hinter der Anzeige oben
+
 ## v0.20.0 – 02.12.2026
 
 - **Neues Spiel „Jumpocalypse“** (elfter Eintrag im Hauptmenü): endloser Kletter-Plattformer in Pixelgrafik –
