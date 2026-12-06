@@ -37,6 +37,11 @@ Stil:
                   Kisten, Raketenrucksack, Bröckeln, Ranken, Knarzen, Krähe, Warnung, Trümmer, Böe, Stromausfall,
                   Donner, Höhenmarke, neue Figur; Menüs als rostige Metall-Blips
   music_jumpocalypse  treibende Chiptune-Schleife in a-Moll (Rechteck-Melodie mit Echo, Achtel-Bass, Rausch-Schlagzeug)
+  ss_*            Schwimmstein – Paddel- und Ruderschläge, Spritzer, Anstoßen an Fliesen, Kentern, Aufrichten,
+                  Großbaum, Flaschenpost (Glas, Glocken), Papier, Funkeln; Schleifen für Plätschern, Rauschen am
+                  Rumpf, Außenborder, Z-Antrieb, Jetski, Luftschraube, Schaufelrad, Luftzug, Wasserfall,
+                  Hallen-Atmosphäre; Menüs als Wassertropfen
+  music_schwimmstein  verträumte Hallen-Musik (E-Piano, Flächen, Glockenspiel mit Echo, Tropfen), 76 BPM
 """
 import math
 import random
@@ -2088,6 +2093,256 @@ def jp_music():
     save("music_jumpocalypse", track, peak=0.8)
 
 
+# --- Schwimmstein ----------------------------------------------------------------------------
+ssrng = random.Random(2412)  # eigener Zufall (eigener Name!), damit alle übrigen Klänge bitgleich bleiben
+
+
+def snz(dur, vol=0.4, decay=0.05, lp=1.0, attack=0.001):
+    """Rauschen mit eigenem Zufall (Schwimmstein)."""
+    n = int(dur * RATE)
+    out = []
+    last = 0.0
+    for i in range(n):
+        t = i / RATE
+        last += (ssrng.uniform(-1, 1) - last) * lp
+        env = min(1.0, t / attack) * math.exp(-t / decay)
+        out.append(last * env * vol)
+    return out
+
+
+def plink(freq, dur=0.25, vol=0.3, rise=1.6):
+    """Wassertropfen: Sinus mit schnell steigender Tonhöhe."""
+    n = int(dur * RATE)
+    out = []
+    ph = 0.0
+    for i in range(n):
+        t = i / RATE
+        f = freq * (1.0 + (rise - 1.0) * (1.0 - math.exp(-t / 0.018)))
+        ph += f / RATE
+        env = min(1.0, t / 0.002) * math.exp(-t / (dur * 0.28))
+        out.append(math.sin(2 * math.pi * ph) * env * vol)
+    return out
+
+
+def ssplash(dur, vol, bright=0.5, body=True):
+    """Spritzer: gefiltertes Rauschen, dazu ein tiefes Blubb und ein paar Tropfen."""
+    parts = [snz(dur, vol=vol, decay=dur * 0.3, lp=0.25 + 0.5 * bright, attack=0.004)]
+    offs = [0.0]
+    if body:
+        parts.append(tone(min(dur, 0.25), 180, 70, kind="sine", vol=vol * 0.7, attack=0.002, decay=0.06))
+        offs.append(0.0)
+    for k in range(4):
+        parts.append(plink(ssrng.uniform(900, 2200), 0.12, vol * 0.18, rise=ssrng.uniform(1.3, 2.0)))
+        offs.append(ssrng.uniform(0.05, dur * 0.9))
+    return mix(*parts, offsets=offs)
+
+
+def sbubble_loop(dur, count, vol, fmin=300, fmax=1400):
+    """Nahtlose Schleife aus Plätscher-Tropfen."""
+    total = int(dur * RATE)
+    events = []
+    for _ in range(count):
+        events.append((plink(ssrng.uniform(fmin, fmax), ssrng.uniform(0.06, 0.18), vol * ssrng.uniform(0.3, 1.0),
+                             rise=ssrng.uniform(1.2, 1.9)), ssrng.uniform(0, total)))
+    return circular(total, events)
+
+
+def snoise_loop(dur, lp, vol, mod_rate=0.0, mod_depth=0.0):
+    """Nahtloses Rauschen (zweimal gefiltert), wahlweise langsam in der Lautstärke bewegt (ganze Perioden)."""
+    total = int(dur * RATE)
+    raw = [ssrng.uniform(-1, 1) for _ in range(total)]
+    a = periodic_lowpass(raw, lp)
+    b = periodic_lowpass(a, min(1.0, lp * 1.5))
+    cyc = max(1, round(mod_rate * dur)) if mod_rate > 0 else 0
+    out = []
+    for i in range(total):
+        m = 1.0 - mod_depth * (0.5 + 0.5 * math.sin(2 * math.pi * cyc * i / total)) if cyc else 1.0
+        out.append(b[i] * vol * m)
+    return out
+
+
+def engine_loop(fire_hz, dur, bright, uneven=0.0, noise_mix=0.2):
+    """Motor als Schleife: Zündstöße mit Resonanz (ganze Zahl von Stößen → nahtlos)."""
+    per = RATE / fire_hz
+    firings = max(1, round(dur * fire_hz))
+    total = int(round(per * firings))
+    events = []
+    for k in range(firings):
+        amp = 1.0 + uneven * math.sin(k * 2.39) * 0.5
+        n = int(per * 2.5)
+        burst = []
+        ph = 0.0
+        last = 0.0
+        f_res = 140.0 + 260.0 * bright
+        for i in range(n):
+            t = i / RATE
+            env = math.exp(-t / (0.006 + 0.004 * (1 - bright)))
+            ph += f_res / RATE
+            last += (ssrng.uniform(-1, 1) - last) * (0.2 + 0.4 * bright)
+            burst.append((math.sin(2 * math.pi * ph) * 0.7 + last * noise_mix * 3.0) * env * amp)
+        events.append((burst, int(k * per)))
+    loop = circular(total, events)
+    return periodic_lowpass(loop, 0.2 + 0.5 * bright)
+
+
+def ss_sounds():
+    save("ss_menu_move", plink(1500, 0.12, 0.32, rise=1.35))
+    save("ss_menu_accept", mix(plink(1100, 0.18, 0.3, rise=1.4), plink(1650, 0.22, 0.26, rise=1.5), offsets=[0.0, 0.07]))
+    save("ss_menu_back", plink(1300, 0.16, 0.28, rise=0.72))
+    save("ss_paddle", ssplash(0.45, 0.42, bright=0.55))
+    creak = []
+    ph = 0.0
+    n = int(0.22 * RATE)
+    for i in range(n):
+        t = i / RATE
+        f = 320 + 140 * math.sin(t * 40.0)
+        ph += f / RATE
+        creak.append(osc("saw", ph) * math.sin(math.pi * i / n) * 0.12)
+    save("ss_oar", mix(lowpass(creak, 0.3), ssplash(0.6, 0.38, bright=0.4), offsets=[0.0, 0.12]))
+    save("ss_splash", ssplash(0.35, 0.5, bright=0.6))
+    save("ss_bump", mix(tone(0.3, 95, 55, kind="sine", vol=0.7, attack=0.002, decay=0.09),
+                        snz(0.08, vol=0.35, decay=0.012, lp=0.9),
+                        tone(0.05, 2400, 1800, kind="triangle", vol=0.15, decay=0.012), offsets=[0.0, 0.0, 0.004]))
+    big = mix(snz(1.4, vol=0.55, decay=0.45, lp=0.35, attack=0.01), tone(0.5, 120, 45, kind="sine", vol=0.6, decay=0.18),
+              sbubble_loop(1.4, 22, 0.16, 200, 900))
+    save("ss_capsize", big)
+    sweep = []
+    last = 0.0
+    n = int(0.6 * RATE)
+    for i in range(n):
+        k = i / n
+        last += (ssrng.uniform(-1, 1) - last) * (0.05 + 0.4 * k)
+        sweep.append(last * math.sin(math.pi * k) * 0.5)
+    save("ss_upright", mix(sweep, ssplash(0.5, 0.35, bright=0.5), offsets=[0.0, 0.42]))
+    whoosh = []
+    last = 0.0
+    n = int(0.35 * RATE)
+    for i in range(n):
+        k = i / n
+        last += (ssrng.uniform(-1, 1) - last) * (0.08 + 0.25 * math.sin(math.pi * k))
+        whoosh.append(last * math.sin(math.pi * k) * 0.45)
+    save("ss_tack", mix(whoosh, tone(0.12, 260, 180, kind="triangle", vol=0.35, decay=0.03),
+                        tone(0.1, 520, 400, kind="sine", vol=0.15, decay=0.02), offsets=[0.0, 0.3, 0.3]))
+    bell = lambda f, v, d: mix(tone(d, f, kind="sine", vol=v, attack=0.002, decay=d * 0.35),
+                               tone(d, f * 2.76, kind="sine", vol=v * 0.25, attack=0.002, decay=d * 0.12))
+    save("ss_bottle", mix(tone(0.06, 3200, kind="sine", vol=0.25, decay=0.015), bell(1046.5, 0.22, 0.9),
+                          bell(1318.5, 0.2, 0.9), bell(1568.0, 0.2, 1.0), bell(2093.0, 0.16, 1.1),
+                          offsets=[0.0, 0.05, 0.16, 0.27, 0.38]))
+    crackle = []
+    n = int(0.6 * RATE)
+    for i in range(n):
+        v = 0.0
+        if ssrng.random() < 0.02:
+            v = ssrng.uniform(-1, 1)
+        crackle.append(v)
+    crackle = lowpass(crackle, 0.5)
+    save("ss_paper", mix(crackle, snz(0.6, vol=0.08, decay=0.25, lp=0.6), offsets=[0.0, 0.0]))
+    save("ss_chime", mix(bell(2349.3, 0.09, 1.2), bell(2793.8, 0.07, 1.2), bell(3520.0, 0.05, 1.4),
+                         offsets=[0.0, 0.11, 0.24]))
+    # Schleifen
+    lap = sbubble_loop(4.0, 60, 0.22, 250, 1100)
+    bed = snoise_loop(4.0, 0.03, 0.25, mod_rate=0.5, mod_depth=0.6)
+    save("ss_water_loop", [a + b for a, b in zip(lap, bed)])
+    save("ss_rush_loop", snoise_loop(3.0, 0.22, 0.7, mod_rate=1.0, mod_depth=0.25))
+    save("ss_outboard_loop", engine_loop(48.0, 1.0, 0.85, uneven=0.15, noise_mix=0.25))
+    save("ss_inboard_loop", engine_loop(34.0, 1.0, 0.45, uneven=0.5, noise_mix=0.12))
+    jet = engine_loop(40.0, 1.0, 0.6, uneven=0.1, noise_mix=0.15)
+    whine_c = round(620.0 * len(jet) / RATE)
+    hiss = snoise_loop(len(jet) / RATE, 0.5, 0.25)
+    save("ss_jet_loop", [j * 0.7 + 0.12 * math.sin(2 * math.pi * whine_c * i / len(jet)) + hiss[i]
+                         for i, j in enumerate(jet)])
+    fan_total = RATE
+    roar = snoise_loop(1.0, 0.12, 0.6)
+    blade_c = 38
+    save("ss_fan_loop", [roar[i] * (0.65 + 0.35 * math.sin(2 * math.pi * blade_c * i / fan_total))
+                         + 0.18 * math.sin(2 * math.pi * 76 * i / fan_total) for i in range(fan_total)])
+    churn_total = 2 * RATE
+    churn_events = []
+    for k in range(6):
+        churn_events.append((ssplash(0.3, 0.25, bright=0.4, body=False), k * churn_total / 6 + ssrng.uniform(-200, 200)))
+    churn = circular(churn_total, churn_events)
+    tick = [0.0] * churn_total
+    for k in range(12):
+        s0 = int(k * churn_total / 12)
+        for i in range(200):
+            tick[(s0 + i) % churn_total] += math.exp(-i / 30.0) * 0.08 * (1 if i % 7 < 3 else -1)
+    save("ss_pedal_loop", [a + b for a, b in zip(churn, tick)])
+    save("ss_wind_loop", snoise_loop(6.0, 0.02, 0.9, mod_rate=0.34, mod_depth=0.7))
+    fall_total = 4 * RATE
+    roar_f = snoise_loop(4.0, 0.35, 0.55)
+    low_f = snoise_loop(4.0, 0.04, 0.6)
+    drops = sbubble_loop(4.0, 140, 0.12, 500, 2400)
+    save("ss_waterfall_loop", [roar_f[i] + low_f[i] + drops[i] for i in range(fall_total)])
+    amb_total = 12 * RATE
+    drone = [0.05 * math.sin(2 * math.pi * round(55 * 12) * i / amb_total) + 0.03 * math.sin(2 * math.pi * round(82.5 * 12) * i / amb_total)
+             for i in range(amb_total)]
+    air = snoise_loop(12.0, 0.015, 0.25, mod_rate=0.25, mod_depth=0.5)
+    events = []
+    for k in range(9):
+        p = plink(ssrng.uniform(700, 1500), 0.3, 0.12, rise=ssrng.uniform(1.3, 1.8))
+        at = ssrng.uniform(0, amb_total)
+        events.append((p, at))
+        events.append(([v * 0.35 for v in p], at + 0.21 * RATE))
+        events.append(([v * 0.15 for v in p], at + 0.42 * RATE))
+    drips = circular(amb_total, events)
+    save("ss_ambient", [drone[i] + air[i] + drips[i] for i in range(amb_total)], peak=0.6)
+
+
+def ss_music():
+    """Verträumte Hallen-Musik (76 BPM, 16 Takte, ca. 50 s), nahtlos: weiche E-Piano-Akkorde mit Tremolo
+    (Dmaj9 – F#m7 – Bm9 – Gmaj7, dann Em9 – A13), Flächen, runder Bass, Glockenspiel-Arpeggio mit Echo,
+    Wassertropfen als leise Perkussion, eine einfache Melodie in der zweiten Hälfte. Läuft durchgehend."""
+    bpm = 76
+    beat = 60.0 / bpm
+    bars = 16
+    total = int(bars * 4 * beat * RATE)
+    track = [0.0] * total
+
+    def put(sound, at, vol=1.0):
+        s0 = int(at * RATE)
+        for i, v in enumerate(sound):
+            track[(s0 + i) % total] += v * vol
+
+    def epiano(freq, dur, vol):
+        n = int(dur * RATE)
+        out = []
+        ph = 0.0
+        for i in range(n):
+            t = i / RATE
+            ph += freq / RATE
+            env = min(1.0, t / 0.008) * math.exp(-t / 1.6)
+            trem = 1.0 + 0.18 * math.sin(2 * math.pi * 4.2 * t)
+            v = math.sin(2 * math.pi * ph) + 0.35 * math.sin(4 * math.pi * ph) * math.exp(-t / 0.25)
+            out.append(v * env * vol * trem)
+        return out
+
+    prog = [(38, [54, 57, 61, 64]), (42, [54, 57, 61, 64]), (35, [54, 57, 61, 62]), (31, [54, 57, 59, 62]),
+            (38, [54, 57, 61, 64]), (42, [52, 57, 61, 64]), (40, [55, 59, 62, 66]), (33, [55, 59, 61, 66])] * 2
+    bar_len = 4 * beat
+    arp = [0, 2, 1, 3, 2, 1, 3, 2]
+    for b, (root, ch) in enumerate(prog):
+        at = b * bar_len
+        for k, n in enumerate(ch):
+            put(epiano(midi(n), bar_len * 0.9, 0.05), at + k * 0.012)
+            put(epiano(midi(n), bar_len * 0.5, 0.025), at + 2.5 * beat + k * 0.01)
+        put(mpad(bar_len + 1.5, midi(ch[0] - 12), 0.022, att=0.9, rel=1.4, wob_rate=0.15), at)
+        put(mpad(bar_len + 1.5, midi(ch[2]), 0.016, att=1.1, rel=1.4, wob_rate=0.21), at)
+        put(tone(beat * 1.8, midi(root - 12), kind="sine", vol=0.2, attack=0.02, decay=0.9), at)
+        put(tone(beat * 1.2, midi(root - 12 + 7), kind="sine", vol=0.12, attack=0.02, decay=0.6), at + 2.0 * beat)
+        for k, idx in enumerate(arp):
+            note = ch[idx] + 24
+            m = mallet(midi(note), 0.9, 0.035, decay=0.28)
+            put(m, at + k * beat * 0.5)
+            put(m, at + k * beat * 0.5 + beat * 0.75, 0.3)
+        put(plink(ssrng.uniform(1200, 1800), 0.2, 0.05, rise=1.5), at + ssrng.choice([1.5, 2.25, 3.5]) * beat)
+    mel = [(0, 73, 2), (2, 76, 1), (3, 74, 1), (4, 73, 3), (8, 71, 2), (10, 73, 1), (11, 74, 1), (12, 69, 4),
+           (16, 73, 2), (18, 78, 2), (20, 76, 2), (22, 74, 2), (24, 73, 1.5), (25.5, 71, 0.5), (26, 69, 2), (28, 71, 4)]
+    for pos, n, d in mel:
+        put(mallet(midi(n), d * beat + 1.0, 0.075, decay=0.6), (32 + pos) * beat)
+        put(epiano(midi(n), d * beat + 0.5, 0.03), (32 + pos) * beat)
+    save("music_schwimmstein", track, peak=0.55)
+
+
 if __name__ == "__main__":
     print(f"-> {OUT}")
     hub_sounds()
@@ -2115,3 +2370,5 @@ if __name__ == "__main__":
     sc_music()
     jp_sounds()
     jp_music()
+    ss_sounds()
+    ss_music()

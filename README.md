@@ -10,7 +10,8 @@ Die Spezifikationen liegen im Claude-Projekt „Vibedeck“:
 `spezifikation/alge-alge-alge.md` (Spiel Alge Alge Alge), `spezifikation/steinfall.md` (Spiel Steinfall)
 `spezifikation/poly-evolve.md` (Spiel Poly-evolve),
 `spezifikation/cs-no.md` (Spiel CS:NO), `spezifikation/mondwerk.md` (Spiel Mondwerk),
-`spezifikation/steinclicker.md` (Spiel Steinclicker) und `spezifikation/jumpocalypse.md` (Spiel Jumpocalypse).
+`spezifikation/steinclicker.md` (Spiel Steinclicker), `spezifikation/jumpocalypse.md` (Spiel Jumpocalypse)
+und `spezifikation/schwimmstein.md` (Spiel Schwimmstein).
 
 ## Spiele
 
@@ -27,6 +28,7 @@ Die Spezifikationen liegen im Claude-Projekt „Vibedeck“:
 | Mondwerk | `game/games/mondwerk/` | Automatisierung am Mond-Südpol (2D-Pixelgrafik): Regolith, Ilmenit und Wassereis fördern, Förderbänder, Sortierer, Solar und Akkus für die Mondnacht, Elektrolyse, Wasserstoff-Reduktion, Treibstoff für die Rückkehrrakete; 8 Missionen, danach endlos |
 | Steinclicker | `game/games/steinclicker/` | Klickspiel im Stil klassischer Idle-Spiele (2D, glänzend gezeichnet): auf einen Stein klopfen (A oder Touchscreen), 16 Gebäude vom Meißel bis zum Urknall-Labor, 153 Upgrades, Goldsteine mit Effekten, 118 Erfolge, neues Zeitalter gegen Urgestein mit Erbe; drei Spielstände, Offline-Ertrag |
 | Jumpocalypse | `game/games/jumpocalypse/` | Endloser Kletter-Plattformer (2D-Pixelgrafik) an überwucherten Wolkenkratzern einer verlassenen Großstadt: Sprung mit Schwung, 3 Herzen, steigender Giftnebel, Mutanten und Krähen, tückische Plattformen, Böen, Trümmerregen, Stromausfall; Versorgungskisten mit Gegenständen; sechs Figuren, freigeschaltet über die Höhe |
+| Schwimmstein | `game/games/schwimmstein/` | Boot-Simulator in 3D (Low Poly) in endlosen, überfluteten Fliesenhallen: Säulenhallen mit Wasserfällen aus runden Oberlichtern, Gartenhallen, Bahnenbecken, Kuppelsäle, Kanäle und Kammern, jede Fahrt anders; acht Boote mit eigener Physik (Kajak, Ruderboot, Schwan-Tretboot, Schlauchboot, Sportboot, Jetski, Luftkissenboot, Segeljolle), Auftrieb je Rumpfsäule auf echten Wellen, Kielwasser, Strömung, Kentern; 40 Flaschenposten zum Sammeln |
 
 ## Aufbau
 
@@ -54,6 +56,7 @@ Die Spezifikationen liegen im Claude-Projekt „Vibedeck“:
 | `tests/test_mondwerk.gd` | Tests für Mondwerk (Daten, Karte, Bauregeln, Bänder, Kreuzung/Verteiler/Sortierer, Maschinen, Strom und Mondnacht, Missionen, Rakete, Spielstände, Ablauf; Bot spielt bis zum Raketenstart und misst die Rechenzeit) |
 | `tests/test_steinclicker.gd` | Tests für Steinclicker (Daten, Zahlenformat, Preise, Produktion, Upgrades, Goldsteine, Erfolge, Urgestein, Offline-Ertrag, Spielstände, Ablauf mit A-Tasten und Touchscreen; Bot spielt zwei Stunden und misst die Rechenzeit) |
 | `tests/test_jumpocalypse.gd` | Tests für Jumpocalypse (Sprungwerte, Weltgenerator mit erreichbarem Hauptweg, Plattformarten, Gegner, Herzen und Absturz, Nebel, Gegenstände, Figuren, Ereignisse, Punkte, Ablauf mit Tastendrücken; Kletter-Bot prüft die Schaffbarkeit und misst die Rechenzeit) |
+| `tests/test_schwimmstein.gd` | Tests für Schwimmstein (Wasserformel, Ringwellen, Strömung, Wasserfälle, Luftzug; Weltgenerator lückenlos und zusammenhängend, Bau jeder Raumart; Schwimmlage, Tempo, Trägheit, Lenken, Gleiten, Kentern, Segeln, Luftkissen, Kielwasser, Anstoßen je Boot; Figur, Flaschenposten, Spielstand, Ablauf mit Tastendrücken, Rechenzeit) |
 | `CHANGELOG.md` | Änderungen je Version |
 | `VERSION` | Version von Stonehub (Release-Tag `v<VERSION>`) |
 | `starter/VERSION` | Version des Starters |

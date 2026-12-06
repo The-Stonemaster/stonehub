@@ -3,6 +3,28 @@
 Ausführliches Protokoll mit Ursachen und Entscheidungen: Claude-Projekt „Vibedeck“,
 `dokumentation/entwicklungsprotokoll.md`.
 
+## v0.21.0 – 02.12.2026
+
+- **Neues Spiel „Schwimmstein“** (zwölfter Eintrag im Hauptmenü): Boot-Simulator in 3D (Low Poly) nach Leons
+  Vorlagebild – überflutete, helle Fliesenhallen mit dicken Säulen, Wasserfällen aus runden Oberlichtern,
+  Ranken und Pflanzeninseln, türkisem Wasser mit Lichtnetz am Boden
+- **Endlos erzeugt, jede Fahrt anders:** Säulenhallen, Gartenhallen, Bahnenbecken, Kuppelsäle mit großem
+  Wasserfall oder Insel, Kanäle (teils mit Strömung) und kleine Kammern, verbunden durch Bögen; alle Räume sind
+  miteinander verbunden. Räume werden beim Fahren im Hintergrund gebaut und hinter dir wieder entfernt
+- **Acht Boote mit eigener Physik:** Kajak (LT/RT paddeln links/rechts), Ruderboot (rückwärts sitzend, dreht auf
+  der Stelle), Schwan-Tretboot, Schlauchboot mit Außenborder, Sportboot mit Z-Antrieb, Jetski (lenkt nur mit
+  Schub), Luftkissenboot (rutscht, fährt über die Stege) und Segeljolle (Schot trimmen, nicht gegen den Wind)
+- **Wasserphysik:** Auftrieb je Rumpfsäule auf den echten Wellen (Krängen, Stampfen, Schaukeln), Widerstand
+  längs/quer, mitbewegte Wassermasse (Trägheit), Wellenwiderstand und Gleiten, Kielwasser aus Ringwellen,
+  in dem andere Boote und das eigene später schaukeln, Wasserfälle drücken und treiben weg, Strömung, Kentern
+  und Aufrichten (Y)
+- **Die Fahrerin aus der Vorlage** (blaue Jacke, Zopf, Rucksack) paddelt, rudert, tritt, lenkt und reitet aus
+- **40 Flaschenposten:** treiben in stillen Ecken, hinter Wasserfällen und in Kammern, funkeln und klingen
+  leise; jede enthält die nächste Botschaft einer kleinen Geschichte; Album (Select), Sammlung wird gespeichert
+- Spiegelung der Halle im Wasser (in der Pause abschaltbar), Gischt, eigene Klänge und verträumte Musik
+- `test_schwimmstein`: 109 Prüfungen (Wasser, Welt, alle Boote, Figur, Flaschenposten, Ablauf mit
+  Tastendrücken, Rechenzeit); `test_hub` prüft Schwimmstein unter Jumpocalypse
+
 ## v0.20.1 – 02.12.2026
 
 - **Jumpocalypse: neuer Look** nach Leons Vorlage – sonnige, verlassene Großstadt im Anime-Stil statt Abenddämmerung:
