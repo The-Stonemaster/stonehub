@@ -11,7 +11,7 @@ Die Spezifikationen liegen im Claude-Projekt „Vibedeck“:
 `spezifikation/poly-evolve.md` (Spiel Poly-evolve),
 `spezifikation/cs-no.md` (Spiel CS:NO), `spezifikation/mondwerk.md` (Spiel Mondwerk),
 `spezifikation/steinclicker.md` (Spiel Steinclicker), `spezifikation/jumpocalypse.md` (Spiel Jumpocalypse)
-und `spezifikation/schwimmstein.md` (Spiel Schwimmstein).
+`spezifikation/schwimmstein.md` (Spiel Schwimmstein) und `spezifikation/athena.md` (Spiel Athena).
 
 ## Spiele
 
@@ -29,6 +29,7 @@ und `spezifikation/schwimmstein.md` (Spiel Schwimmstein).
 | Steinclicker | `game/games/steinclicker/` | Klickspiel im Stil klassischer Idle-Spiele (2D, glänzend gezeichnet): auf einen Stein klopfen (A oder Touchscreen), 16 Gebäude vom Meißel bis zum Urknall-Labor, 153 Upgrades, Goldsteine mit Effekten, 118 Erfolge, neues Zeitalter gegen Urgestein mit Erbe; drei Spielstände, Offline-Ertrag |
 | Jumpocalypse | `game/games/jumpocalypse/` | Endloser Kletter-Plattformer (2D-Pixelgrafik) an überwucherten Wolkenkratzern einer verlassenen Großstadt: Sprung mit Schwung, 3 Herzen, steigender Giftnebel, Mutanten und Krähen, tückische Plattformen, Böen, Trümmerregen, Stromausfall; Versorgungskisten mit Gegenständen; sechs Figuren, freigeschaltet über die Höhe |
 | Schwimmstein | `game/games/schwimmstein/` | Boot-Simulator in 3D (Low Poly) in endlosen, überfluteten Fliesenhallen: Säulenhallen mit Wasserfällen aus runden Oberlichtern, Gartenhallen, Bahnenbecken, Kuppelsäle, Kanäle und Kammern, jede Fahrt anders; acht Boote mit eigener Physik (Kajak, Ruderboot, Schwan-Tretboot, Schlauchboot, Sportboot, Jetski, Luftkissenboot, Segeljolle), Auftrieb je Rumpfsäule auf echten Wellen, Kielwasser, Strömung, Kentern; 40 Flaschenposten zum Sammeln |
+| Athena | `game/games/athena/` | Pixelabenteuer von oben im Stil der 16-Bit-Heimkonsolen (ca. 30 Minuten Geschichte): Der Steinmagier rettet die KI Athena aus ihrem Turm – Tal mit Dorf, Wald, Fluss, Steinkreis und Ruinenfeld, zwei Dungeons (Wurzeltempel, Athenas Turm) mit Rätseln, Schlüsseln und Bossen; Schwert, Bogen und vier Steinzauber (Steingeschoss, Steinblock, Steinhaut, Beben); drei Spielstände mit Autospeichern |
 
 ## Aufbau
 
@@ -57,6 +58,7 @@ und `spezifikation/schwimmstein.md` (Spiel Schwimmstein).
 | `tests/test_steinclicker.gd` | Tests für Steinclicker (Daten, Zahlenformat, Preise, Produktion, Upgrades, Goldsteine, Erfolge, Urgestein, Offline-Ertrag, Spielstände, Ablauf mit A-Tasten und Touchscreen; Bot spielt zwei Stunden und misst die Rechenzeit) |
 | `tests/test_jumpocalypse.gd` | Tests für Jumpocalypse (Sprungwerte, Weltgenerator mit erreichbarem Hauptweg, Plattformarten, Gegner, Herzen und Absturz, Nebel, Gegenstände, Figuren, Ereignisse, Punkte, Ablauf mit Tastendrücken; Kletter-Bot prüft die Schaffbarkeit und misst die Rechenzeit) |
 | `tests/test_schwimmstein.gd` | Tests für Schwimmstein (Wasserformel, Ringwellen, Strömung, Wasserfälle, Luftzug; Weltgenerator lückenlos und zusammenhängend, Bau jeder Raumart; Schwimmlage, Tempo, Trägheit, Lenken, Gleiten, Kentern, Segeln, Luftkissen, Kielwasser, Anstoßen je Boot; Figur, Flaschenposten, Spielstand, Ablauf mit Tastendrücken, Rechenzeit) |
+| `tests/test_athena.gd` | Tests für Athena (alle Räume: Größe, Zeichen, Übergänge auf beiden Seiten gleich, Türen, Treppen und Ausgänge; Geschichte von Anfang bis Ende mit echten Eingaben durchgespielt; Rätsel, Zauber, Schlüssel, Gegner, Bosse, Laden, Fallen und Weiter, Spielstand versionsübergreifend, Rechenzeit) |
 | `CHANGELOG.md` | Änderungen je Version |
 | `VERSION` | Version von Stonehub (Release-Tag `v<VERSION>`) |
 | `starter/VERSION` | Version des Starters |
@@ -76,6 +78,8 @@ $GODOT --headless --path game --script ../tests/test_csno.gd
 $GODOT --headless --path game --script ../tests/test_mondwerk.gd
 $GODOT --headless --path game --script ../tests/test_steinclicker.gd
 $GODOT --headless --path game --script ../tests/test_jumpocalypse.gd
+$GODOT --headless --fixed-fps 90 --path game --script ../tests/test_schwimmstein.gd
+$GODOT --headless --path game --script ../tests/test_athena.gd
 ```
 
 `--fixed-fps 90` bei Tractioneer: Die Fahrphysik läuft über die Physik-Engine – so gibt es einen

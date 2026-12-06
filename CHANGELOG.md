@@ -3,6 +3,31 @@
 Ausführliches Protokoll mit Ursachen und Entscheidungen: Claude-Projekt „Vibedeck“,
 `dokumentation/entwicklungsprotokoll.md`.
 
+## v0.22.0 – 06.12.2026
+
+- **Neues Spiel „Athena“** (dreizehnter Eintrag im Hauptmenü): Pixelabenteuer von oben im Stil der
+  16-Bit-Heimkonsolen mit rund 30 Minuten Geschichte – der Steinmagier rettet die KI Athena aus ihrem Turm,
+  den das Kriegsprogramm ARES an sich gerissen hat
+- **Welt:** Tal Kieselgrund mit Dorf (Hütte, Dorfälteste, Schmiede, Laden), Seeufer, Flüsterwald, Fluss mit
+  versunkener Brücke, Steinkreis, Hochland und elektrisch geladenem Ruinenfeld; Raumwechsel über den Rand mit
+  Bildlauf, Türen und Treppen mit Blende
+- **Zwei Dungeons:** Wurzeltempel (Schlüssel, Druckplatte, Gruben, Steinaugen, großer Schlüssel, Boss
+  Mooskoloss) und Athenas Turm über drei Etagen (Rostwächter, Laser, Stromboden, rissige Wände,
+  Kristallschalter, Boss ARES mit Schildknoten und Laserstrahl)
+- **Ausrüstung:** Sternenklinge, Bogen der Alten und vier Steinzauber – Steingeschoss, Steinblock (Platten
+  beschweren, Gruben füllen, Laser aufhalten, schieben), Steinhaut (halber Schaden, schützt vor Strom), Beben
+  (betäubt, bricht rissige Wände und Felsbrocken); Magie lädt sich langsam auf
+- Herzen in Vierteln, Herzcontainer nach jedem Boss, Herzteil und Heiltrank bei Tilda, Kiesel als Währung,
+  Fallen mit „Weiter“ am Dungeon-Eingang bzw. im Dorf
+- Figuren, Texte und Zwischensequenzen (Einleitung, Athena spricht durch Runensteine und Steinkreis, ARES
+  spottet), Abspann mit Spielzeit; danach weiter im Tal
+- Drei Spielstände mit Autospeichern bei jedem Raumwechsel und wichtigen Funden (versionsübergreifend)
+- Pause mit aktuellem Ziel, Ausrüstung und Karte des Gebiets
+- Pixelgrafik komplett im Code erzeugt; 43 eigene Klänge und sechs eigene Musikstücke (Oberwelt, Dorf,
+  Tempel, Turm, Boss, Athenas Thema); alle übrigen Klänge unverändert
+- Tests: `test_athena` (Räume und Übergänge, Mechaniken, Spielstand, ein Bot spielt die ganze Geschichte
+  mit echten Eingaben durch, Rechenzeit, echte Spielszene); in der Release-Automatik
+
 ## v0.21.0 – 02.12.2026
 
 - **Neues Spiel „Schwimmstein“** (zwölfter Eintrag im Hauptmenü): Boot-Simulator in 3D (Low Poly) nach Leons

@@ -42,6 +42,15 @@ Stil:
                   Rumpf, Außenborder, Z-Antrieb, Jetski, Luftschraube, Schaufelrad, Luftzug, Wasserfall,
                   Hallen-Atmosphäre; Menüs als Wassertropfen
   music_schwimmstein  verträumte Hallen-Musik (E-Piano, Flächen, Glockenspiel mit Echo, Tropfen), 76 BPM
+  at_*            Athena – Schwert, Bogen, Steinzauber (Geschoss, Block, Steinhaut, Beben), Treffer, Herzen,
+                  Kristalle, Kiesel, Truhe, Fanfare für Gegenstände, Rätsel gelöst, Türen, Schlösser, Treppen,
+                  Schalter, Strom, Laser, Bossklänge; Menüs als weiche 16-Bit-Blips
+  music_athena        Oberwelt: heldenhafter Marsch in D-Dur (Pulse-Melodie, Streicher, Bass, Schlagzeug), 132 BPM
+  music_athena_dorf   Dorf und Häuser: ruhige Harfe und Flöte in F-Dur, 92 BPM
+  music_athena_tempel Wurzeltempel: geheimnisvoll in a-Moll (Flächen, gezupfte Arpeggios, Tropfen), 84 BPM
+  music_athena_turm   Athenas Turm: Synthesizer-Arpeggios in e-Moll, pulsierender Bass, 120 BPM
+  music_athena_boss   Bosskampf: treibend in c-Moll (Bass-Ostinato, Streicher-Stöße, Schlagzeug), 150 BPM
+  music_athena_finale Athenas Thema: warm in G-Dur (Streicher, Glocken, sanfte Melodie), Titelbild und Abspann, 76 BPM
 """
 import math
 import random
@@ -2343,6 +2352,378 @@ def ss_music():
     save("music_schwimmstein", track, peak=0.55)
 
 
+atrng = random.Random(2027)  # eigener Zufall, damit alle übrigen Klänge bitgleich bleiben
+
+
+def anz(dur, vol=0.4, decay=0.05, lp=1.0, attack=0.0005, hp=0.0):
+    n = int(dur * RATE)
+    out = []
+    last = 0.0
+    prev = 0.0
+    for i in range(n):
+        t = i / RATE
+        last += (atrng.uniform(-1, 1) - last) * lp
+        v = last
+        if hp > 0.0:
+            v = last - prev * hp
+            prev = last
+        out.append(v * min(1.0, t / attack) * math.exp(-t / decay) * vol)
+    return out
+
+
+def atbell(freq, dur, vol, decay=0.6):
+    n = int(dur * RATE)
+    out = []
+    for i in range(n):
+        t = i / RATE
+        env = min(1.0, t / 0.003) * math.exp(-t / decay)
+        v = math.sin(2 * math.pi * freq * t) + 0.35 * math.sin(2 * math.pi * freq * 2.76 * t) * math.exp(-t / (decay * 0.3))
+        out.append(v * env * vol)
+    return out
+
+
+def apulse(freq, dur, vol, duty=0.25, vib=0.012, att=0.01, rel=0.08):
+    """16-Bit-Melodiestimme: Pulswelle mit verzögertem Vibrato und weicher Hülle."""
+    n = int(dur * RATE)
+    out = []
+    ph = 0.0
+    for i in range(n):
+        t = i / RATE
+        f = freq * (1.0 + vib * min(1.0, max(0.0, t - 0.15) * 4.0) * math.sin(2 * math.pi * 5.5 * t))
+        ph += f / RATE
+        p = ph % 1.0
+        v = (1.0 if p < duty else -1.0) * 0.6 + math.sin(2 * math.pi * ph) * 0.4
+        env = min(1.0, t / att) * min(1.0, (dur - t) / rel) * (0.75 + 0.25 * math.exp(-t * 3.0))
+        out.append(v * env * vol)
+    return out
+
+
+def aflute(freq, dur, vol):
+    n = int(dur * RATE)
+    out = []
+    ph = 0.0
+    for i in range(n):
+        t = i / RATE
+        f = freq * (1.0 + 0.008 * min(1.0, t * 3.0) * math.sin(2 * math.pi * 5.0 * t))
+        ph += f / RATE
+        v = math.sin(2 * math.pi * ph) + 0.18 * math.sin(4 * math.pi * ph) + atrng.uniform(-0.04, 0.04)
+        env = min(1.0, t / 0.05) * min(1.0, (dur - t) / 0.12)
+        out.append(v * env * vol)
+    return out
+
+
+def astr(freq, dur, vol, att=0.25, rel=0.4):
+    """Streicherfläche: zwei leicht verstimmte Sägezähne, geglättet."""
+    n = int(dur * RATE)
+    out = []
+    p1 = p2 = 0.0
+    lp = 0.0
+    for i in range(n):
+        t = i / RATE
+        p1 += freq * 1.003 / RATE
+        p2 += freq * 0.997 / RATE
+        raw = ((p1 % 1.0) * 2 - 1) + ((p2 % 1.0) * 2 - 1)
+        lp += (raw - lp) * 0.12
+        env = min(1.0, t / att) * min(1.0, max(0.0, dur - t) / rel)
+        out.append(lp * env * vol * 0.5)
+    return out
+
+
+def abass(freq, dur, vol, decay=0.35):
+    n = int(dur * RATE)
+    out = []
+    ph = 0.0
+    for i in range(n):
+        t = i / RATE
+        ph += freq / RATE
+        p = ph % 1.0
+        v = 4.0 * p - 1.0 if p < 0.5 else 3.0 - 4.0 * p
+        env = min(1.0, t / 0.004) * (0.35 + 0.65 * math.exp(-t / decay)) * min(1.0, (dur - t) / 0.03)
+        out.append(v * env * vol)
+    return out
+
+
+def aharp(freq, dur, vol, decay=0.5):
+    n = int(dur * RATE)
+    out = []
+    for i in range(n):
+        t = i / RATE
+        env = min(1.0, t / 0.002) * math.exp(-t / decay)
+        v = math.sin(2 * math.pi * freq * t) + 0.4 * math.sin(4 * math.pi * freq * t) * math.exp(-t / 0.12) \
+            + 0.15 * math.sin(6 * math.pi * freq * t) * math.exp(-t / 0.06)
+        out.append(v * env * vol)
+    return out
+
+
+def akick(vol=0.5):
+    return tone(0.16, 140, 45, kind="sine", vol=vol, decay=0.07, curve=0.4)
+
+
+def asnare(vol=0.3):
+    return mix(anz(0.16, vol=vol, decay=0.05, lp=0.55), tone(0.08, 220, 160, kind="triangle", vol=vol * 0.6, decay=0.03))
+
+
+def ahat(vol=0.08):
+    return anz(0.05, vol=vol, decay=0.012, lp=0.95, hp=0.9)
+
+
+def at_sounds():
+    # Menüs: weiche 16-Bit-Blips
+    save("at_menu_move", tone(0.045, 1180, kind="square", duty=0.25, vol=0.13, decay=0.015))
+    save("at_menu_accept", concat(tone(0.05, midi(76), kind="square", duty=0.25, vol=0.16, decay=0.02),
+                                  tone(0.13, midi(83), kind="square", duty=0.25, vol=0.16, decay=0.05)))
+    save("at_menu_back", concat(tone(0.05, midi(79), kind="square", duty=0.25, vol=0.16, decay=0.02),
+                                tone(0.1, midi(72), kind="square", duty=0.25, vol=0.16, decay=0.04)))
+    save("at_text_next", tone(0.05, 900, 1300, kind="triangle", vol=0.18, decay=0.02))
+    save("at_error", concat(tone(0.08, 160, kind="square", vol=0.16, decay=0.04), silence(0.03),
+                            tone(0.1, 140, kind="square", vol=0.16, decay=0.05)))
+    # Kampf
+    sw = []
+    for i in range(int(0.2 * RATE)):
+        t = i / RATE
+        sw.append(math.sin(2 * math.pi * (300 + 1600 * t) * t) * 0.08 * math.sin(math.pi * t / 0.2))
+    save("at_sword", mix(anz(0.2, vol=0.38, decay=0.07, lp=0.35, attack=0.03), sw))
+    save("at_bow", mix(tone(0.25, 420, 260, kind="triangle", vol=0.3, decay=0.09, vibrato=0.03, vib_rate=40),
+                       anz(0.14, vol=0.25, decay=0.03, lp=0.6)))
+    save("at_hit", mix(tone(0.12, 520, 180, kind="square", duty=0.5, vol=0.18, curve=0.6), anz(0.06, vol=0.25, decay=0.015, lp=0.5)))
+    save("at_kill", concat(mix(anz(0.18, vol=0.3, decay=0.06, lp=0.3), tone(0.1, 300, 90, kind="square", vol=0.15)),
+                           *[tone(0.04, midi(n), kind="square", duty=0.125, vol=0.12, decay=0.02) for n in (84, 79, 76)]))
+    save("at_hurt", mix(tone(0.32, 700, 180, kind="saw", vol=0.22, curve=0.5), anz(0.12, vol=0.25, decay=0.04, lp=0.4),
+                        tone(0.3, 350, 90, kind="square", vol=0.12, curve=0.5)))
+    save("at_tink", mix(atbell(2400, 0.25, 0.25, decay=0.06), atbell(3300, 0.2, 0.12, decay=0.04)))
+    save("at_boss_hit", mix(akick(0.7), anz(0.3, vol=0.4, decay=0.09, lp=0.25), tone(0.3, 200, 60, kind="saw", vol=0.2, curve=0.5)))
+    boom = mix(anz(2.4, vol=0.6, decay=0.9, lp=0.08, attack=0.01), tone(2.0, 90, 30, kind="sine", vol=0.4, decay=0.8),
+               concat(silence(0.3), anz(1.2, vol=0.3, decay=0.4, lp=0.2)), concat(silence(0.7), anz(1.0, vol=0.25, decay=0.3, lp=0.3)))
+    save("at_boss_die", boom)
+    save("at_orb", mix(atbell(1800, 0.4, 0.2, decay=0.12), atbell(2600, 0.4, 0.15, decay=0.1), anz(0.2, vol=0.25, decay=0.05, lp=0.9)))
+    # Zauber
+    save("at_stone", mix(anz(0.16, vol=0.3, decay=0.05, lp=0.3, attack=0.02), tone(0.12, 240, 140, kind="triangle", vol=0.25, decay=0.05)))
+    save("at_block", mix(anz(0.4, vol=0.4, decay=0.14, lp=0.1, attack=0.02), tone(0.3, 110, 60, kind="sine", vol=0.4, decay=0.12),
+                         concat(silence(0.16), akick(0.4))))
+    shim = []
+    for k, f in enumerate((660, 880, 1100, 1320, 1760)):
+        shim = mix(shim, concat(silence(k * 0.05), atbell(f, 0.5, 0.12, decay=0.25)))
+    save("at_skin", mix(shim, anz(0.35, vol=0.1, decay=0.15, lp=0.05)))
+    save("at_skin_end", concat(*[atbell(f, 0.12, 0.1, decay=0.08) for f in (1320, 990, 660)]))
+    save("at_quake", mix(anz(1.2, vol=0.6, decay=0.45, lp=0.05, attack=0.02), tone(1.0, 70, 35, kind="sine", vol=0.5, decay=0.4),
+                         concat(silence(0.1), anz(0.6, vol=0.3, decay=0.2, lp=0.2))))
+    # Aufsammeln und Funde
+    save("at_heart", concat(atbell(midi(84), 0.08, 0.2, decay=0.06), atbell(midi(91), 0.3, 0.2, decay=0.15)))
+    save("at_crystal", concat(atbell(midi(88), 0.06, 0.16, decay=0.05), atbell(midi(95), 0.3, 0.16, decay=0.15)))
+    save("at_kiesel", concat(tone(0.04, midi(81), kind="square", duty=0.25, vol=0.14), tone(0.12, midi(88), kind="square", duty=0.25, vol=0.14, decay=0.05)))
+    save("at_potion", concat(*[tone(0.05, f, f * 1.4, kind="sine", vol=0.25, decay=0.04) for f in (300, 380, 460, 560, 680)],
+                             atbell(midi(84), 0.4, 0.2, decay=0.2)))
+    save("at_buy", concat(atbell(midi(79), 0.08, 0.2, decay=0.05), atbell(midi(84), 0.08, 0.2, decay=0.05), atbell(midi(88), 0.4, 0.22, decay=0.2)))
+    # Fanfare für Gegenstände (eigene Melodie)
+    fan = []
+    seq = [(67, 0.0, 0.14), (71, 0.14, 0.14), (74, 0.28, 0.14), (79, 0.42, 0.7)]
+    for n, at, d in seq:
+        fan = mix(fan, concat(silence(at), apulse(midi(n), d + 0.1, 0.2, duty=0.5)))
+    fan = mix(fan, concat(silence(0.42), astr(midi(55), 1.0, 0.25)), concat(silence(0.42), astr(midi(59), 1.0, 0.2)),
+              concat(silence(0.42), astr(midi(62), 1.0, 0.2)), concat(silence(0.42), atbell(midi(91), 0.8, 0.12, decay=0.4)))
+    save("at_item", fan)
+    # Rätsel gelöst (eigene Tonfolge)
+    sec = []
+    for k, n in enumerate((72, 76, 79, 83, 86, 91)):
+        sec = mix(sec, concat(silence(k * 0.09), atbell(midi(n), 0.5, 0.16, decay=0.3)))
+    save("at_secret", mix(sec, concat(silence(0.45), astr(midi(60), 0.9, 0.18)), concat(silence(0.45), astr(midi(67), 0.9, 0.15))))
+    save("at_chest", mix(anz(0.3, vol=0.25, decay=0.1, lp=0.15, attack=0.02),
+                         concat(silence(0.05), tone(0.2, 180, 120, kind="triangle", vol=0.3, decay=0.08))))
+    # Welt
+    save("at_door", mix(akick(0.5), anz(0.25, vol=0.3, decay=0.08, lp=0.2), concat(silence(0.06), tone(0.2, 160, 110, kind="saw", vol=0.08, decay=0.08))))
+    save("at_unlock", concat(mix(atbell(1800, 0.06, 0.2, decay=0.03), anz(0.04, vol=0.3, decay=0.01, lp=0.9)), silence(0.04),
+                             mix(atbell(1400, 0.08, 0.2, decay=0.04), anz(0.05, vol=0.3, decay=0.01, lp=0.8)), akick(0.35)))
+    save("at_stairs", concat(*[concat(mix(anz(0.06, vol=0.3, decay=0.015, lp=0.3), tone(0.05, f, kind="triangle", vol=0.2, decay=0.02)),
+                                      silence(0.07)) for f in (220, 196, 175, 156)]))
+    save("at_switch", mix(concat(anz(0.05, vol=0.35, decay=0.012, lp=0.5), akick(0.3)), concat(silence(0.05), tone(0.15, midi(79), kind="square", duty=0.25, vol=0.1, decay=0.06))))
+    save("at_push", mix(anz(0.3, vol=0.35, decay=0.15, lp=0.08, attack=0.05), tone(0.25, 90, 70, kind="sine", vol=0.25, decay=0.1)))
+    save("at_rubble", mix(anz(0.5, vol=0.45, decay=0.16, lp=0.18), concat(silence(0.08), anz(0.3, vol=0.3, decay=0.08, lp=0.4)),
+                          tone(0.3, 100, 50, kind="sine", vol=0.3, decay=0.1)))
+    save("at_bush", mix(anz(0.22, vol=0.35, decay=0.07, lp=0.7, attack=0.01, hp=0.6), concat(silence(0.05), anz(0.12, vol=0.2, decay=0.04, lp=0.8, hp=0.5))))
+    save("at_pot", mix(anz(0.3, vol=0.4, decay=0.08, lp=0.7), atbell(2100, 0.2, 0.12, decay=0.05),
+                       concat(silence(0.05), atbell(2700, 0.15, 0.08, decay=0.04)), concat(silence(0.1), atbell(1700, 0.15, 0.08, decay=0.04))))
+    zz = []
+    for i in range(int(0.35 * RATE)):
+        t = i / RATE
+        v = (1.0 if math.sin(2 * math.pi * 110 * t) > 0 else -1.0) * (0.5 + 0.5 * atrng.uniform(-1, 1))
+        zz.append(v * 0.18 * math.exp(-t / 0.15) * (0.6 + 0.4 * math.sin(2 * math.pi * 31 * t)))
+    save("at_zap", mix(zz, anz(0.3, vol=0.2, decay=0.08, lp=0.9, hp=0.7)))
+    save("at_laser_shot", tone(0.18, 1500, 300, kind="square", duty=0.25, vol=0.14, curve=0.5))
+    save("at_spit", mix(tone(0.1, 300, 700, kind="sine", vol=0.3, decay=0.05), anz(0.05, vol=0.15, decay=0.01, lp=0.5)))
+    save("at_eye_open", mix(astr(midi(40), 1.0, 0.3, att=0.3, rel=0.5), astr(midi(46), 1.0, 0.22, att=0.3, rel=0.5),
+                            concat(silence(0.3), atbell(midi(76), 0.6, 0.1, decay=0.3))))
+    save("at_crystal_on", mix(atbell(midi(84), 0.5, 0.2, decay=0.25), atbell(midi(91), 0.5, 0.12, decay=0.2)))
+    save("at_crystal_off", concat(atbell(midi(79), 0.1, 0.12, decay=0.06), atbell(midi(72), 0.2, 0.1, decay=0.1)))
+    save("at_fall", concat(tone(0.5, 1200, 200, kind="triangle", vol=0.22, curve=0.6), anz(0.12, vol=0.2, decay=0.04, lp=0.3)))
+    go = []
+    for k, (n, d) in enumerate(((71, 0.3), (69, 0.3), (67, 0.3), (64, 0.9))):
+        go = mix(go, concat(silence(k * 0.3), apulse(midi(n), d, 0.18, duty=0.5)))
+    go = mix(go, astr(midi(52), 1.8, 0.2), astr(midi(55), 1.8, 0.16))
+    save("at_gameover", go)
+
+
+def at_song(name, bpm, prog, mel, lead="pulse", bass="eighth", drums="march", pad=True, arp=None, peak=0.55,
+            lead_vol=0.12, echo=0.0):
+    """Ein Musikstück aus Akkordfolge (je Takt: Grundton, Akkordtöne) und Melodie ((Schlag, Ton, Länge) in Schlägen)."""
+    beat = 60.0 / bpm
+    bar = 4 * beat
+    total = int(len(prog) * bar * RATE)
+    track = [0.0] * total
+
+    def put(sound, at, vol=1.0):
+        s0 = int(at * RATE)
+        for i, v in enumerate(sound):
+            track[(s0 + i) % total] += v * vol
+
+    for b, (root, ch) in enumerate(prog):
+        at = b * bar
+        if pad:
+            for n in ch:
+                put(astr(midi(n), bar + 0.3, 0.05, att=0.3, rel=0.4), at)
+        if bass == "eighth":
+            for k in range(8):
+                n = root if k % 4 != 2 else root + 7
+                put(abass(midi(n), beat * 0.45, 0.24, decay=0.12), at + k * beat * 0.5)
+        elif bass == "half":
+            put(abass(midi(root), beat * 1.9, 0.26, decay=0.6), at)
+            put(abass(midi(root + 7), beat * 1.9, 0.2, decay=0.6), at + 2 * beat)
+        elif bass == "pulse":
+            for k in range(16):
+                put(abass(midi(root), beat * 0.2, 0.2 if k % 4 else 0.26, decay=0.05), at + k * beat * 0.25)
+        elif bass == "ostinato":
+            pat = [0, 0, 12, 0, 3, 0, 7, 5]
+            for k in range(8):
+                put(abass(midi(root + pat[k]), beat * 0.42, 0.26, decay=0.1), at + k * beat * 0.5)
+        if arp:
+            kind, step, octv = arp
+            steps = int(4 / step)
+            seq = ch + [ch[1], ch[2]] if len(ch) >= 3 else ch
+            for k in range(steps):
+                n = seq[k % len(seq)] + octv
+                if kind == "harp":
+                    put(aharp(midi(n), beat * 1.5, 0.07, decay=0.45), at + k * step * beat)
+                elif kind == "bell":
+                    put(atbell(midi(n), beat * 1.6, 0.05, decay=0.5), at + k * step * beat)
+                else:
+                    put(apulse(midi(n), step * beat * 0.9, 0.035, duty=0.125, vib=0.0, att=0.003, rel=0.02), at + k * step * beat)
+        if drums == "march":
+            for k in range(4):
+                put(akick(0.32) if k % 2 == 0 else asnare(0.2), at + k * beat)
+            for k in range(8):
+                put(ahat(0.06 if k % 2 else 0.09), at + k * beat * 0.5)
+            if b % 8 == 7:
+                for k in range(4):
+                    put(asnare(0.12), at + 3 * beat + k * beat * 0.25)
+        elif drums == "drive":
+            for k in range(8):
+                if k % 4 == 0 or k == 3:
+                    put(akick(0.4), at + k * beat * 0.5)
+                if k % 4 == 2:
+                    put(asnare(0.26), at + k * beat * 0.5)
+                put(ahat(0.08), at + k * beat * 0.5)
+        elif drums == "soft":
+            put(akick(0.18), at)
+            put(akick(0.12), at + 2.5 * beat)
+            for k in range(4):
+                put(ahat(0.04), at + k * beat + beat * 0.5)
+    for pos, n, d in mel:
+        dur = d * beat
+        if lead == "pulse":
+            snd = apulse(midi(n), dur * 0.95, lead_vol, duty=0.25)
+        elif lead == "flute":
+            snd = aflute(midi(n), dur * 0.95, lead_vol)
+        elif lead == "bell":
+            snd = mix(atbell(midi(n), dur + 0.6, lead_vol, decay=0.7), aflute(midi(n), dur * 0.9, lead_vol * 0.4))
+        else:
+            snd = apulse(midi(n), dur * 0.95, lead_vol, duty=0.5)
+        put(snd, pos * beat)
+        if echo > 0.0:
+            put(snd, pos * beat + beat * 0.75, echo)
+    save(name, track, peak=peak)
+
+
+def _mel(bars):
+    """Melodie aus Takten von (Ton, Länge)-Paaren → (Schlag, Ton, Länge); Ton 0 = Pause."""
+    out = []
+    for b, notes in enumerate(bars):
+        pos = b * 4.0
+        for n, d in notes:
+            if n:
+                out.append((pos, n, d))
+            pos += d
+    return out
+
+
+def at_music():
+    # Oberwelt: D-Dur, heldenhaft
+    D, Bm, G, A, Fsm, Em = (50, [62, 66, 69]), (47, [62, 66, 71]), (43, [62, 67, 71]), (45, [61, 64, 69]), (42, [61, 66, 69]), (40, [62, 67, 71])
+    prog = [D, D, G, A, Bm, G, A, A, D, Fsm, G, D, Em, A, D, A]
+    mel = _mel([
+        [(74, 1.5), (69, 0.5), (74, 1), (76, 1)], [(78, 2), (76, 1), (74, 1)],
+        [(74, 1.5), (71, 0.5), (74, 1), (79, 1)], [(78, 2), (76, 2)],
+        [(74, 1), (73, 1), (71, 1), (73, 1)], [(74, 1.5), (79, 0.5), (78, 1), (74, 1)],
+        [(76, 3), (69, 1)], [(73, 2), (76, 2)],
+        [(74, 1.5), (69, 0.5), (74, 1), (78, 1)], [(81, 2), (78, 1), (76, 1)],
+        [(79, 1.5), (78, 0.5), (76, 1), (74, 1)], [(78, 2), (74, 2)],
+        [(76, 1), (79, 1), (83, 1), (81, 1)], [(79, 1), (78, 1), (76, 2)],
+        [(74, 3), (73, 1)], [(76, 2), (69, 2)],
+    ])
+    at_song("music_athena", 132, prog, mel, lead="pulse", bass="eighth", drums="march", arp=("pulse", 0.5, 12), lead_vol=0.13)
+    # Dorf: F-Dur, ruhig
+    F, Am, Bb, C, Dm, Gm = (41, [65, 69, 72]), (45, [64, 69, 72]), (46, [65, 70, 74]), (48, [64, 67, 72]), (50, [65, 69, 74]), (43, [62, 67, 70])
+    prog = [F, Am, Bb, C, F, Dm, Gm, C, Bb, C, Am, Dm, Gm, C, F, F]
+    mel = _mel([
+        [(77, 2), (76, 1), (74, 1)], [(72, 3), (69, 1)], [(70, 1.5), (72, 0.5), (74, 1), (77, 1)], [(76, 4)],
+        [(77, 2), (79, 1), (81, 1)], [(81, 2), (77, 2)], [(79, 1.5), (77, 0.5), (74, 2)], [(76, 3), (0, 1)],
+        [(74, 1), (77, 1), (82, 2)], [(81, 2), (79, 2)], [(76, 1.5), (77, 0.5), (81, 2)], [(77, 4)],
+        [(79, 1), (77, 1), (74, 1), (70, 1)], [(72, 2), (76, 2)], [(77, 4)], [(0, 4)],
+    ])
+    at_song("music_athena_dorf", 92, prog, mel, lead="flute", bass="half", drums="none", arp=("harp", 0.5, 0), lead_vol=0.1)
+    # Wurzeltempel: a-Moll, geheimnisvoll
+    Am2, F2, G2, Em2, Dm2, E2 = (45, [57, 60, 64]), (41, [57, 60, 65]), (43, [55, 59, 62]), (40, [55, 59, 64]), (38, [57, 62, 65]), (40, [56, 59, 64])
+    prog = [Am2, F2, G2, Em2, Am2, Dm2, E2, E2, Am2, F2, Dm2, E2, F2, G2, E2, E2]
+    mel = _mel([
+        [(76, 3), (0, 1)], [(77, 2), (76, 1), (72, 1)], [(74, 4)], [(71, 3), (0, 1)],
+        [(72, 1), (74, 1), (76, 2)], [(77, 2), (74, 2)], [(76, 2), (75, 1), (76, 1)], [(71, 4)],
+        [(81, 3), (79, 1)], [(77, 3), (76, 1)], [(74, 2), (77, 2)], [(76, 4)],
+        [(72, 2), (74, 1), (76, 1)], [(74, 2), (71, 2)], [(68, 2), (71, 2)], [(76, 4)],
+    ])
+    at_song("music_athena_tempel", 84, prog, mel, lead="bell", bass="half", drums="soft", arp=("harp", 1.0, 12),
+            lead_vol=0.09, echo=0.35)
+    # Athenas Turm: e-Moll, Synthesizer
+    Em3, C3, D3, Bm3, Am3, B3 = (40, [64, 67, 71]), (36, [64, 67, 72]), (38, [62, 66, 69]), (35, [62, 66, 71]), (45, [64, 69, 72]), (47, [63, 66, 71])
+    prog = [Em3, C3, D3, Bm3, Em3, C3, Am3, B3, Em3, C3, D3, Bm3, C3, D3, B3, B3]
+    mel = _mel([
+        [(76, 2), (79, 1), (83, 1)], [(84, 3), (83, 1)], [(81, 2), (78, 2)], [(79, 4)],
+        [(76, 2), (79, 1), (83, 1)], [(84, 2), (88, 2)], [(86, 2), (84, 1), (81, 1)], [(83, 4)],
+        [(88, 2), (86, 1), (83, 1)], [(84, 3), (79, 1)], [(81, 2), (86, 2)], [(83, 4)],
+        [(84, 2), (83, 1), (79, 1)], [(81, 2), (78, 2)], [(75, 2), (78, 2)], [(83, 4)],
+    ])
+    at_song("music_athena_turm", 120, prog, mel, lead="square", bass="pulse", drums="drive", arp=("pulse", 0.25, 12),
+            lead_vol=0.08, echo=0.3, pad=True)
+    # Bosskampf: c-Moll, treibend
+    Cm, Ab, Bb4, G4, Fm = (36, [60, 63, 67]), (44, [60, 63, 68]), (46, [62, 65, 70]), (43, [62, 67, 71]), (41, [60, 65, 68])
+    prog = [Cm, Cm, Ab, Bb4, Cm, Fm, G4, G4, Ab, Bb4, Cm, Cm, Fm, Ab, G4, G4]
+    mel = _mel([
+        [(72, 1), (75, 1), (79, 2)], [(78, 1), (79, 1), (75, 2)], [(72, 2), (80, 2)], [(79, 4)],
+        [(72, 1), (75, 1), (79, 1), (84, 1)], [(80, 2), (77, 2)], [(79, 2), (74, 1), (71, 1)], [(74, 4)],
+        [(75, 1), (77, 1), (80, 2)], [(82, 2), (77, 2)], [(79, 1), (75, 1), (72, 2)], [(84, 4)],
+        [(80, 1), (77, 1), (72, 2)], [(75, 2), (80, 2)], [(79, 2), (83, 2)], [(86, 4)],
+    ])
+    at_song("music_athena_boss", 150, prog, mel, lead="pulse", bass="ostinato", drums="drive", arp=None, lead_vol=0.12)
+    # Athenas Thema: G-Dur, warm
+    G5, Dfs, Em5, C5, Bm5, D5 = (43, [62, 67, 71]), (42, [62, 66, 69]), (40, [64, 67, 71]), (36, [64, 67, 72]), (47, [62, 66, 71]), (38, [62, 66, 69])
+    prog = [G5, Dfs, Em5, C5, G5, Bm5, C5, D5, Em5, C5, G5, D5, C5, D5, G5, G5]
+    mel = _mel([
+        [(74, 3), (71, 1)], [(74, 2), (78, 2)], [(79, 3), (76, 1)], [(72, 4)],
+        [(74, 2), (79, 1), (81, 1)], [(83, 2), (78, 2)], [(76, 1.5), (79, 0.5), (84, 2)], [(81, 4)],
+        [(79, 2), (83, 2)], [(84, 3), (83, 1)], [(81, 1), (79, 1), (74, 2)], [(78, 4)],
+        [(76, 2), (79, 1), (84, 1)], [(83, 2), (81, 2)], [(79, 4)], [(0, 4)],
+    ])
+    at_song("music_athena_finale", 76, prog, mel, lead="flute", bass="half", drums="none", arp=("bell", 0.5, 12),
+            lead_vol=0.1, peak=0.5)
+
+
 if __name__ == "__main__":
     print(f"-> {OUT}")
     hub_sounds()
@@ -2372,3 +2753,5 @@ if __name__ == "__main__":
     jp_music()
     ss_sounds()
     ss_music()
+    at_sounds()
+    at_music()
