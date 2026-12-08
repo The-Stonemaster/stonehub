@@ -51,6 +51,19 @@ Stil:
   music_athena_turm   Athenas Turm: Synthesizer-Arpeggios in e-Moll, pulsierender Bass, 120 BPM
   music_athena_boss   Bosskampf: treibend in c-Moll (Bass-Ostinato, Streicher-Stöße, Schlagzeug), 150 BPM
   music_athena_finale Athenas Thema: warm in G-Dur (Streicher, Glocken, sanfte Melodie), Titelbild und Abspann, 76 BPM
+  ps_*            Pokestein – DS-artige Rechteck-Blips (Menü, Text), Feldklänge (Zerschlagen, Graben, Stemmen, Lava,
+                  Rumpeln, Kristallschalter, Zeichenstein), Kampf (Treffer je Wirkung, Fangstein-Wackeln, Gefangen,
+                  Erfahrung, Stufe, Werte, Zustände), kleine Fanfaren, Entwicklung, sechs Wesensrufe (ps_ruf_1–6)
+  music_pokestein_titel        Titelbild und Abspann: feierlich in C-Dur, 96 BPM
+  music_pokestein_ort          Orte: gemütlich in F-Dur (Flöte, Harfe), 104 BPM
+  music_pokestein_route        Routen: unternehmungslustig in G-Dur (Puls-Melodie, Marsch), 126 BPM
+  music_pokestein_nacht        Orte und Routen bei Nacht: ruhig in a-Moll (Glocken, Echo), 80 BPM
+  music_pokestein_hoehle       Höhlen: tropfend in d-Moll, 88 BPM
+  music_pokestein_fundstaette  Fundstätten: uralt in e-Moll (Flöte, Glocken), 72 BPM
+  music_pokestein_rast         Rasthaus und Laden: warm in C-Dur, 92 BPM
+  music_pokestein_kampf        Kampf gegen wilde Wesen: treibend in a-Moll, 150 BPM
+  music_pokestein_trainer      Trainer und Rivale: heldenhaft in d-Moll, 160 BPM
+  music_pokestein_waechter     Wächter und Lithara: gewaltig in c-Moll, 138 BPM
 """
 import math
 import random
@@ -2724,6 +2737,238 @@ def at_music():
             lead_vol=0.1, peak=0.5)
 
 
+# --- Pokestein (DS-Stil: Rechteck-Blips, Glocken, kleine Fanfaren) ----------------------------------------------------
+
+psrng = random.Random(1996)  # eigener Zufall (eigener Name!), damit alle übrigen Klänge bitgleich bleiben
+
+
+def psnz(dur, vol=0.4, decay=0.05, lp=1.0, attack=0.0005, hp=0.0):
+    n = int(dur * RATE)
+    out = []
+    last = 0.0
+    prev = 0.0
+    for i in range(n):
+        t = i / RATE
+        last += (psrng.uniform(-1, 1) - last) * lp
+        v = last
+        if hp > 0.0:
+            v = last - prev * hp
+            prev = last
+        out.append(v * min(1.0, t / attack) * math.exp(-t / decay) * vol)
+    return out
+
+
+def psq(freq, dur, vol=0.25, duty=0.5, decay=None, f1=None):
+    return tone(dur, freq, f1, kind="square", duty=duty, vol=vol, decay=decay)
+
+
+def psjingle(seq, step, vol=0.22, duty=0.25, bell=True):
+    """Kurze Melodie (MIDI, Länge in Schritten) mit Glocke darunter."""
+    parts = []
+    at = 0.0
+    for n, d in seq:
+        if n:
+            snd = psq(midi(n), d * step * 0.95, vol, duty=duty, decay=d * step * 0.8)
+            if bell:
+                snd = mix(snd, atbell(midi(n + 12), d * step + 0.3, vol * 0.5, decay=0.35))
+            parts.append((snd, at))
+        at += d * step
+    return mix(*[p for p, _ in parts], offsets=[o for _, o in parts])
+
+
+def ps_cry(base, shape, dur, vol=0.32):
+    """Wesensruf: Rechteck mit Tonhöhenkurve und Flattern."""
+    n = int(dur * RATE)
+    out = []
+    ph = 0.0
+    for i in range(n):
+        t = i / RATE
+        k = i / n
+        f = base * shape(k) * (1.0 + 0.05 * math.sin(2 * math.pi * 28 * t))
+        ph += f / RATE
+        p = ph % 1.0
+        v = (1.0 if p < 0.3 else -1.0) * 0.6 + ((p * 2) - 1) * 0.4
+        env = min(1.0, t / 0.01) * min(1.0, (dur - t) / 0.06)
+        out.append(v * env * vol)
+    return lowpass(out, 0.5)
+
+
+def ps_sounds():
+    save("ps_menu_move", psq(1320, 0.035, 0.18, duty=0.25, decay=0.02))
+    save("ps_menu_accept", concat(psq(988, 0.04, 0.2, duty=0.25, decay=0.03), psq(1480, 0.07, 0.2, duty=0.25, decay=0.05)))
+    save("ps_menu_back", concat(psq(1175, 0.04, 0.18, duty=0.25, decay=0.03), psq(784, 0.07, 0.18, duty=0.25, decay=0.05)))
+    save("ps_text", psq(1760, 0.018, 0.1, duty=0.125, decay=0.01))
+    save("ps_start", psjingle([(72, 1), (76, 1), (79, 1), (84, 3)], 0.08))
+    save("ps_bump", tone(0.09, 160, 90, kind="triangle", vol=0.4, decay=0.05))
+    save("ps_door", mix(psnz(0.25, 0.25, 0.08, lp=0.2), tone(0.2, 300, 520, kind="triangle", vol=0.15, decay=0.1)))
+    save("ps_stairs", concat(*[mix(tone(0.07, 220 - k * 25, 120, kind="triangle", vol=0.3, decay=0.03), psnz(0.07, 0.15, 0.02, lp=0.4)) for k in range(4)]))
+    save("ps_jump", tone(0.16, 420, 900, kind="square", duty=0.25, vol=0.2, decay=0.12))
+    save("ps_splash", mix(psnz(0.4, 0.45, 0.12, lp=0.6), psnz(0.4, 0.2, 0.25, lp=0.15)))
+    save("ps_smash", mix(psnz(0.45, 0.6, 0.1, lp=0.7), tone(0.3, 120, 50, kind="sine", vol=0.5, decay=0.1),
+                        psnz(0.5, 0.25, 0.2, lp=0.25), offsets=[0, 0, 0.05]))
+    save("ps_dig", concat(*[psnz(0.12, 0.35, 0.05, lp=0.3) + silence(0.05) for _ in range(3)]))
+    save("ps_push", mix(psnz(0.5, 0.3, 0.3, lp=0.1), tone(0.5, 70, 55, kind="triangle", vol=0.25, decay=0.3)))
+    save("ps_lava", mix(psnz(0.9, 0.4, 0.4, lp=0.8, hp=0.6), *[tone(0.08, 200 + k * 60, 90, kind="sine", vol=0.25, decay=0.04) for k in range(5)],
+                        offsets=[0] + [0.1 + k * 0.13 for k in range(5)]))
+    save("ps_rumble", mix(psnz(1.6, 0.6, 0.8, lp=0.04, attack=0.2), tone(1.6, 48, 40, kind="sine", vol=0.4, decay=0.9)))
+    save("ps_switch", mix(atbell(1568, 0.5, 0.3, 0.25), atbell(2093, 0.5, 0.2, 0.2), offsets=[0, 0.06]))
+    save("ps_glyph", mix(atbell(midi(72), 1.2, 0.25, 0.6), atbell(midi(76), 1.2, 0.2, 0.6), atbell(midi(79), 1.2, 0.2, 0.6), offsets=[0, 0.08, 0.16]))
+    save("ps_item", psjingle([(76, 1), (79, 1), (84, 2)], 0.09))
+    save("ps_fanfare", psjingle([(72, 1), (72, 1), (72, 1), (76, 3), (74, 1), (77, 1), (76, 1), (79, 4)], 0.1))
+    save("ps_heal", psjingle([(72, 1), (76, 1), (79, 1), (84, 1), (79, 1), (84, 3)], 0.12, vol=0.18, duty=0.5))
+    save("ps_heal_short", concat(*[atbell(midi(n), 0.12, 0.2, 0.1) for n in (79, 84, 88)]))
+    save("ps_alert", concat(psq(1568, 0.06, 0.22, duty=0.25), psq(2093, 0.12, 0.22, duty=0.25, decay=0.08)))
+    save("ps_encounter", mix(tone(0.7, 200, 1600, kind="square", duty=0.25, vol=0.15, decay=0.6, curve=0.6),
+                            tone(0.7, 300, 2400, kind="square", duty=0.125, vol=0.08, decay=0.6, curve=0.6), psnz(0.7, 0.1, 0.3, lp=0.9, hp=0.8)))
+    save("ps_appear", mix(*[atbell(midi(84 + k * 3), 0.4, 0.12, 0.2) for k in range(5)], offsets=[k * 0.04 for k in range(5)]))
+    save("ps_send", mix(psnz(0.25, 0.3, 0.06, lp=0.8), tone(0.18, 300, 1200, kind="square", duty=0.25, vol=0.15, decay=0.1)))
+    save("ps_recall", tone(0.3, 1400, 200, kind="square", duty=0.25, vol=0.15, decay=0.2))
+    save("ps_throw", mix(psnz(0.3, 0.3, 0.12, lp=0.5, hp=0.4), tone(0.3, 600, 300, kind="triangle", vol=0.15, decay=0.2)))
+    save("ps_wackel", concat(tone(0.06, 500, 380, kind="triangle", vol=0.3, decay=0.03), silence(0.06), tone(0.06, 460, 340, kind="triangle", vol=0.25, decay=0.03)))
+    save("ps_gefangen", concat(tone(0.05, 900, 600, kind="triangle", vol=0.35, decay=0.02), silence(0.12),
+                              psjingle([(79, 1), (83, 1), (86, 1), (91, 3)], 0.08)))
+    save("ps_bann", mix(*[atbell(midi(n), 0.6, 0.15, 0.3) for n in (84, 88, 91, 96)], offsets=[0, 0.05, 0.1, 0.15]))
+    save("ps_hit", mix(psnz(0.15, 0.5, 0.04, lp=0.6), tone(0.12, 180, 70, kind="square", duty=0.5, vol=0.25, decay=0.05)))
+    save("ps_hit_super", mix(psnz(0.25, 0.6, 0.07, lp=0.75), tone(0.2, 260, 60, kind="square", duty=0.5, vol=0.3, decay=0.08),
+                            psnz(0.25, 0.3, 0.06, lp=0.3), offsets=[0, 0, 0.07]))
+    save("ps_hit_weak", mix(psnz(0.1, 0.3, 0.03, lp=0.3), tone(0.08, 140, 90, kind="triangle", vol=0.2, decay=0.04)))
+    save("ps_faint", tone(0.6, 700, 90, kind="square", duty=0.25, vol=0.2, decay=0.4, curve=0.7))
+    save("ps_exp", concat(*[psq(1000 + k * 120, 0.03, 0.08, duty=0.25, decay=0.02) for k in range(10)]))
+    save("ps_levelup", psjingle([(72, 1), (76, 1), (79, 1), (84, 1), (0, 1), (79, 1), (84, 3)], 0.08))
+    save("ps_stat_up", concat(*[psq(midi(72 + k * 2), 0.05, 0.14, duty=0.25, decay=0.04) for k in range(6)]))
+    save("ps_stat_down", concat(*[psq(midi(84 - k * 2), 0.05, 0.14, duty=0.25, decay=0.04) for k in range(6)]))
+    save("ps_status", mix(tone(0.4, 300, 260, kind="square", duty=0.5, vol=0.14, decay=0.3, vibrato=0.08, vib_rate=18), psnz(0.4, 0.08, 0.2, lp=0.5)))
+    save("ps_run", concat(*[psnz(0.06, 0.3, 0.02, lp=0.5) + silence(0.07) for _ in range(4)]))
+    save("ps_sieg", psjingle([(76, 1), (76, 1), (76, 1), (72, 1), (76, 2), (79, 4), (67, 4)], 0.1, vol=0.2))
+    save("ps_kasse", concat(atbell(2637, 0.08, 0.25, 0.05), atbell(3136, 0.3, 0.25, 0.15)))
+    save("ps_tafel", mix(*[astr(midi(n), 2.0, 0.15, att=0.4, rel=1.0) for n in (57, 64, 69, 72)],
+                         *[atbell(midi(n), 1.5, 0.12, 0.7) for n in (81, 84, 88)], offsets=[0, 0, 0, 0, 0.3, 0.6, 0.9]))
+    save("ps_evo_start", mix(tone(2.4, 200, 1200, kind="square", duty=0.25, vol=0.08, decay=3.0, vibrato=0.03, vib_rate=8),
+                            *[atbell(midi(72 + k * 2), 0.5, 0.08, 0.3) for k in range(10)], offsets=[0] + [k * 0.22 for k in range(10)]))
+    save("ps_evo_done", psjingle([(72, 1), (76, 1), (79, 1), (84, 2), (83, 1), (84, 4)], 0.1))
+    save("ps_fx_glut", mix(psnz(0.5, 0.45, 0.2, lp=0.5), *[psnz(0.03, 0.4, 0.01, lp=0.9) for _ in range(6)],
+                          offsets=[0] + [psrng.uniform(0.02, 0.4) for _ in range(6)]))
+    save("ps_fx_flut", mix(psnz(0.5, 0.35, 0.2, lp=0.25), *[tone(0.07, 300 + k * 90, 700 + k * 90, kind="sine", vol=0.2, decay=0.04) for k in range(5)],
+                          offsets=[0] + [0.05 + k * 0.07 for k in range(5)]))
+    save("ps_fx_blitz", mix(psnz(0.35, 0.5, 0.12, lp=1.0, hp=0.7), tone(0.35, 1800, 300, kind="square", duty=0.125, vol=0.15, decay=0.15, vibrato=0.2, vib_rate=40)))
+    save("ps_fx_flora", concat(*[psnz(0.07, 0.3, 0.03, lp=0.7, hp=0.5) for _ in range(5)]))
+    save("ps_fx_magie", mix(*[atbell(midi(84 + (k * 5) % 12), 0.4, 0.12, 0.2) for k in range(6)], offsets=[k * 0.05 for k in range(6)]))
+    save("ps_fx_wind", lowpass(psnz(0.5, 0.5, 0.25, lp=0.9, attack=0.1), 0.3))
+    save("ps_fx_schlag", mix(psnz(0.1, 0.5, 0.03, lp=0.6), tone(0.1, 130, 60, kind="sine", vol=0.4, decay=0.05)))
+    cries = [
+        (520, lambda k: 1.0 + 0.6 * k, 0.32),
+        (300, lambda k: 1.3 - 0.5 * k, 0.45),
+        (700, lambda k: 1.0 + 0.4 * math.sin(k * 6.0), 0.35),
+        (200, lambda k: 1.0 + 0.3 * math.sin(k * 3.0) - 0.3 * k, 0.6),
+        (900, lambda k: 1.2 - 0.6 * k * k, 0.28),
+        (420, lambda k: 0.8 + 0.8 * abs(math.sin(k * 4.0)), 0.5),
+    ]
+    for i, (b, sh, d) in enumerate(cries):
+        save("ps_ruf_%d" % (i + 1), ps_cry(b, sh, d))
+
+
+def ps_music():
+    atrng.seed(1996)  # die Instrumente teilen sich Athenas Rauschen; neu setzen, damit Pokestein für sich gleich bleibt
+    C, Am, F, G, Dm, Em, E = (36, [60, 64, 67]), (45, [60, 64, 69]), (41, [60, 65, 69]), (43, [59, 62, 67]), (38, [62, 65, 69]), (40, [59, 64, 67]), (40, [59, 64, 68])
+    # Titel: feierlich in C-Dur
+    prog = [C, Am, F, G, C, Em, F, G, Am, F, C, G, F, G, C, C]
+    mel = _mel([
+        [(72, 2), (79, 2)], [(76, 3), (72, 1)], [(77, 2), (81, 1), (79, 1)], [(79, 4)],
+        [(72, 1.5), (74, 0.5), (76, 1), (79, 1)], [(83, 2), (79, 2)], [(81, 1), (79, 1), (77, 1), (76, 1)], [(74, 4)],
+        [(76, 2), (81, 2)], [(84, 3), (81, 1)], [(79, 1), (76, 1), (79, 1), (84, 1)], [(83, 4)],
+        [(81, 1.5), (79, 0.5), (77, 2)], [(79, 1), (81, 1), (83, 2)], [(84, 4)], [(0, 4)],
+    ])
+    at_song("music_pokestein_titel", 96, prog, mel, lead="pulse", bass="half", drums="soft", arp=("bell", 0.5, 12), lead_vol=0.12)
+    # Ort: gemütlich in F-Dur
+    Fm2, Bb, C2, Dm2, Gm = (41, [65, 69, 72]), (46, [65, 70, 74]), (48, [64, 67, 72]), (50, [65, 69, 74]), (43, [62, 67, 70])
+    prog = [Fm2, Dm2, Bb, C2, Fm2, Dm2, Gm, C2, Bb, C2, Fm2, Dm2, Gm, C2, Fm2, Fm2]
+    mel = _mel([
+        [(72, 1), (74, 1), (77, 2)], [(81, 2), (77, 2)], [(79, 1), (77, 1), (74, 1), (77, 1)], [(76, 4)],
+        [(72, 1), (74, 1), (77, 2)], [(81, 1), (82, 1), (81, 2)], [(79, 1.5), (77, 0.5), (74, 2)], [(72, 4)],
+        [(74, 2), (77, 2)], [(76, 1), (77, 1), (79, 2)], [(81, 1), (79, 1), (77, 2)], [(74, 4)],
+        [(79, 1), (77, 1), (74, 1), (70, 1)], [(72, 2), (76, 2)], [(77, 4)], [(0, 4)],
+    ])
+    at_song("music_pokestein_ort", 104, prog, mel, lead="flute", bass="half", drums="soft", arp=("harp", 0.5, 0), lead_vol=0.11)
+    # Route: unternehmungslustig in G-Dur
+    G3, Em3, C3, D3, Bm3, Am3 = (43, [62, 67, 71]), (40, [64, 67, 71]), (36, [64, 67, 72]), (38, [62, 66, 69]), (47, [62, 66, 71]), (45, [64, 69, 72])
+    prog = [G3, Em3, C3, D3, G3, Bm3, C3, D3, Em3, C3, G3, D3, C3, D3, G3, D3]
+    mel = _mel([
+        [(74, 1), (79, 1), (83, 1.5), (81, 0.5)], [(79, 2), (76, 2)], [(76, 1), (79, 1), (84, 1.5), (83, 0.5)], [(81, 4)],
+        [(74, 1), (79, 1), (83, 1.5), (86, 0.5)], [(83, 2), (78, 2)], [(79, 1), (81, 1), (83, 1), (84, 1)], [(81, 4)],
+        [(83, 1.5), (81, 0.5), (79, 2)], [(84, 1.5), (83, 0.5), (81, 2)], [(79, 1), (83, 1), (86, 2)], [(81, 4)],
+        [(84, 1), (83, 1), (81, 1), (79, 1)], [(78, 2), (81, 2)], [(79, 3), (0, 1)], [(74, 2), (78, 2)],
+    ])
+    at_song("music_pokestein_route", 126, prog, mel, lead="pulse", bass="eighth", drums="march", arp=("pulse", 0.5, 12), lead_vol=0.12)
+    # Nacht: ruhig in a-Moll
+    Am4, F4, C4, G4, Dm4, E4 = (45, [60, 64, 69]), (41, [60, 65, 69]), (36, [60, 64, 67]), (43, [59, 62, 67]), (38, [62, 65, 69]), (40, [59, 64, 68])
+    prog = [Am4, F4, C4, G4, Am4, Dm4, E4, E4, F4, G4, Am4, Am4, Dm4, F4, E4, E4]
+    mel = _mel([
+        [(76, 3), (72, 1)], [(77, 2), (76, 2)], [(72, 3), (67, 1)], [(71, 4)],
+        [(72, 2), (76, 2)], [(77, 2), (74, 2)], [(71, 2), (68, 2)], [(76, 4)],
+        [(77, 2), (81, 2)], [(79, 2), (74, 2)], [(76, 3), (72, 1)], [(69, 4)],
+        [(74, 2), (77, 2)], [(76, 2), (72, 2)], [(71, 2), (74, 2)], [(76, 4)],
+    ])
+    at_song("music_pokestein_nacht", 80, prog, mel, lead="bell", bass="half", drums="none", arp=("harp", 1.0, 12), lead_vol=0.09, echo=0.3)
+    # Höhle: tropfend in d-Moll
+    Dm5, Bb5, A5, Gm5, C5 = (38, [57, 62, 65]), (46, [58, 62, 65]), (45, [57, 61, 64]), (43, [55, 58, 62]), (36, [55, 60, 64])
+    prog = [Dm5, Dm5, Bb5, A5, Dm5, Gm5, A5, A5, Bb5, C5, Dm5, Dm5, Gm5, Bb5, A5, A5]
+    mel = _mel([
+        [(74, 2), (0, 1), (77, 1)], [(76, 2), (74, 2)], [(70, 3), (72, 1)], [(73, 4)],
+        [(74, 1), (76, 1), (77, 2)], [(79, 2), (77, 1), (74, 1)], [(76, 3), (0, 1)], [(73, 4)],
+        [(77, 2), (81, 2)], [(79, 2), (76, 2)], [(77, 3), (74, 1)], [(74, 4)],
+        [(70, 2), (74, 2)], [(77, 2), (74, 2)], [(73, 2), (76, 2)], [(69, 4)],
+    ])
+    at_song("music_pokestein_hoehle", 88, prog, mel, lead="bell", bass="half", drums="soft", arp=("harp", 1.0, 0), lead_vol=0.08, echo=0.4)
+    # Fundstätte: uralt und geheimnisvoll in e-Moll
+    Em6, C6, D6, Bm6, Am6, B6 = (40, [55, 59, 64]), (36, [55, 60, 64]), (38, [57, 62, 66]), (35, [54, 59, 62]), (45, [57, 60, 64]), (47, [54, 59, 63])
+    prog = [Em6, C6, D6, Bm6, Em6, Am6, B6, B6, C6, D6, Em6, Em6, Am6, C6, B6, B6]
+    mel = _mel([
+        [(76, 4)], [(79, 2), (76, 2)], [(74, 3), (78, 1)], [(71, 4)],
+        [(76, 2), (79, 2)], [(81, 2), (76, 2)], [(75, 2), (78, 2)], [(71, 4)],
+        [(79, 3), (76, 1)], [(78, 3), (74, 1)], [(76, 2), (71, 2)], [(64, 4)],
+        [(72, 2), (76, 2)], [(79, 2), (76, 2)], [(75, 2), (71, 2)], [(76, 4)],
+    ])
+    at_song("music_pokestein_fundstaette", 72, prog, mel, lead="flute", bass="half", drums="none", arp=("bell", 1.0, 12), lead_vol=0.09, echo=0.35)
+    # Rasthaus: warm in C-Dur
+    prog = [C, F, G, C, Am, Dm, G, G, F, G, Em, Am, Dm, G, C, C]
+    mel = _mel([
+        [(76, 1), (77, 1), (79, 2)], [(81, 2), (77, 2)], [(79, 1), (77, 1), (74, 2)], [(72, 4)],
+        [(76, 1), (77, 1), (79, 2)], [(81, 1), (79, 1), (77, 2)], [(74, 2), (79, 2)], [(79, 4)],
+        [(81, 2), (77, 2)], [(79, 2), (74, 2)], [(76, 2), (79, 2)], [(81, 4)],
+        [(77, 1), (76, 1), (74, 2)], [(71, 2), (74, 2)], [(72, 4)], [(0, 4)],
+    ])
+    at_song("music_pokestein_rast", 92, prog, mel, lead="bell", bass="half", drums="soft", arp=("harp", 0.5, 0), lead_vol=0.09)
+    # Kampf gegen wilde Wesen: treibend in a-Moll
+    prog = [Am4, Am4, F4, G4, Am4, Am4, Dm4, E4, F4, G4, Am4, F4, Dm4, E4, Am4, E4]
+    mel = _mel([
+        [(69, 0.5), (72, 0.5), (76, 1), (74, 1), (72, 1)], [(76, 1), (77, 1), (76, 2)], [(72, 1), (77, 1), (81, 2)], [(79, 4)],
+        [(69, 0.5), (72, 0.5), (76, 1), (79, 1), (81, 1)], [(84, 2), (81, 2)], [(77, 1), (76, 1), (74, 2)], [(76, 4)],
+        [(77, 1), (81, 1), (84, 2)], [(83, 2), (79, 2)], [(81, 1), (76, 1), (72, 2)], [(77, 4)],
+        [(74, 1), (77, 1), (81, 2)], [(80, 2), (76, 2)], [(81, 2), (76, 2)], [(80, 4)],
+    ])
+    at_song("music_pokestein_kampf", 150, prog, mel, lead="pulse", bass="ostinato", drums="drive", arp=("pulse", 0.25, 12), lead_vol=0.11)
+    # Trainerkampf: heldenhaft in d-Moll
+    Dm7, Bb7, C7, A7, Gm7, F7 = (38, [62, 65, 69]), (46, [62, 65, 70]), (48, [64, 67, 72]), (45, [61, 64, 69]), (43, [62, 67, 70]), (41, [60, 65, 69])
+    prog = [Dm7, Bb7, C7, A7, Dm7, Gm7, A7, A7, Bb7, C7, F7, Dm7, Gm7, Bb7, A7, A7]
+    mel = _mel([
+        [(74, 1), (77, 1), (81, 2)], [(82, 1), (81, 1), (77, 2)], [(79, 1), (76, 1), (72, 2)], [(73, 4)],
+        [(74, 1), (77, 1), (81, 1), (86, 1)], [(82, 2), (79, 2)], [(81, 2), (76, 1), (73, 1)], [(76, 4)],
+        [(77, 1), (79, 1), (82, 2)], [(84, 2), (79, 2)], [(81, 1), (77, 1), (72, 2)], [(74, 4)],
+        [(79, 1), (82, 1), (86, 2)], [(84, 1), (82, 1), (77, 2)], [(81, 2), (85, 2)], [(88, 4)],
+    ])
+    at_song("music_pokestein_trainer", 160, prog, mel, lead="square", bass="ostinato", drums="drive", arp=("pulse", 0.25, 12), lead_vol=0.09)
+    # Wächter: gewaltig in c-Moll
+    Cm8, Ab8, Bb8, G8, Fm8 = (36, [60, 63, 67]), (44, [60, 63, 68]), (46, [62, 65, 70]), (43, [59, 62, 67]), (41, [60, 65, 68])
+    prog = [Cm8, Cm8, Ab8, G8, Cm8, Fm8, G8, G8, Ab8, Bb8, Cm8, Cm8, Fm8, Ab8, G8, G8]
+    mel = _mel([
+        [(72, 2), (75, 1), (79, 1)], [(84, 2), (82, 1), (79, 1)], [(80, 2), (77, 2)], [(79, 4)],
+        [(72, 1), (75, 1), (79, 1), (84, 1)], [(80, 2), (84, 2)], [(83, 2), (79, 1), (74, 1)], [(79, 4)],
+        [(80, 1), (84, 1), (87, 2)], [(86, 2), (82, 2)], [(84, 1), (79, 1), (75, 2)], [(72, 4)],
+        [(77, 1), (80, 1), (84, 2)], [(87, 2), (84, 2)], [(83, 2), (86, 2)], [(91, 4)],
+    ])
+    at_song("music_pokestein_waechter", 138, prog, mel, lead="pulse", bass="pulse", drums="drive", arp=("bell", 0.5, 12), lead_vol=0.12)
+
+
 if __name__ == "__main__":
     print(f"-> {OUT}")
     hub_sounds()
@@ -2755,3 +3000,5 @@ if __name__ == "__main__":
     ss_music()
     at_sounds()
     at_music()
+    ps_sounds()
+    ps_music()

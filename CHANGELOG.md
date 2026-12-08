@@ -3,6 +3,32 @@
 Ausführliches Protokoll mit Ursachen und Entscheidungen: Claude-Projekt „Vibedeck“,
 `dokumentation/entwicklungsprotokoll.md`.
 
+## v0.23.0 – 08.12.2026
+
+- **Neues Spiel „Pokestein“** (vierzehnter Eintrag im Hauptmenü, unter Athena): Sammel- und Kampf-Rollenspiel
+  im Pixelstil der Handhelds mit zwei Bildschirmen (320 × 200, vierfach vergrößert). In der Grabung von Kieselbach
+  wurde der Urstein gefunden – zwölftausend Jahre alt, mit Ritzungen von Menschen, die gemeinsam mit Wesen
+  kämpften. Prof. Feldspat schickt dich los, die acht Stücke von Uras Tafel zu finden
+- **Welt Felsmark:** vier Orte (Kieselbach, Torfmoor, Muschelhafen, Gratheim), sieben Routen und acht
+  Fundstätten über und unter der Erde – Hünengrab, Steinkreis im Moor (Zeichenrätsel), Leuchtgrotte
+  (Dunkelheit, Kristallschalter und Farbsperren), Brandungshöhle (Strömungen), Glutkammern (Felsblöcke in die
+  Lava stemmen), Gletscherhöhle (Eisrutschen), Sternwarte am Gipfel (nur nachts) und die Tiefe unter der
+  Grabung; Häuser, Rasthäuser mit Heilquelle und Rasten, Läden, Museum mit Fossil-Maschine
+- **Wächter und Geister:** acht Wächter-Geister aus der Steinzeit kämpfen mit Urzeit-Wesen; jedes Tafelstück
+  erzählt ein Kapitel aus Uras Leben und bringt eine Feldkraft (Zerschlagen, Leuchten, Schwimmen, Stemmen,
+  Klettern, Graben); nachts streifen Steinzeit-Geister als Trainer umher; Rivale Lasse mit dem Startwesen
+  mit Typvorteil in sechs Kämpfen; rund 30 Trainer; am Ende das Kristallwesen Lithara und der Abspann
+- **Kampf:** 65 eigene Wesen mit Entwicklungen, 15 eigene Typen, rund 140 Attacken, 42 Fähigkeiten, Zustände,
+  Werte-Stufen, Volltreffer, Fangsteine (auch Nacht- und Sonnenstein), Erfahrung fürs ganze Team
+- **Tag und Nacht:** eigene Spieluhr (24 Spielstunden = 20 Minuten, nicht die Uhr des Decks); Wesen mit
+  Tagrhythmus sind bei Tag stärker und nachts schwächer, Nachtwesen umgekehrt; manche Wesen erscheinen oder
+  entwickeln sich nur zu ihrer Zeit; Rasten im Rasthaus bis Morgen, Mittag, Abend oder Nacht
+- Drei Spielstände mit Autospeichern (versionsübergreifend, unbekannte Felder bleiben erhalten)
+- Grafik komplett im Code gezeichnet (Wesen, Kacheln, Figuren, Kampfhintergründe); 58 eigene Klänge und zehn
+  eigene Musikstücke; alle übrigen Klänge unverändert
+- Tests: `test_pokestein` (Daten, Karten, Skripte, Fortschritt je Feldkraft, Kampf, Uhr, Spielstand,
+  Ereignisse, Rechenzeit, echte Spielszene, Klänge); in der Release-Automatik
+
 ## v0.22.0 – 06.12.2026
 
 - **Neues Spiel „Athena“** (dreizehnter Eintrag im Hauptmenü): Pixelabenteuer von oben im Stil der

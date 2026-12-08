@@ -11,7 +11,8 @@ Die Spezifikationen liegen im Claude-Projekt „Vibedeck“:
 `spezifikation/poly-evolve.md` (Spiel Poly-evolve),
 `spezifikation/cs-no.md` (Spiel CS:NO), `spezifikation/mondwerk.md` (Spiel Mondwerk),
 `spezifikation/steinclicker.md` (Spiel Steinclicker), `spezifikation/jumpocalypse.md` (Spiel Jumpocalypse)
-`spezifikation/schwimmstein.md` (Spiel Schwimmstein) und `spezifikation/athena.md` (Spiel Athena).
+`spezifikation/schwimmstein.md` (Spiel Schwimmstein), `spezifikation/athena.md` (Spiel Athena)
+und `spezifikation/pokestein.md` (Spiel Pokestein).
 
 ## Spiele
 
@@ -30,6 +31,7 @@ Die Spezifikationen liegen im Claude-Projekt „Vibedeck“:
 | Jumpocalypse | `game/games/jumpocalypse/` | Endloser Kletter-Plattformer (2D-Pixelgrafik) an überwucherten Wolkenkratzern einer verlassenen Großstadt: Sprung mit Schwung, 3 Herzen, steigender Giftnebel, Mutanten und Krähen, tückische Plattformen, Böen, Trümmerregen, Stromausfall; Versorgungskisten mit Gegenständen; sechs Figuren, freigeschaltet über die Höhe |
 | Schwimmstein | `game/games/schwimmstein/` | Boot-Simulator in 3D (Low Poly) in endlosen, überfluteten Fliesenhallen: Säulenhallen mit Wasserfällen aus runden Oberlichtern, Gartenhallen, Bahnenbecken, Kuppelsäle, Kanäle und Kammern, jede Fahrt anders; acht Boote mit eigener Physik (Kajak, Ruderboot, Schwan-Tretboot, Schlauchboot, Sportboot, Jetski, Luftkissenboot, Segeljolle), Auftrieb je Rumpfsäule auf echten Wellen, Kielwasser, Strömung, Kentern; 40 Flaschenposten zum Sammeln |
 | Athena | `game/games/athena/` | Pixelabenteuer von oben im Stil der 16-Bit-Heimkonsolen (ca. 30 Minuten Geschichte): Der Steinmagier rettet die KI Athena aus ihrem Turm – Tal mit Dorf, Wald, Fluss, Steinkreis und Ruinenfeld, zwei Dungeons (Wurzeltempel, Athenas Turm) mit Rätseln, Schlüsseln und Bossen; Schwert, Bogen und vier Steinzauber (Steingeschoss, Steinblock, Steinhaut, Beben); drei Spielstände mit Autospeichern |
+| Pokestein | `game/games/pokestein/` | Sammel- und Kampf-Rollenspiel im Pixelstil der Handhelds mit zwei Bildschirmen (lange Geschichte): Ein zwölftausend Jahre alter Stein zeigt Menschen der Steinzeit, die schon mit Wesen gemeinsam kämpften – du erkundest acht Fundstätten über und unter der Erde, besiegst die Wächter-Geister, sammelst die Tafelstücke und lüftest Uras Geschichte; 65 eigene Wesen, 15 Typen, Fähigkeiten, eigene Spieluhr mit Tag und Nacht (Wesen mit Tag- oder Nachtrhythmus werden stärker oder schwächer), sechs Feldkräfte, Rivale, Läden, Museum, drei Spielstände |
 
 ## Aufbau
 
@@ -59,6 +61,7 @@ Die Spezifikationen liegen im Claude-Projekt „Vibedeck“:
 | `tests/test_jumpocalypse.gd` | Tests für Jumpocalypse (Sprungwerte, Weltgenerator mit erreichbarem Hauptweg, Plattformarten, Gegner, Herzen und Absturz, Nebel, Gegenstände, Figuren, Ereignisse, Punkte, Ablauf mit Tastendrücken; Kletter-Bot prüft die Schaffbarkeit und misst die Rechenzeit) |
 | `tests/test_schwimmstein.gd` | Tests für Schwimmstein (Wasserformel, Ringwellen, Strömung, Wasserfälle, Luftzug; Weltgenerator lückenlos und zusammenhängend, Bau jeder Raumart; Schwimmlage, Tempo, Trägheit, Lenken, Gleiten, Kentern, Segeln, Luftkissen, Kielwasser, Anstoßen je Boot; Figur, Flaschenposten, Spielstand, Ablauf mit Tastendrücken, Rechenzeit) |
 | `tests/test_athena.gd` | Tests für Athena (alle Räume: Größe, Zeichen, Übergänge auf beiden Seiten gleich, Türen, Treppen und Ausgänge; Geschichte von Anfang bis Ende mit echten Eingaben durchgespielt; Rätsel, Zauber, Schlüssel, Gegner, Bosse, Laden, Fallen und Weiter, Spielstand versionsübergreifend, Rechenzeit) |
+| `tests/test_pokestein.gd` | Tests für Pokestein (Daten aller Wesen, Attacken und Gegenstände; alle Karten: Zeichen, Bilder, Warps, Kanten auf beiden Seiten; jedes Skript und jeder Verweis; welche Gebiete mit welchen Feldkräften erreichbar sind, Eis- und Lavarätsel lösbar; Kampf, Rhythmus, Fangen, Entwicklung, Uhr, Spielstand versionsübergreifend, Ereignisse mit echter Welt, Rechenzeit, echte Spielszene mit Tastendrücken, alle Klänge) |
 | `CHANGELOG.md` | Änderungen je Version |
 | `VERSION` | Version von Stonehub (Release-Tag `v<VERSION>`) |
 | `starter/VERSION` | Version des Starters |
