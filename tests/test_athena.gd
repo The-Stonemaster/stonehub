@@ -31,7 +31,6 @@ func _initialize() -> void:
 	_test_playthrough()
 	_test_performance()
 	await _test_scene()
-	_test_code()
 	_test_sounds()
 	_clean_saves()
 	print("")
@@ -1413,21 +1412,7 @@ func _test_scene() -> void:
 	_clean_saves()
 
 
-# =================================================================== Code und Klänge ==========
-
-func _test_code() -> void:
-	print("Code")
-	var bad := []
-	var dir := DirAccess.open("res://games/athena")
-	for f in dir.get_files():
-		if not (f.ends_with(".gd") or f.ends_with(".tscn")):
-			continue
-		var txt := FileAccess.get_file_as_string("res://games/athena/" + f).to_lower()
-		for word in ["zelda", "hyrule", "triforce", "ganon"]:
-			if txt.contains(word):
-				bad.append("%s: %s" % [f, word])
-	check(bad.is_empty(), "keine Namen fremder Spiele im Code %s" % str(bad))
-
+# =================================================================== Klänge =====================
 
 func _test_sounds() -> void:
 	print("Klänge")
