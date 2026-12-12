@@ -3,6 +3,30 @@
 Ausführliches Protokoll mit Ursachen und Entscheidungen: Claude-Projekt „Vibedeck“,
 `dokumentation/entwicklungsprotokoll.md`.
 
+## v0.24.0 – 12.12.2026
+
+- **Neues Spiel „Orbitwerk“** (fünfzehnter Eintrag im Hauptmenü, unter Pokestein): Aufbauspiel im Weltraum vom
+  ersten Sondenstart bis zur Dyson-Sphäre. Kernprinzip: Rohstoffe vor Ort abbauen und verarbeiten statt teuer
+  von der Erde zu starten – jede Stufe macht das Spiel deutlich schneller
+- **Karte:** das Sonnensystem aus leuchtenden Vektorlinien wie bei alten Vektor-Automaten – Erde mit Mond und
+  Orbitalwerft, Asteroidengürtel mit Ceres, Vesta und Psyche, Helios-Station und Sonne; jeder Körper zeigt
+  seine Anlagen als Sechsecke mit Vektor-Symbolen; Flüge, Transportrouten und die wachsende Sphäre sind zu sehen;
+  Nahansicht und Systemansicht
+- **Fünf Phasen:** Erde (Kraftwerk, Bergwerk, Raffinerie, Raketenwerft, Startrampe – jeder Start kostet viel
+  Treibstoff), Mond (Regolith-Bagger, Schmelze, Eisbohrer, Elektrolyse; Orbitales Tanken spart Erd-Treibstoff),
+  Asteroidengürtel (Mining-Drohnen, Erz-Raffinerien, Frachterdocks als Transportrouten), Raumstationen
+  (Orbitalwerft mit selbstreplizierenden Fabriken) und die Dyson-Sphäre (Segmentfabrik und Segmentkatapult an
+  der Helios-Station, jedes Segment liefert Energie)
+- 16 Gebäude mit Stufen (Meilensteine verdoppeln die Leistung), zwei Energienetze, Lager für Erde, All und jeden
+  Asteroiden, Ortsboni, Zustandsanzeigen („Wartet auf Regolith“, „Zu wenig Energie“); Sonden, Frachtraketen und
+  Startautomatik
+- 22 Missionen mit Belohnungen und Tipps; **Prestige „Neues Sonnensystem“** ab 10 % Sphäre: Sternkarten für
+  10 dauerhafte Technologien
+- Drei Spielstände mit Autospeichern und Offline-Ertrag (auch nach dem Ruhezustand des Decks), versionsübergreifend
+- 20 eigene Klänge und eine weite Synthesizer-Musik; alle übrigen Klänge unverändert
+- Tests: `test_orbitwerk` (Logik, Spielstände, echte Spielszene mit Tastendrücken, Bot spielt das ganze Spiel
+  bis zur Sphäre, Rechenzeit, Klänge); in der Release-Automatik
+
 ## v0.23.0 – 08.12.2026
 
 - **Neues Spiel „Pokestein“** (vierzehnter Eintrag im Hauptmenü, unter Athena): Sammel- und Kampf-Rollenspiel

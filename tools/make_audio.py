@@ -64,6 +64,12 @@ Stil:
   music_pokestein_kampf        Kampf gegen wilde Wesen: treibend in a-Moll, 150 BPM
   music_pokestein_trainer      Trainer und Rivale: heldenhaft in d-Moll, 160 BPM
   music_pokestein_waechter     Wächter und Lithara: gewaltig in c-Moll, 138 BPM
+  ow_*            Orbitwerk – Vektor-Automaten-Klänge: Menüs als runde Sinus-Blips, Bauen (Servo + Andocken),
+                  Ausbau (aufsteigender Zweiklang), Abriss, Fehler, Raketenstart (Fauchen), Sonde angekommen
+                  (Funkpiepser + Glocken), Fracht (Klick), Körperwechsel (Wusch), Zoom, Mission, Station,
+                  Meilenstein, Segment (Laserzirpen), Sphäre geschlossen, neues Sonnensystem, Technologie, Willkommen
+  music_orbitwerk weite Synthesizer-Schleife in d-Moll (Echo-Arpeggio aus Rechteck und Dreieck, Flächen, runder
+                  Bass, leiser Shaker), 96 BPM – ruhig genug für stundenlanges Spielen
 """
 import math
 import random
@@ -2969,6 +2975,157 @@ def ps_music():
     at_song("music_pokestein_waechter", 138, prog, mel, lead="pulse", bass="pulse", drums="drive", arp=("bell", 0.5, 12), lead_vol=0.12)
 
 
+# --- Orbitwerk -------------------------------------------------------------------------------
+owrng = random.Random(1957)  # eigener Zufall (eigener Name!), damit alle übrigen Klänge bitgleich bleiben
+
+
+def ownz(dur, vol=0.4, decay=0.05, lp=1.0, attack=0.0005):
+    n = int(dur * RATE)
+    out = []
+    last = 0.0
+    for i in range(n):
+        t = i / RATE
+        last += (owrng.uniform(-1, 1) - last) * lp
+        out.append(last * min(1.0, t / attack) * math.exp(-t / decay) * vol)
+    return out
+
+
+def owbell(freq, dur, vol, decay=0.5):
+    """Weiche Glocke (Sinus mit leisem, schnell abklingendem Oberton)."""
+    return mix(tone(dur, freq, kind="sine", vol=vol, attack=0.003, decay=decay),
+               tone(dur, freq * 2.0, kind="sine", vol=vol * 0.25, attack=0.003, decay=decay * 0.4),
+               tone(dur, freq * 3.01, kind="sine", vol=vol * 0.08, attack=0.002, decay=decay * 0.2))
+
+
+def owblip(freq, dur=0.06, vol=0.2, duty=0.25):
+    """Runder Vektor-Blip: Rechteck mit Sinus darunter, kurz."""
+    return mix(tone(dur, freq, kind="square", duty=duty, vol=vol * 0.35, attack=0.001, decay=dur * 0.35),
+               tone(dur, freq, kind="sine", vol=vol, attack=0.001, decay=dur * 0.4))
+
+
+def owroar(dur, vol, rise=0.25, hold=0.4, fall=0.8, lp1=0.08, lp2=0.015):
+    """Raketenfauchen: zwei gefilterte Rauschanteile mit Hüllkurve."""
+    out = []
+    y1 = y2 = 0.0
+    n = int(dur * RATE)
+    for i in range(n):
+        t = i / RATE
+        w = owrng.uniform(-1, 1)
+        y1 += (w - y1) * lp1
+        y2 += (w - y2) * lp2
+        env = min(1.0, t / rise) * math.exp(-max(0.0, t - hold) / fall)
+        out.append((y1 * 0.5 + y2 * 1.6) * env * vol)
+    return out
+
+
+def ow_sounds():
+    save("ow_menu_move", owblip(1318.5, 0.05, 0.18))
+    save("ow_menu_accept", concat(owblip(1046.5, 0.05, 0.2), silence(0.02), owblip(1568.0, 0.12, 0.2)))
+    save("ow_menu_back", concat(owblip(1318.5, 0.05, 0.18), silence(0.02), owblip(880.0, 0.1, 0.18)))
+    save("ow_error", concat(tone(0.08, 220, kind="square", duty=0.5, vol=0.1, decay=0.05), silence(0.03),
+                            tone(0.12, 185, kind="square", duty=0.5, vol=0.1, decay=0.06)))
+    # Körperwechsel: kurzer Wusch (Rauschen, das hell wird) mit Sinus-Gleiten
+    save("ow_body", mix(ownz(0.22, vol=0.18, decay=0.09, lp=0.25, attack=0.04),
+                        tone(0.2, 600, 1200, kind="sine", vol=0.08, attack=0.01, decay=0.08, curve=0.6)))
+    save("ow_zoom", mix(tone(0.32, 300, 900, kind="sine", vol=0.12, attack=0.02, decay=0.15, curve=0.5),
+                        tone(0.32, 450, 1350, kind="triangle", vol=0.04, attack=0.02, decay=0.12, curve=0.5)))
+    # Bauen: Servo-Surren, dann Andock-Klonk mit hellem Signal
+    servo = tone(0.09, 520, 980, kind="square", duty=0.3, vol=0.05, decay=0.06, curve=0.6)
+    dock = mix(tone(0.18, 170, 90, kind="sine", vol=0.5, decay=0.05, curve=0.5),
+               ownz(0.07, vol=0.2, decay=0.015, lp=0.35),
+               concat(silence(0.05), owblip(1760.0, 0.1, 0.1)))
+    save("ow_build", concat(servo, dock))
+    # Ausbau: aufsteigender Zweiklang
+    save("ow_upgrade", mix(owblip(880.0, 0.08, 0.16), concat(silence(0.06), owblip(1318.5, 0.14, 0.16))))
+    save("ow_demolish", mix(tone(0.3, 700, 160, kind="square", duty=0.25, vol=0.06, decay=0.15, curve=0.7),
+                            ownz(0.3, vol=0.3, decay=0.08, lp=0.35),
+                            concat(silence(0.1), tone(0.12, 130, 70, kind="sine", vol=0.35, decay=0.04))))
+    # Start: Zündung, Fauchen, Ausklang
+    save("ow_launch", mix(tone(0.1, 90, 60, kind="sine", vol=0.4, decay=0.05), owroar(2.4, 0.55, rise=0.15, hold=0.5, fall=0.6)),
+         peak=0.8)
+    save("ow_cargo", mix(tone(0.06, 900, kind="triangle", vol=0.12, decay=0.02), tone(0.09, 300, 220, kind="sine", vol=0.2, decay=0.03)))
+    # Sonde angekommen: Funkpiepser, dann drei Glocken
+    pings = mix(tone(0.12, 2400.0, kind="sine", vol=0.12, attack=0.003, decay=None),
+                concat(silence(0.18), tone(0.12, 2400.0, kind="sine", vol=0.12, attack=0.003, decay=None)))
+    bells = [concat(silence(0.42 + k * 0.12), owbell(midi(n), 1.2, 0.14, decay=0.45)) for k, n in enumerate((74, 81, 86))]
+    save("ow_probe", mix(pings, *bells))
+    # Mission erfüllt: kleine Fanfare aus Blips und Glocke
+    fan = [concat(silence(k * 0.09), owblip(midi(n), 0.12, 0.16)) for k, n in enumerate((74, 78, 81, 86))]
+    save("ow_mission", mix(*fan, concat(silence(0.36), owbell(midi(90), 1.4, 0.13, decay=0.5)),
+                           concat(silence(0.36), tone(1.2, midi(62), kind="sine", vol=0.16, attack=0.01, decay=0.6))))
+    # Station in Betrieb: tiefer Akkord, der aufgeht
+    save("ow_station", mix(*[concat(silence(k * 0.15), mix(tone(1.8, midi(n), kind="sine", vol=0.12, attack=0.06, decay=0.8),
+                                                          tone(1.8, midi(n) * 2.0, kind="triangle", vol=0.03, attack=0.06, decay=0.5)))
+                             for k, n in enumerate((50, 57, 62, 66, 69))]))
+    save("ow_milestone", mix(owblip(midi(86), 0.1, 0.14), concat(silence(0.08), owblip(midi(93), 0.1, 0.14)),
+                             concat(silence(0.16), owbell(midi(98), 0.8, 0.08, decay=0.3))))
+    # Segment gesetzt: kurzes Laserzirpen
+    save("ow_segment", mix(tone(0.14, 2600, 900, kind="square", duty=0.2, vol=0.05, decay=0.06, curve=0.5),
+                           tone(0.14, 1800, 700, kind="sine", vol=0.1, decay=0.06, curve=0.5)))
+    # Sphäre geschlossen: langer, heller Akkord mit Glockenregen
+    chord = [tone(4.0, midi(n), kind="sine", vol=0.1, attack=0.4, decay=2.2) for n in (50, 57, 62, 66, 69, 74)]
+    rain = [concat(silence(0.3 + k * 0.11), owbell(midi(n), 1.6, 0.09, decay=0.6))
+            for k, n in enumerate((81, 86, 90, 93, 98, 102, 105, 98, 102, 110))]
+    save("ow_dyson", mix(*chord, *rain), peak=0.8)
+    # Neues Sonnensystem: Wusch in die Tiefe, dann aufsteigende Glocken
+    sweep = mix(ownz(1.2, vol=0.25, decay=0.5, lp=0.05, attack=0.2), tone(1.2, 1200, 120, kind="sine", vol=0.1, attack=0.05, decay=0.6, curve=0.6))
+    rise = [concat(silence(0.8 + k * 0.13), owbell(midi(n), 1.5, 0.13, decay=0.55)) for k, n in enumerate((62, 69, 74, 78, 81, 86))]
+    save("ow_prestige", mix(sweep, *rise), peak=0.85)
+    save("ow_tech", mix(owbell(midi(81), 0.9, 0.14, decay=0.3), concat(silence(0.08), owbell(midi(88), 0.9, 0.12, decay=0.35))))
+    save("ow_welcome", mix(*[concat(silence(k * 0.12), owbell(midi(n), 0.9, 0.13, decay=0.35)) for k, n in enumerate((62, 66, 69, 74, 78))]))
+
+
+def ow_music():
+    """Weite Synthesizer-Schleife (96 BPM, 24 Takte, 60 s), nahtlos: Ausklänge werden an den Anfang gefaltet.
+    Dm9 – B♭maj7 – Fmaj7 – C(add9) und eine zweite Folge Gm9 – Dm9 – B♭maj7 – A7sus; Echo-Arpeggio aus
+    Rechteck (12,5 %) und Dreieck in Sechzehnteln, weiche Flächen, runder Bass, leiser Shaker; ab Takt 9 eine
+    ruhige Melodie. Kein Schlagzeug außer dem Shaker – läuft im Spiel stundenlang."""
+    bpm = 96
+    beat = 60.0 / bpm
+    bars = 24
+    total = int(bars * 4 * beat * RATE)
+    track = [0.0] * total
+
+    def put(sound, at, vol=1.0):
+        s0 = int(at * RATE)
+        for i, v in enumerate(sound):
+            track[(s0 + i) % total] += v * vol
+
+    prog_a = [(38, [50, 57, 60, 64]), (34, [50, 53, 57, 62]), (41, [53, 57, 60, 64]), (36, [50, 55, 60, 62])]
+    prog_b = [(43, [50, 55, 58, 62]), (38, [50, 57, 60, 64]), (34, [50, 53, 57, 62]), (33, [52, 55, 57, 62])]
+    chords = prog_a * 2 + prog_b + prog_a * 2 + prog_b
+    bar_len = 4 * beat
+    six = beat / 4.0
+    arp_shape = [0, 1, 2, 3, 2, 1, 2, 3]
+    for b, (root, ch) in enumerate(chords):
+        at = b * bar_len
+        for k, n in enumerate(ch[:3]):
+            put(mpad(bar_len + 1.8, midi(n), 0.032, att=0.8, rel=1.4, wob_rate=0.12 + k * 0.05), at)
+        put(tone(bar_len * 0.95, midi(root - 12), kind="sine", vol=0.22, attack=0.05, decay=1.6), at)
+        put(tone(beat * 0.9, midi(root), kind="triangle", vol=0.06, attack=0.01, decay=0.4), at + 2.5 * beat)
+        for k in range(16):
+            idx = arp_shape[k % 8]
+            note = ch[idx] + (12 if k >= 8 else 24)
+            vol = 0.05 if k % 4 == 0 else 0.035
+            blip = mix(tone(0.22, midi(note), kind="square", duty=0.125, vol=vol * 0.45, attack=0.002, decay=0.07),
+                       tone(0.22, midi(note), kind="triangle", vol=vol, attack=0.002, decay=0.09))
+            put(blip, at + k * six)
+            put(blip, at + k * six + beat * 0.75, 0.3)
+        for k in range(8):
+            put(ownz(0.05, vol=0.022 if k % 2 else 0.012, decay=0.01, lp=0.9), at + k * beat * 0.5 + 0.005)
+    # Melodie (Takte 9–16 und 17–24), Dreieck mit leichtem Vibrato und Echo
+    mel = [(0, 69, 2), (2, 72, 1), (3, 74, 1), (4, 76, 3), (7, 74, 1), (8, 72, 2), (10, 69, 2), (12, 67, 4),
+           (16, 69, 2), (18, 72, 2), (20, 74, 2), (22, 77, 2), (24, 76, 4), (28, 72, 4),
+           (32, 70, 2), (34, 74, 2), (36, 77, 3), (39, 76, 1), (40, 74, 4), (44, 69, 4),
+           (48, 70, 2), (50, 72, 2), (52, 74, 4), (56, 73, 4), (60, 69, 4)]
+    for pos, n, d in mel:
+        note = tone(d * beat * 0.95, midi(n), kind="triangle", vol=0.075, attack=0.06, decay=d * beat * 0.7,
+                    vibrato=0.004, vib_rate=4.8)
+        put(note, (32 + pos) * beat)
+        put(note, (32 + pos) * beat + beat * 0.75, 0.3)
+    save("music_orbitwerk", track, peak=0.55)
+
+
 if __name__ == "__main__":
     print(f"-> {OUT}")
     hub_sounds()
@@ -3002,3 +3159,5 @@ if __name__ == "__main__":
     at_music()
     ps_sounds()
     ps_music()
+    ow_sounds()
+    ow_music()
