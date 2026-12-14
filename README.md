@@ -12,7 +12,8 @@ Die Spezifikationen liegen im Claude-Projekt „Vibedeck“:
 `spezifikation/cs-no.md` (Spiel CS:NO), `spezifikation/mondwerk.md` (Spiel Mondwerk),
 `spezifikation/steinclicker.md` (Spiel Steinclicker), `spezifikation/jumpocalypse.md` (Spiel Jumpocalypse)
 `spezifikation/schwimmstein.md` (Spiel Schwimmstein), `spezifikation/athena.md` (Spiel Athena)
-`spezifikation/pokestein.md` (Spiel Pokestein) und `spezifikation/orbitwerk.md` (Spiel Orbitwerk).
+`spezifikation/pokestein.md` (Spiel Pokestein), `spezifikation/orbitwerk.md` (Spiel Orbitwerk)
+und `spezifikation/stonecart.md` (Spiel Stonecart).
 
 ## Spiele
 
@@ -33,6 +34,7 @@ Die Spezifikationen liegen im Claude-Projekt „Vibedeck“:
 | Athena | `game/games/athena/` | Pixelabenteuer von oben im Stil der 16-Bit-Heimkonsolen (ca. 30 Minuten Geschichte): Der Steinmagier rettet die KI Athena aus ihrem Turm – Tal mit Dorf, Wald, Fluss, Steinkreis und Ruinenfeld, zwei Dungeons (Wurzeltempel, Athenas Turm) mit Rätseln, Schlüsseln und Bossen; Schwert, Bogen und vier Steinzauber (Steingeschoss, Steinblock, Steinhaut, Beben); drei Spielstände mit Autospeichern |
 | Pokestein | `game/games/pokestein/` | Sammel- und Kampf-Rollenspiel im Pixelstil der Handhelds mit zwei Bildschirmen (lange Geschichte): Ein zwölftausend Jahre alter Stein zeigt Menschen der Steinzeit, die schon mit Wesen gemeinsam kämpften – du erkundest acht Fundstätten über und unter der Erde, besiegst die Wächter-Geister, sammelst die Tafelstücke und lüftest Uras Geschichte; 65 eigene Wesen, 15 Typen, Fähigkeiten, eigene Spieluhr mit Tag und Nacht (Wesen mit Tag- oder Nachtrhythmus werden stärker oder schwächer), sechs Feldkräfte, Rivale, Läden, Museum, drei Spielstände |
 | Orbitwerk | `game/games/orbitwerk/` | Aufbauspiel im Weltraum vom ersten Sondenstart zur Dyson-Sphäre (Sonnensystem-Karte aus leuchtenden Vektorlinien): Rohstoffe vor Ort abbauen statt teuer von der Erde zu starten – Mond (Regolith, Eis, Treibstoff), Asteroidengürtel (Drohnen, Raffinerien, Frachterrouten), Orbitalwerft mit selbstreplizierenden Fabriken, Helios-Station und Segment für Segment die Sphäre; 22 Missionen, Prestige „Neues Sonnensystem“ mit 10 dauerhaften Technologien, drei Spielstände mit Offline-Ertrag |
+| Stonecart | `game/games/stonecart/` | Kart-Rennspiel im Stil der Handheld-Kartrennen der 2000er (3D): detaillierte Low-Poly-Umgebungen, glatte Fahrbahnen, detailreiche Fahrer; 8 Fahrer (4 aus anderen Stonehub-Spielen, 4 Steinwesen), 3 Karts, 4 Strecken (Kieselwiesen, Rotfels-Schlucht, Rankenstadt, Sternenbahn), 45 Items, Drift mit Mini-Turbo durch Gegenlenken, Raketenstart, Windschatten, Münzen; Grand Prix (50/100/150 ccm, Spiegel), Einzelrennen, Zeitfahren mit Geist |
 
 ## Aufbau
 
@@ -64,6 +66,7 @@ Die Spezifikationen liegen im Claude-Projekt „Vibedeck“:
 | `tests/test_athena.gd` | Tests für Athena (alle Räume: Größe, Zeichen, Übergänge auf beiden Seiten gleich, Türen, Treppen und Ausgänge; Geschichte von Anfang bis Ende mit echten Eingaben durchgespielt; Rätsel, Zauber, Schlüssel, Gegner, Bosse, Laden, Fallen und Weiter, Spielstand versionsübergreifend, Rechenzeit) |
 | `tests/test_pokestein.gd` | Tests für Pokestein (Daten aller Wesen, Attacken und Gegenstände; alle Karten: Zeichen, Bilder, Warps, Kanten auf beiden Seiten; jedes Skript und jeder Verweis; welche Gebiete mit welchen Feldkräften erreichbar sind, Eis- und Lavarätsel lösbar; Kampf, Rhythmus, Fangen, Entwicklung, Uhr, Spielstand versionsübergreifend, Ereignisse mit echter Welt, Rechenzeit, echte Spielszene mit Tastendrücken, alle Klänge) |
 | `tests/test_orbitwerk.gd` | Tests für Orbitwerk (Daten, Zahlenformat, Energienetze und Produktion, Eingänge und Zustände, Bauen/Ausbauen/Abreißen, Raketen und Starts, Orbitales Tanken, Startautomatik, Asteroiden-Lager und Routen, Replikatoren, Dyson-Segmente, Missionen, Prestige und Technologien, Offline-Ertrag, Spielstände versionsübergreifend, echte Spielszene mit Tastendrücken und Touchscreen, alle Klänge); der Bot aus `tests/ow_bot.gd` spielt das ganze Spiel bis zur geschlossenen Sphäre und misst die Rechenzeit |
+| `tests/test_stonecart.gd` | Tests für Stonecart (Daten, Streckengeometrie und Startaufstellung, alle Lücken in 50 und 150 ccm schaffbar, Fahrphysik: Gas, Münzen, Hüpfer, Drift mit Mini-Turbo, Raketenstart, Fehlstart, Windschatten, Offroad, Bande, Bergung, Turbo-Schanze; jedes Item, Wirkungen im Einzelnen, Verteilung nach Platz; KI-Rennen mit 8 Karts auf allen Strecken und gespiegelt, Grand-Prix-Wertung, Fortschritt und Geister versionsübergreifend, echte Spielszene mit Tastendrücken, alle Klänge, Rechenzeit) |
 | `CHANGELOG.md` | Änderungen je Version |
 | `VERSION` | Version von Stonehub (Release-Tag `v<VERSION>`) |
 | `starter/VERSION` | Version des Starters |

@@ -70,6 +70,18 @@ Stil:
                   Meilenstein, Segment (Laserzirpen), Sphäre geschlossen, neues Sonnensystem, Technologie, Willkommen
   music_orbitwerk weite Synthesizer-Schleife in d-Moll (Echo-Arpeggio aus Rechteck und Dreieck, Flächen, runder
                   Bass, leiser Shaker), 96 BPM – ruhig genug für stundenlanges Spielen
+  sk_*            Stonecart – Handheld-Blips für Menüs, Countdown, Kart-Motor (zwei nahtlose Schleifen), Drift-
+                  quietschen (Schleife), Hüpfer, Funken (blau/rot), Schub, Landung, Bande, Sturz, Bergung, Münzen,
+                  Item-Kisten, Treffer, Explosion, Blitz, Tinte, Beben, Horn, Kristall-Warnung, Runde, letzte Runde,
+                  Ziel-Fanfare, kleine Stimmen (Formantsynthese)
+  music_stonecart_titel     Titel und Menüs: Kiesel-Cup-Thema in C-Dur, 140 BPM
+  music_stonecart_wiesen    Kieselwiesen: sonnig in F-Dur, 150 BPM
+  music_stonecart_schlucht  Rotfels-Schlucht: Galopp-Bass und gezupfte Melodie in e-Moll, 136 BPM
+  music_stonecart_stadt     Rankenstadt: treibender Synth-Bass in a-Moll, 152 BPM
+  music_stonecart_sterne    Sternenbahn: schwebende Arpeggios in d-Moll, 128 BPM
+  music_stonecart_stern     Glitzerstern (unbesiegbar): schnell in C-Dur, 172 BPM
+  music_stonecart_ziel      Ergebnis: entspannt in G-Dur, 112 BPM
+  music_stonecart_pokal     Siegerehrung: Fanfare in B-Dur, 100 BPM
 """
 import math
 import random
@@ -3126,6 +3138,382 @@ def ow_music():
     save("music_orbitwerk", track, peak=0.55)
 
 
+# --- Stonecart ------------------------------------------------------------------------------
+skrng = random.Random(7741)  # eigener Zufall (eigener Name!), damit alle übrigen Klänge bitgleich bleiben
+
+
+def sknz(dur, vol=0.4, decay=0.05, lp=1.0, attack=0.0005, hp=0.0):
+    """Rauschen mit eigenem Zufall (Stonecart); hp > 0 macht es zischender."""
+    n = int(dur * RATE)
+    out = []
+    last = 0.0
+    prev = 0.0
+    for i in range(n):
+        t = i / RATE
+        last += (skrng.uniform(-1, 1) - last) * lp
+        v = last
+        if hp > 0.0:
+            v = last - prev * hp
+            prev = last
+        out.append(v * min(1.0, t / attack) * math.exp(-t / decay) * vol)
+    return out
+
+
+def skblip(freq, dur=0.06, vol=0.2, duty=0.25, f1=None):
+    """Handheld-Blip: Rechteck mit Dreieck darunter."""
+    return mix(tone(dur, freq, f1, kind="square", duty=duty, vol=vol * 0.45, attack=0.001, decay=dur * 0.45),
+               tone(dur, freq, f1, kind="triangle", vol=vol, attack=0.001, decay=dur * 0.5))
+
+
+def skbell(freq, dur, vol, decay=0.4):
+    return mix(tone(dur, freq, kind="sine", vol=vol, attack=0.002, decay=decay),
+               tone(dur, freq * 2.0, kind="sine", vol=vol * 0.3, attack=0.002, decay=decay * 0.4),
+               tone(dur, freq * 3.0, kind="triangle", vol=vol * 0.08, attack=0.002, decay=decay * 0.2))
+
+
+def skjingle(seq, step, vol=0.18, last=0.4, duty=0.25):
+    """Kleine Tonfolge (MIDI), letzter Ton länger mit Glocke."""
+    parts = [skblip(midi(n), step, vol, duty) for n in seq[:-1]]
+    tail = mix(skblip(midi(seq[-1]), last, vol, duty), skbell(midi(seq[-1] + 12), last + 0.3, vol * 0.5, decay=last * 0.6))
+    return concat(*parts, tail)
+
+
+def sk_kart_engine(fire_hz, dur, bright):
+    """Kart-Motor als nahtlose Schleife: knatternde Zündstöße (Zweitakter) mit Resonanz."""
+    per = RATE / fire_hz
+    firings = max(1, round(dur * fire_hz))
+    total = int(round(per * firings))
+    events = []
+    for k in range(firings):
+        amp = 1.0 + 0.25 * math.sin(k * 2.39) + 0.15 * math.sin(k * 0.77)
+        n = int(per * 2.2)
+        burst = []
+        ph = 0.0
+        last = 0.0
+        f_res = 180.0 + 420.0 * bright
+        for i in range(n):
+            t = i / RATE
+            env = math.exp(-t / (0.0045 + 0.004 * (1 - bright)))
+            ph += f_res / RATE
+            last += (skrng.uniform(-1, 1) - last) * (0.25 + 0.45 * bright)
+            burst.append((math.sin(2 * math.pi * ph) * 0.6 + (2.0 * (ph % 1.0) - 1.0) * 0.3 + last * 0.7) * env * amp)
+        events.append((burst, int(k * per)))
+    loop = circular(total, events)
+    return periodic_lowpass(loop, 0.25 + 0.5 * bright)
+
+
+def sk_squeal_loop(dur):
+    """Driftquietschen als Schleife: zwei Töne mit Schwebung (ganze Perioden) und gefiltertes Rauschen."""
+    n = int(dur * RATE)
+    out = [0.0] * n
+    f_a = round(980 * dur) / dur
+    f_b = round(1130 * dur) / dur
+    lfo = round(7 * dur) / dur
+    for i in range(n):
+        t = i / RATE
+        wob = 1.0 + 0.012 * math.sin(2 * math.pi * lfo * t)
+        out[i] = (math.sin(2 * math.pi * f_a * t * wob) * 0.18 + math.sin(2 * math.pi * f_b * t) * 0.1) * (0.75 + 0.25 * math.sin(2 * math.pi * lfo * t))
+    nz = [0.0] * n
+    y = 0.0
+    for rnd in range(2):
+        for i in range(n):
+            y += (skrng.uniform(-1, 1) - y) * 0.35
+            if rnd == 1:
+                nz[i] = y * 0.25
+    return [a + b for a, b in zip(out, nz)]
+
+
+def sk_voice(dur, f0, f1, vowels, vol=0.3, vib=0.02):
+    """Kleine Stimme (Formantsynthese): Grundton gleitet f0 → f1, Vokale werden überblendet."""
+    formants = {"a": (800, 1200, 2500), "e": (500, 1900, 2600), "i": (300, 2300, 3000), "o": (500, 900, 2400),
+                "u": (330, 800, 2300)}
+    n = int(dur * RATE)
+    out = []
+    ph = 0.0
+    for i in range(n):
+        t = i / RATE
+        k = i / max(1, n - 1)
+        f = (f0 + (f1 - f0) * k) * (1.0 + vib * math.sin(2 * math.pi * 6.0 * t))
+        ph += f / RATE
+        pos = k * (len(vowels) - 1)
+        ia = int(pos)
+        ib = min(ia + 1, len(vowels) - 1)
+        w = pos - ia
+        fa = formants[vowels[ia]]
+        fb = formants[vowels[ib]]
+        fm = [fa[j] + (fb[j] - fa[j]) * w for j in range(3)]
+        v = 0.0
+        for h in range(1, 24):
+            hf = h * f
+            if hf > 4500:
+                break
+            g = 0.0
+            for j, (fc, bw) in enumerate(zip(fm, (90.0, 120.0, 200.0))):
+                g += (1.0, 0.5, 0.2)[j] * math.exp(-((hf - fc) / bw) ** 2)
+            v += math.sin(2 * math.pi * ph * h) * g
+        env = min(1.0, t / 0.02) * min(1.0, (dur - t) / 0.06)
+        out.append(v * env * vol * 0.4)
+    return out
+
+
+def sk_sounds():
+    # Menüs: helle Handheld-Blips
+    save("sk_menu_move", skblip(1396.9, 0.045, 0.17))
+    save("sk_menu_ok", concat(skblip(midi(79), 0.05, 0.19), skblip(midi(86), 0.11, 0.19)))
+    save("sk_menu_back", concat(skblip(midi(81), 0.05, 0.17), skblip(midi(74), 0.09, 0.17)))
+    save("sk_roulette", skblip(1760.0, 0.03, 0.14, duty=0.5))
+    save("sk_item", mix(skblip(midi(88), 0.08, 0.15), concat(silence(0.06), skbell(midi(95), 0.4, 0.12, decay=0.15))))
+    # Stimmen
+    save("sk_voice_yes", concat(sk_voice(0.14, 240, 300, "ea", 0.32), sk_voice(0.34, 330, 380, "uu", 0.3, vib=0.03)))
+    save("sk_voice_hit", sk_voice(0.32, 360, 200, "au", 0.32, vib=0.01))
+    # Motoren und Quietschen (Schleifen)
+    save("sk_engine_low", sk_kart_engine(46.0, 1.0, 0.25), peak=0.7)
+    save("sk_engine_high", sk_kart_engine(92.0, 1.0, 0.7), peak=0.7)
+    save("sk_drift_loop", sk_squeal_loop(1.0), peak=0.6)
+    # Start
+    save("sk_count", mix(tone(0.32, midi(69), kind="square", duty=0.5, vol=0.16, decay=0.18),
+                         tone(0.32, midi(81), kind="triangle", vol=0.16, decay=0.2)))
+    save("sk_go", mix(tone(0.8, midi(81), kind="square", duty=0.5, vol=0.16, decay=0.45),
+                      tone(0.8, midi(93), kind="triangle", vol=0.18, decay=0.5)))
+    save("sk_stall", concat(mix(tone(0.25, 90, 40, kind="saw", vol=0.25, decay=0.12), sknz(0.25, vol=0.2, decay=0.1, lp=0.2)),
+                            mix(tone(0.12, 70, 50, kind="saw", vol=0.15, decay=0.05), sknz(0.12, vol=0.15, decay=0.05, lp=0.15)),
+                            sknz(0.3, vol=0.12, decay=0.15, lp=0.08)))
+    # Fahren
+    save("sk_boost", mix(sknz(0.7, vol=0.3, decay=0.28, lp=0.18, attack=0.02),
+                         tone(0.6, 300, 900, kind="saw", vol=0.07, attack=0.01, decay=0.25, curve=0.5),
+                         tone(0.5, 600, 1500, kind="sine", vol=0.08, decay=0.2, curve=0.5)))
+    save("sk_hop", mix(tone(0.09, 260, 520, kind="triangle", vol=0.25, decay=0.04, curve=0.5), sknz(0.05, vol=0.08, decay=0.02, lp=0.4)))
+    save("sk_land", mix(tone(0.12, 130, 60, kind="sine", vol=0.4, decay=0.04), sknz(0.1, vol=0.18, decay=0.03, lp=0.2)))
+    save("sk_spark", mix(sknz(0.16, vol=0.14, decay=0.05, lp=0.9, hp=0.8), tone(0.12, 2400, 3000, kind="sine", vol=0.06, decay=0.05)))
+    save("sk_spark_red", mix(sknz(0.22, vol=0.18, decay=0.07, lp=0.9, hp=0.7), skblip(midi(96), 0.1, 0.09),
+                             concat(silence(0.07), skblip(midi(100), 0.12, 0.09))))
+    save("sk_wall", mix(tone(0.18, 180, 70, kind="square", duty=0.4, vol=0.18, decay=0.05), sknz(0.16, vol=0.3, decay=0.04, lp=0.35)))
+    save("sk_bump", mix(tone(0.12, 150, 90, kind="sine", vol=0.35, decay=0.04), sknz(0.08, vol=0.15, decay=0.02, lp=0.3)))
+    save("sk_fall", concat(tone(0.7, 900, 180, kind="square", duty=0.25, vol=0.1, decay=0.5, curve=0.7), sknz(0.3, vol=0.2, decay=0.12, lp=0.2)))
+    save("sk_respawn", mix(*[concat(silence(k * 0.08), skblip(midi(n), 0.1, 0.12)) for k, n in enumerate((72, 76, 79, 84))]))
+    save("sk_coin", concat(skblip(midi(88), 0.05, 0.15, duty=0.25), skbell(midi(95), 0.25, 0.12, decay=0.08)))
+    save("sk_box", mix(sknz(0.12, vol=0.25, decay=0.04, lp=0.7, hp=0.5), skbell(midi(91), 0.3, 0.12, decay=0.1),
+                       concat(silence(0.04), skbell(midi(98), 0.3, 0.1, decay=0.1))))
+    # Treffer
+    save("sk_hit", mix(tone(0.25, 500, 120, kind="square", duty=0.5, vol=0.12, decay=0.12, curve=0.6),
+                       sknz(0.25, vol=0.35, decay=0.07, lp=0.4), tone(0.2, 120, 60, kind="sine", vol=0.4, decay=0.06)))
+    save("sk_squash", concat(tone(0.12, 400, 120, kind="square", duty=0.3, vol=0.16, decay=0.06, curve=0.5),
+                             tone(0.1, 200, 300, kind="triangle", vol=0.12, decay=0.05)))
+    save("sk_freeze", mix(*[concat(silence(k * 0.05), skbell(midi(n), 0.5, 0.1, decay=0.25)) for k, n in enumerate((96, 101, 100, 105))],
+                          sknz(0.4, vol=0.08, decay=0.2, lp=0.9, hp=0.8)))
+    save("sk_explode", mix(sknz(1.0, vol=0.6, decay=0.3, lp=0.12), sknz(0.3, vol=0.3, decay=0.06, lp=0.5),
+                           tone(0.5, 90, 35, kind="sine", vol=0.6, decay=0.2, curve=0.5)), peak=0.85)
+    save("sk_crash", mix(sknz(0.5, vol=0.4, decay=0.15, lp=0.25), tone(0.3, 110, 60, kind="sine", vol=0.4, decay=0.1),
+                         concat(silence(0.08), sknz(0.3, vol=0.2, decay=0.08, lp=0.5))))
+    save("sk_pop", mix(tone(0.08, 900, 300, kind="sine", vol=0.3, decay=0.03), sknz(0.05, vol=0.15, decay=0.015, lp=0.8)))
+    save("sk_bounce", tone(0.06, 700, 500, kind="triangle", vol=0.2, decay=0.02))
+    # Items
+    save("sk_use", mix(skblip(midi(84), 0.07, 0.12), concat(silence(0.05), skblip(midi(91), 0.1, 0.12))))
+    save("sk_throw", mix(sknz(0.25, vol=0.22, decay=0.08, lp=0.3, attack=0.03), tone(0.2, 500, 900, kind="sine", vol=0.08, decay=0.08)))
+    save("sk_hold", tone(0.08, 400, 600, kind="triangle", vol=0.15, decay=0.03))
+    save("sk_lightning", mix(sknz(1.2, vol=0.5, decay=0.4, lp=0.6), sknz(1.2, vol=0.3, decay=0.6, lp=0.05),
+                             tone(0.6, 1800, 200, kind="saw", vol=0.08, decay=0.2, curve=0.4),
+                             concat(silence(0.25), tone(0.6, 400, 150, kind="square", duty=0.5, vol=0.08, decay=0.3))), peak=0.85)
+    save("sk_ink", mix(*[concat(silence(k * 0.07), tone(0.12, 200 + k * 40, 90, kind="sine", vol=0.3, decay=0.05)) for k in range(4)],
+                       sknz(0.4, vol=0.15, decay=0.12, lp=0.15)))
+    save("sk_steal", mix(tone(0.5, 600, 1400, kind="sine", vol=0.12, decay=0.25, vibrato=0.04, vib_rate=9),
+                         tone(0.5, 300, 700, kind="triangle", vol=0.1, decay=0.25, vibrato=0.04, vib_rate=9)))
+    save("sk_swap", mix(tone(0.4, 300, 1200, kind="sine", vol=0.14, decay=0.2, curve=0.5),
+                        concat(silence(0.2), tone(0.4, 1200, 300, kind="sine", vol=0.14, decay=0.2, curve=0.5)),
+                        concat(silence(0.25), skbell(midi(88), 0.5, 0.1, decay=0.2))))
+    save("sk_quake_warn", concat(*[mix(tone(0.12, 220, kind="square", duty=0.5, vol=0.1, decay=0.06), tone(0.12, 330, kind="square", duty=0.5, vol=0.06, decay=0.06), silence(0.18)) for _ in range(3)]))
+    save("sk_quake", mix(sknz(1.4, vol=0.6, decay=0.5, lp=0.04), tone(1.2, 60, 35, kind="sine", vol=0.55, decay=0.5),
+                         sknz(0.4, vol=0.25, decay=0.1, lp=0.3)), peak=0.85)
+    save("sk_horn", mix(tone(0.5, 330, 300, kind="saw", vol=0.16, decay=0.3, vibrato=0.01, vib_rate=12),
+                        tone(0.5, 415, 380, kind="saw", vol=0.12, decay=0.3), tone(0.5, 660, kind="square", duty=0.3, vol=0.04, decay=0.25)))
+    save("sk_whip", mix(sknz(0.18, vol=0.3, decay=0.05, lp=0.6, attack=0.04), tone(0.1, 1500, 600, kind="sine", vol=0.08, decay=0.04)))
+    save("sk_bite", concat(tone(0.06, 400, 200, kind="square", duty=0.5, vol=0.15, decay=0.02), tone(0.08, 300, 150, kind="square", duty=0.5, vol=0.15, decay=0.03)))
+    save("sk_storm", mix(sknz(1.6, vol=0.4, decay=0.9, lp=0.05, attack=0.3), sknz(1.6, vol=0.12, decay=0.6, lp=0.5, attack=0.2),
+                         tone(1.4, 300, 500, kind="sine", vol=0.04, decay=0.7)))
+    save("sk_crystal", mix(*[concat(silence(k * 0.14), tone(0.14, 1046.5 if k % 2 == 0 else 1396.9, kind="square", duty=0.25, vol=0.1, decay=0.08))
+                             for k in range(8)], tone(1.2, 200, 800, kind="saw", vol=0.04, decay=0.8)))
+    save("sk_heart", mix(skbell(midi(84), 0.5, 0.12, decay=0.2), concat(silence(0.08), skbell(midi(91), 0.5, 0.1, decay=0.2))))
+    save("sk_zap", mix(tone(0.15, 2000, 400, kind="square", duty=0.2, vol=0.08, decay=0.06, curve=0.5), sknz(0.1, vol=0.12, decay=0.03, lp=0.9, hp=0.7)))
+    # Runden und Ziel
+    save("sk_lap", skjingle([79, 84, 88], 0.08, 0.17, 0.3))
+    save("sk_final_lap", mix(skjingle([72, 76, 79, 84, 79, 84, 88, 91], 0.085, 0.17, 0.5),
+                             concat(*[tone(0.17, midi(n), kind="triangle", vol=0.28, decay=0.1) for n in (48, 48, 52, 52)],
+                                    tone(0.5, midi(55), kind="triangle", vol=0.28, decay=0.25))))
+    lead = concat(*[skblip(midi(n), 0.12, 0.17) for n in (72, 76, 79, 84, 79, 84)], skblip(midi(88), 0.8, 0.17))
+    bass = concat(*[tone(0.24, midi(n), kind="triangle", vol=0.3, decay=0.15) for n in (48, 55, 52)], tone(0.8, midi(48), kind="triangle", vol=0.3, decay=0.4))
+    save("sk_finish", mix(lead, bass, concat(silence(0.72), skbell(midi(96), 1.2, 0.1, decay=0.5)),
+                          concat(silence(0.72), sknz(0.6, vol=0.06, decay=0.3, lp=0.9, hp=0.8))))
+
+
+def sk_kick(vol=0.45):
+    return tone(0.15, 150, 45, kind="sine", vol=vol, decay=0.06, curve=0.4)
+
+
+def sk_snare(vol=0.25):
+    return mix(sknz(0.14, vol=vol, decay=0.045, lp=0.6), tone(0.07, 230, 170, kind="triangle", vol=vol * 0.5, decay=0.025))
+
+
+def sk_hat(vol=0.07):
+    return sknz(0.04, vol=vol, decay=0.01, lp=0.95, hp=0.9)
+
+
+def sk_song(name, bpm, prog, mel, lead="pulse", bass="drive", drums="drive", arp=None, echo=0.25, lead_vol=0.11, peak=0.55,
+            pad_vol=0.03, swing=0.0):
+    """Renn-Musik: Akkordfolge (je Takt Grundton + Akkordtöne), Melodie (Schlag, Ton, Länge), Bass, Schlagzeug,
+    Arpeggio, Flächen. Ausklänge werden an den Anfang gefaltet → nahtlose Schleife."""
+    beat = 60.0 / bpm
+    bar = 4 * beat
+    total = int(len(prog) * bar * RATE)
+    track = [0.0] * total
+
+    def put(sound, at, vol=1.0):
+        s0 = int(at * RATE)
+        for i, v in enumerate(sound):
+            track[(s0 + i) % total] += v * vol
+
+    for b, (root, ch) in enumerate(prog):
+        at = b * bar
+        for n in ch[:3]:
+            put(tone(bar, midi(n), kind="triangle", vol=pad_vol, attack=0.08, decay=bar * 0.8), at)
+            put(tone(bar, midi(n) * 1.003, kind="square", duty=0.125, vol=pad_vol * 0.25, attack=0.08, decay=bar * 0.6), at)
+        if bass == "drive":
+            for k in range(8):
+                n = root if k % 2 == 0 else root + 12
+                put(tone(beat * 0.45, midi(n), kind="triangle", vol=0.3, attack=0.004, decay=0.12), at + k * beat * 0.5)
+        elif bass == "gallop":
+            for k in range(4):
+                for j, off in enumerate((0.0, 0.5, 0.75)):
+                    n = root + (7 if (k == 3 and j == 2) else 0)
+                    put(tone(beat * 0.22, midi(n), kind="triangle", vol=0.3, attack=0.003, decay=0.08), at + (k + off) * beat)
+        elif bass == "synth":
+            pat = [0, 0, 12, 0, 7, 0, 12, 10]
+            for k in range(8):
+                put(mix(tone(beat * 0.42, midi(root + pat[k]), kind="saw", vol=0.1, attack=0.003, decay=0.1),
+                        tone(beat * 0.42, midi(root + pat[k]), kind="triangle", vol=0.2, attack=0.003, decay=0.12)), at + k * beat * 0.5)
+        elif bass == "walk":
+            for k in range(4):
+                n = [root, root + 4, root + 7, root + 9][k]
+                put(tone(beat * 0.9, midi(n), kind="triangle", vol=0.28, attack=0.005, decay=0.3), at + k * beat)
+        if arp:
+            step, octv = arp
+            steps = int(4 / step)
+            seq = list(ch) + [ch[1], ch[2]]
+            for k in range(steps):
+                n = seq[k % len(seq)] + octv
+                put(skblip(midi(n), step * beat * 0.9, 0.05, duty=0.125), at + k * step * beat)
+                put(skblip(midi(n), step * beat * 0.9, 0.05, duty=0.125), at + k * step * beat + beat * 0.75, 0.25)
+        if drums == "drive":
+            for k in range(8):
+                t = at + k * beat * 0.5 + (swing * beat * 0.5 if k % 2 else 0.0)
+                if k in (0, 3, 4):
+                    put(sk_kick(0.42), t)
+                if k in (2, 6):
+                    put(sk_snare(0.24), t)
+                put(sk_hat(0.07 if k % 2 else 0.09), t)
+            if b % 4 == 3:
+                for k in range(4):
+                    put(sk_snare(0.12 + k * 0.03), at + 3 * beat + k * beat * 0.25)
+        elif drums == "fast":
+            for k in range(16):
+                t = at + k * beat * 0.25
+                if k % 4 == 0:
+                    put(sk_kick(0.42), t)
+                if k % 8 == 4:
+                    put(sk_snare(0.26), t)
+                put(sk_hat(0.05 if k % 2 else 0.08), t)
+        elif drums == "soft":
+            put(sk_kick(0.25), at)
+            put(sk_kick(0.18), at + 2.0 * beat)
+            for k in range(4):
+                put(sk_hat(0.04), at + k * beat + beat * 0.5)
+    for pos, n, d in mel:
+        dur = d * beat
+        if lead == "pulse":
+            snd = mix(tone(dur * 0.95, midi(n), kind="square", duty=0.25, vol=lead_vol * 0.6, attack=0.005, decay=dur * 0.9 + 0.05,
+                           vibrato=0.006 if d >= 1 else 0.0, vib_rate=5.5),
+                      tone(dur * 0.95, midi(n), kind="triangle", vol=lead_vol * 0.6, attack=0.005, decay=dur * 0.9 + 0.05))
+        elif lead == "twang":
+            snd = mix(tone(dur * 0.95, midi(n), kind="saw", vol=lead_vol * 0.4, attack=0.002, decay=min(0.35, dur * 0.6)),
+                      tone(dur * 0.95, midi(n), kind="triangle", vol=lead_vol * 0.7, attack=0.002, decay=min(0.5, dur * 0.8),
+                           vibrato=0.008, vib_rate=6.0))
+        elif lead == "bell":
+            snd = mix(skbell(midi(n), dur + 0.5, lead_vol, decay=0.5), tone(dur * 0.9, midi(n), kind="triangle", vol=lead_vol * 0.4, decay=dur))
+        else:
+            snd = mix(tone(dur * 0.95, midi(n), kind="saw", vol=lead_vol * 0.35, attack=0.01, decay=dur * 0.9 + 0.05),
+                      tone(dur * 0.95, midi(n) * 1.005, kind="square", duty=0.5, vol=lead_vol * 0.35, attack=0.01, decay=dur * 0.9 + 0.05))
+        put(snd, pos * beat)
+        if echo > 0.0:
+            put(snd, pos * beat + beat * 0.75, echo)
+    save(name, track, peak=peak)
+
+
+def sk_music():
+    C = (48, [60, 64, 67]); Am = (45, [57, 60, 64]); F = (41, [57, 60, 65]); G = (43, [55, 59, 62])
+    Dm = (38, [57, 62, 65]); Em = (40, [55, 59, 64]); E = (40, [56, 59, 64]); Bb = (46, [58, 62, 65])
+    D = (38, [54, 57, 62]); A = (45, [57, 61, 64]); Gm = (43, [55, 58, 62]); Eb = (39, [55, 58, 63])
+    # Titel: Kiesel-Cup-Thema, C-Dur, 140 BPM
+    sk_song("music_stonecart_titel", 140, [C, Am, F, G, C, Am, F, G, F, G, Em, Am, F, G, C, G],
+            _mel([[(72, 1), (76, 1), (79, 1.5), (76, 0.5)], [(81, 2), (79, 1), (76, 1)], [(77, 1), (76, 1), (74, 1), (72, 1)],
+                  [(74, 3), (0, 1)], [(72, 1), (76, 1), (79, 1.5), (84, 0.5)], [(84, 2), (81, 1), (79, 1)],
+                  [(81, 1), (79, 1), (77, 1), (76, 1)], [(79, 3), (0, 1)], [(77, 1.5), (76, 0.5), (74, 1), (72, 1)],
+                  [(74, 1.5), (76, 0.5), (77, 1), (79, 1)], [(79, 1), (76, 1), (71, 1), (76, 1)], [(76, 2), (72, 2)],
+                  [(77, 1), (81, 1), (84, 1), (81, 1)], [(79, 1), (83, 1), (86, 1), (83, 1)], [(84, 3), (0, 1)], [(79, 2), (83, 2)]]),
+            arp=(0.5, 12))
+    # Kieselwiesen: sonnig, F-Dur, 150 BPM
+    Fj = (41, [57, 60, 64]); Bbj = (46, [57, 62, 65]); Gm7 = (43, [58, 62, 65]); C7 = (48, [58, 64, 67])
+    sk_song("music_stonecart_wiesen", 150, [Fj, Bbj, Gm7, C7, Fj, Bbj, Gm7, C7, Dm, Bbj, Gm7, C7, Fj, Bbj, C7, Fj],
+            _mel([[(77, 0.5), (79, 0.5), (81, 1), (84, 1), (81, 1)], [(82, 1.5), (81, 0.5), (79, 2)], [(79, 0.5), (81, 0.5), (82, 1), (79, 1), (77, 1)],
+                  [(76, 2), (72, 2)], [(77, 0.5), (79, 0.5), (81, 1), (84, 1), (86, 1)], [(86, 1.5), (84, 0.5), (82, 2)],
+                  [(82, 1), (81, 1), (79, 1), (77, 1)], [(79, 3), (0, 1)], [(81, 1), (77, 1), (74, 1), (77, 1)],
+                  [(82, 1), (79, 1), (74, 1), (79, 1)], [(79, 1), (82, 1), (86, 1), (84, 1)], [(84, 2), (79, 2)],
+                  [(81, 1), (84, 1), (89, 1), (88, 1)], [(86, 1), (84, 1), (82, 1), (81, 1)], [(79, 1), (81, 1), (82, 1), (76, 1)], [(77, 3), (0, 1)]]),
+            arp=(0.5, 12), lead="pulse")
+    # Rotfels-Schlucht: staubig, e-Moll, 136 BPM, Galopp-Bass, gezupfte Melodie
+    sk_song("music_stonecart_schlucht", 136, [Em, Em, (36, [55, 60, 64]), (38, [54, 57, 62]), Em, Em, (36, [55, 60, 64]), E,
+                                              Am, Em, (36, [55, 60, 64]), (47, [54, 59, 63]), Am, Em, (47, [54, 59, 63]), Em],
+            _mel([[(64, 1), (67, 0.5), (71, 1.5), (69, 1)], [(67, 1), (66, 1), (64, 2)], [(67, 1), (72, 1), (71, 1), (69, 1)],
+                  [(66, 3), (0, 1)], [(64, 1), (67, 0.5), (71, 1.5), (76, 1)], [(74, 1), (71, 1), (67, 2)],
+                  [(72, 1), (71, 1), (69, 1), (67, 1)], [(68, 3), (0, 1)], [(69, 1.5), (72, 0.5), (76, 2)], [(71, 1), (67, 1), (64, 2)],
+                  [(67, 1), (69, 1), (72, 1), (71, 1)], [(71, 2), (66, 2)], [(76, 1.5), (74, 0.5), (72, 1), (69, 1)],
+                  [(71, 1), (67, 1), (64, 1), (67, 1)], [(66, 1), (69, 1), (71, 1), (75, 1)], [(76, 3), (0, 1)]]),
+            lead="twang", bass="gallop", echo=0.3)
+    # Rankenstadt: treibend, a-Moll, 152 BPM, Synth-Bass
+    sk_song("music_stonecart_stadt", 152, [Am, Am, F, G, Am, Am, F, E, F, G, Em, Am, F, G, E, E],
+            _mel([[(69, 0.5), (72, 0.5), (76, 1), (74, 0.5), (72, 0.5), (71, 1)], [(72, 1), (69, 1), (64, 2)],
+                  [(65, 0.5), (69, 0.5), (72, 1), (74, 1), (72, 1)], [(71, 2), (67, 2)], [(69, 0.5), (72, 0.5), (76, 1), (79, 1), (76, 1)],
+                  [(77, 1), (76, 1), (74, 1), (72, 1)], [(72, 1), (74, 1), (76, 1), (77, 1)], [(76, 3), (0, 1)],
+                  [(77, 1), (76, 0.5), (74, 0.5), (72, 2)], [(74, 1), (72, 0.5), (71, 0.5), (67, 2)], [(71, 1), (72, 1), (74, 1), (76, 1)],
+                  [(76, 2), (69, 2)], [(81, 1), (79, 1), (77, 1), (76, 1)], [(74, 1), (76, 1), (77, 1), (79, 1)],
+                  [(80, 2), (76, 2)], [(71, 1), (74, 1), (76, 1), (80, 1)]]),
+            lead="saw", bass="synth", arp=(0.25, 12), echo=0.2, lead_vol=0.1)
+    # Sternenbahn: schwebender Synthesizer, d-Moll, 128 BPM
+    sk_song("music_stonecart_sterne", 128, [Dm, Bb, F, (36, [55, 60, 64]), Dm, Bb, F, A, Gm, Dm, Bb, A, Gm, Dm, A, Dm],
+            _mel([[(74, 2), (77, 1), (76, 1)], [(74, 2), (70, 2)], [(72, 1.5), (74, 0.5), (77, 2)], [(76, 4)],
+                  [(74, 2), (77, 1), (81, 1)], [(82, 2), (81, 1), (77, 1)], [(79, 1), (77, 1), (76, 1), (74, 1)], [(73, 4)],
+                  [(74, 1), (79, 1), (82, 2)], [(81, 1), (77, 1), (74, 2)], [(77, 1), (74, 1), (70, 2)], [(73, 2), (76, 2)],
+                  [(79, 1), (82, 1), (86, 2)], [(84, 1), (81, 1), (77, 2)], [(76, 1), (79, 1), (81, 1), (85, 1)], [(86, 4)]]),
+            lead="pulse", bass="drive", arp=(0.25, 12), echo=0.35, pad_vol=0.04)
+    # Glitzerstern: schnell und hell, C-Dur, 172 BPM, 8 Takte
+    sk_song("music_stonecart_stern", 172, [C, F, C, G, C, F, G, C],
+            _mel([[(72, 0.5), (74, 0.5), (76, 0.5), (79, 0.5), (84, 1), (79, 1)], [(81, 0.5), (79, 0.5), (77, 0.5), (76, 0.5), (77, 2)],
+                  [(76, 0.5), (77, 0.5), (79, 0.5), (84, 0.5), (88, 1), (84, 1)], [(86, 0.5), (84, 0.5), (83, 0.5), (81, 0.5), (79, 2)],
+                  [(72, 0.5), (74, 0.5), (76, 0.5), (79, 0.5), (84, 1), (88, 1)], [(89, 0.5), (88, 0.5), (86, 0.5), (84, 0.5), (81, 2)],
+                  [(83, 0.5), (84, 0.5), (86, 0.5), (88, 0.5), (91, 2)], [(96, 2), (0, 2)]]),
+            lead="pulse", drums="fast", arp=(0.25, 12), echo=0.15, lead_vol=0.1)
+    # Ergebnis: entspannt, G-Dur, 112 BPM
+    sk_song("music_stonecart_ziel", 112, [G, (40, [55, 59, 64]), (36, [55, 60, 64]), D, G, (40, [55, 59, 64]), (36, [55, 60, 64]), D],
+            _mel([[(71, 1), (74, 1), (79, 2)], [(78, 1), (76, 1), (74, 2)], [(72, 1), (76, 1), (79, 1), (76, 1)], [(74, 3), (0, 1)],
+                  [(71, 1), (74, 1), (79, 1.5), (81, 0.5)], [(83, 1), (81, 1), (79, 2)], [(76, 1), (79, 1), (81, 1), (79, 1)], [(78, 3), (0, 1)]]),
+            lead="bell", bass="walk", drums="soft", echo=0.2, lead_vol=0.1)
+    # Siegerehrung: Fanfare, B-Dur, 100 BPM
+    Bb2 = (46, [58, 62, 65]); Eb2 = (39, [58, 63, 67]); F2 = (41, [57, 60, 65])
+    sk_song("music_stonecart_pokal", 100, [Bb2, Eb2, Bb2, F2, Bb2, Eb2, F2, Bb2],
+            _mel([[(70, 0.5), (74, 0.5), (77, 2), (74, 1)], [(75, 1), (79, 1), (82, 2)], [(81, 1), (79, 1), (77, 1), (74, 1)],
+                  [(77, 3), (0, 1)], [(70, 0.5), (74, 0.5), (77, 2), (82, 1)], [(84, 1.5), (82, 0.5), (79, 2)],
+                  [(81, 1), (82, 1), (84, 1), (81, 1)], [(82, 3), (0, 1)]]),
+            lead="pulse", bass="walk", drums="drive", arp=(0.5, 12), echo=0.25, lead_vol=0.12)
+
+
 if __name__ == "__main__":
     print(f"-> {OUT}")
     hub_sounds()
@@ -3161,3 +3549,5 @@ if __name__ == "__main__":
     ps_music()
     ow_sounds()
     ow_music()
+    sk_sounds()
+    sk_music()

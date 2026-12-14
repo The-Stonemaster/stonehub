@@ -3,6 +3,31 @@
 Ausführliches Protokoll mit Ursachen und Entscheidungen: Claude-Projekt „Vibedeck“,
 `dokumentation/entwicklungsprotokoll.md`.
 
+## v0.25.0 – 14.12.2026
+
+- **Neues Spiel „Stonecart“** (sechzehnter Eintrag im Hauptmenü, unter Orbitwerk): Kart-Rennspiel im Stil der
+  Handheld-Kartrennen der 2000er – detaillierte Low-Poly-Umgebungen, glatte, geschwungene Fahrbahnen und
+  detailreiche Fahrer
+- **8 Fahrer:** Steinmagier (aus Athena), Kim, Bruno und R-7 (aus Jumpocalypse) sowie die neuen Steinwesen
+  Kiesel-Kobold, Kristallfee, Basalt-Bär und Bernstein-Fuchs – leicht, mittel, schwer; **3 Karts**
+  (Kieselflitzer, Granitrenner, Felsbrecher) mit eigenen Fahrwerten
+- **4 Strecken im Kiesel-Cup:** Kieselwiesen (grüne Hügel, Tunnel, Windmühle, Sprung über den Teich),
+  Rotfels-Schlucht (Canyon, Steilwand ohne Bande, Felsbögen, Achterschleife unter der Brücke), Rankenstadt
+  (überwucherte Großstadt mit Hochhäusern, Autowracks und Trümmerregen) und Sternenbahn (Leuchtbahn im All mit
+  Wendel um einen Planeten, Sprung mit wenig Schwerkraft, Asteroiden, Raumstation)
+- **Fahrtechniken:** Hüpfer und Drift, Mini-Turbo durch Gegenlenken (blaue, dann rote Funken),
+  Raketenstart und Fehlstart, Windschatten, Münzen (bis zu 10, etwas schneller), Turbofelder und
+  Turbo-Schanzen, Offroad bremst, Bergung nach einem Sturz
+- **45 Items:** der Satz der DS-Fassung, die weiteren Items der Reihe (unter eigenen Namen) und fünf eigene:
+  Funkenstein, Kieselspur, Platztausch-Rune, Felslawine, Sturmstein; Verteilung nach Platz
+- **Modi:** Grand Prix (vier Rennen, Punkte, Siegerehrung mit Pokal und Wertung) in 50, 100 und 150 ccm und
+  gespiegelt (nach Gold in 150 ccm), Einzelrennen, Zeitfahren mit Geist der Bestzeit; Rekorde
+- Gegner fahren die Ideallinie, driften mit Mini-Turbo, nutzen Items und weichen Fallen aus
+- Fortschritt (Rekorde, Pokale, Auswahl) und Geister versionsübergreifend gespeichert
+- 50 eigene Klänge und 8 Musikstücke; alle übrigen Klänge unverändert
+- Tests: `test_stonecart` (Daten, Strecken, Fahrphysik, alle Items, KI-Rennen, Wertung, Fortschritt und Geister,
+  echte Spielszene mit Tastendrücken, Klänge, Rechenzeit); in der Release-Automatik
+
 ## v0.24.0 – 12.12.2026
 
 - **Neues Spiel „Orbitwerk“** (fünfzehnter Eintrag im Hauptmenü, unter Pokestein): Aufbauspiel im Weltraum vom
