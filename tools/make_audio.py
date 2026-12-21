@@ -3514,6 +3514,233 @@ def sk_music():
             lead="pulse", bass="walk", drums="drive", arp=(0.5, 12), echo=0.25, lead_vol=0.12)
 
 
+# --- Goldgestein ------------------------------------------------------------------------------------
+
+ggrng = random.Random(1207)  # eigener Zufall (eigener Name!), damit alle übrigen Klänge bitgleich bleiben
+
+
+def ggnz(dur, vol=0.4, decay=0.05, lp=1.0, attack=0.0005, hp=0.0):
+    """Rauschen mit eigenem Zufall; lp < 1 dumpfer, hp > 0 nimmt Tiefen weg."""
+    n = int(dur * RATE)
+    out = []
+    last = 0.0
+    low = 0.0
+    for i in range(n):
+        t = i / RATE
+        last += (ggrng.uniform(-1, 1) - last) * lp
+        v = last
+        if hp > 0.0:
+            low += (v - low) * hp
+            v -= low
+        env = min(1.0, t / attack) * math.exp(-t / decay)
+        out.append(v * env * vol)
+    return out
+
+
+def ggloop_noise(total, lp):
+    return periodic_lowpass([ggrng.uniform(-1, 1) for _ in range(total)], lp)
+
+
+def ggpluck(freq, dur, vol, damp=0.996, bright=0.6):
+    """Gezupfte Saite (Karplus-Strong) mit eigenem Zufall."""
+    period = max(2, int(RATE / freq))
+    buf = [ggrng.uniform(-1, 1) for _ in range(period)]
+    out = []
+    idx = 0
+    last = 0.0
+    for i in range(int(dur * RATE)):
+        v = buf[idx]
+        nxt = buf[(idx + 1) % period]
+        buf[idx] = (v + nxt) * 0.5 * damp
+        idx = (idx + 1) % period
+        last += (v - last) * bright
+        out.append(last * vol * min(1.0, i / 40.0))
+    return out
+
+
+def gg_diesel(firing_hz, firings, rough):
+    """Vierzylinder-Baumaschinendiesel als nahtlose Schleife: dumpfe Verbrennungsstöße, Nageln, Ansaugen."""
+    per = int(round(RATE / firing_hz))
+    total = per * firings
+    amps = [1.0, 0.92, 1.05, 0.95]
+    events = []
+    for k in range(firings):
+        cyl = k % 4
+        n = int(per * 2.4)
+        burst = []
+        ph = 0.0
+        last = 0.0
+        for i in range(n):
+            t = i / RATE
+            env = math.exp(-t / 0.0075)
+            ph += 160.0 * (1.0 - 0.3 * min(1.0, t * 50)) / RATE
+            last += (ggrng.uniform(-1, 1) - last) * 0.2
+            knock = math.exp(-t / 0.0012) * ggrng.uniform(-1, 1) * rough
+            burst.append((math.sin(2 * math.pi * ph) * 0.85 + last * 0.5 + knock) * env * amps[cyl])
+        events.append((burst, k * per + ggrng.randint(-3, 3)))
+    loop = circular(total, events)
+    for i in range(total):
+        t = i / RATE
+        loop[i] += 0.18 * math.sin(2 * math.pi * firing_hz * 0.5 * t) + 0.1 * math.sin(2 * math.pi * firing_hz * t)
+    return periodic_lowpass(loop, 0.18)
+
+
+def gg_sounds():
+    # Menü: Konsolen-Klicks mit leichtem Metallklang (wie ein Werkzeugkasten)
+    save("gg_menu_move", mix(tone(0.05, 1760, 1500, kind="sine", vol=0.22, decay=0.012),
+                             ggnz(0.03, vol=0.12, decay=0.004, lp=0.8, hp=0.3)))
+    save("gg_menu_ok", mix(tone(0.07, 988, kind="sine", vol=0.25, decay=0.03),
+                           concat(silence(0.05), tone(0.16, 1480, kind="sine", vol=0.22, decay=0.06)),
+                           concat(silence(0.05), tone(0.2, 2960, kind="sine", vol=0.05, decay=0.05))))
+    save("gg_menu_back", mix(tone(0.09, 880, 620, kind="sine", vol=0.24, decay=0.03),
+                             ggnz(0.04, vol=0.1, decay=0.006, lp=0.5)))
+    # Diesel (Schleife): Leerlauf ca. 900/min, Tonhöhe folgt der Drehzahl im Spiel
+    save("gg_diesel", gg_diesel(30.0, 30, 0.18), peak=0.8)
+    # Hydraulik (Schleife): Pumpenpfeifen mit Strömungsrauschen
+    total = int(1.0 * RATE)
+    hiss = ggloop_noise(total, 0.35)
+    loop = []
+    for i in range(total):
+        t = i / RATE
+        w = (math.sin(2 * math.pi * 330 * t) * 0.5 + math.sin(2 * math.pi * 660 * t) * 0.22
+             + math.sin(2 * math.pi * 1320 * t) * 0.08) * (0.8 + 0.2 * math.sin(2 * math.pi * 9 * t))
+        loop.append(w * 0.6 + hiss[i] * 0.35)
+    save("gg_hydraulik", loop, peak=0.7)
+    # Kette (Schleife): Kettenglieder klacken über die Rollen, dumpfes Rumpeln
+    total = int(1.2 * RATE)
+    events = []
+    for k in range(16):
+        clank = mix(tone(0.05, ggrng.uniform(1700, 2300), kind="triangle", vol=0.18, decay=0.008),
+                    ggnz(0.04, vol=0.3, decay=0.006, lp=0.6))
+        events.append((clank, k * total / 16 + ggrng.uniform(-200, 200)))
+    loop = circular(total, events)
+    rumble = ggloop_noise(total, 0.04)
+    save("gg_kette", [a + b * 0.9 for a, b in zip(loop, rumble)], peak=0.7)
+    # Schaben (Schleife): Kies an Stahl
+    total = int(1.0 * RATE)
+    events = []
+    for k in range(40):
+        events.append((ggnz(ggrng.uniform(0.02, 0.06), vol=ggrng.uniform(0.15, 0.35), decay=0.01,
+                            lp=ggrng.uniform(0.3, 0.9), hp=0.1), ggrng.uniform(0, total)))
+    loop = circular(total, events)
+    bed = ggloop_noise(total, 0.12)
+    save("gg_schaben", [a + b * 0.4 for a, b in zip(loop, bed)], peak=0.7)
+    # Schüttgut fällt: prasselnde Steine, dumpfes Aufschlagen
+    pour = []
+    events = []
+    for k in range(60):
+        at = ggrng.uniform(0, 0.8) ** 1.4 * RATE
+        events.append((ggnz(ggrng.uniform(0.02, 0.07), vol=ggrng.uniform(0.15, 0.4), decay=0.012, lp=ggrng.uniform(0.2, 0.7)), at))
+    n = int(1.1 * RATE)
+    pour = [0.0] * n
+    for smp, at in events:
+        s0 = int(at)
+        for i, v in enumerate(smp):
+            if s0 + i < n:
+                pour[s0 + i] += v
+    thud = mix(tone(0.3, 80, 45, kind="sine", vol=0.5, decay=0.08), ggnz(0.25, vol=0.3, decay=0.06, lp=0.08))
+    save("gg_schuett", mix(pour, thud), peak=0.8)
+    # Waschanlage (Schleife): Rüttelsieb, rauschendes Wasser, Motorbrummen
+    total = int(2.0 * RATE)
+    water = ggloop_noise(total, 0.5)
+    rush = ggloop_noise(total, 0.06)
+    events = []
+    for k in range(int(2.0 * 25)):
+        events.append((ggnz(0.03, vol=0.25, decay=0.006, lp=0.5), k * total / 50))
+    shake = circular(total, events)
+    loop = []
+    for i in range(total):
+        t = i / RATE
+        hum = math.sin(2 * math.pi * 50 * t) * 0.18 + math.sin(2 * math.pi * 100 * t) * 0.08
+        loop.append(water[i] * 0.35 + rush[i] * 0.9 + shake[i] + hum)
+    save("gg_anlage", loop, peak=0.7)
+    # Rückfahrwarner, Hupe
+    save("gg_piep", tone(0.28, 1180, kind="square", duty=0.5, vol=0.2, attack=0.004, decay=None), peak=0.6)
+    horn = mix(tone(0.7, 311, kind="saw", vol=0.3, attack=0.02, decay=2.0), tone(0.7, 392, kind="saw", vol=0.25, attack=0.02, decay=2.0))
+    save("gg_hupe", lowpass([v * (1.0 if i < int(0.6 * RATE) else max(0.0, 1.0 - (i - 0.6 * RATE) / (0.1 * RATE))) for i, v in enumerate(horn)], 0.35))
+    # Kasse: Glocke und Schublade
+    save("gg_kasse", mix(tone(0.6, 2093, kind="sine", vol=0.3, decay=0.25), tone(0.6, 4186, kind="sine", vol=0.08, decay=0.15),
+                         concat(silence(0.12), ggnz(0.18, vol=0.4, decay=0.05, lp=0.3)),
+                         concat(silence(0.12), tone(0.15, 140, 90, kind="triangle", vol=0.4, decay=0.05))))
+    # Kauf: zwei aufsteigende Töne, Werkstatt-Klang
+    save("gg_kauf", concat(tone(0.1, 659, kind="triangle", vol=0.28, decay=0.05), tone(0.24, 988, kind="triangle", vol=0.3, decay=0.1)))
+    # Alarm: Wechselton
+    alarm = []
+    for k in range(4):
+        alarm.extend(tone(0.16, 880 if k % 2 == 0 else 660, kind="square", duty=0.3, vol=0.18, attack=0.005, decay=None))
+    save("gg_alarm", lowpass(alarm, 0.4), peak=0.6)
+    # Stoß, Fels
+    save("gg_stoss", mix(tone(0.3, 110, 50, kind="sine", vol=0.6, decay=0.07), ggnz(0.2, vol=0.5, decay=0.04, lp=0.15)))
+    save("gg_fels", mix(tone(0.25, 1240, 1180, kind="triangle", vol=0.25, decay=0.05), tone(0.3, 2650, kind="sine", vol=0.1, decay=0.04),
+                        ggnz(0.08, vol=0.4, decay=0.01, lp=0.7)))
+    # Gold in den Tresor: funkelndes Arpeggio
+    save("gg_gold", mix(*[concat(silence(0.07 * k), tone(0.5, midi(n), kind="sine", vol=0.18, decay=0.18))
+                          for k, n in enumerate([76, 79, 84, 88, 91])]))
+
+
+def gg_song(name, bpm, chords, mel, bars, lead_vol=0.09, shuffle=0.0, harmonica=True):
+    """Schleife im Stil einer Folk-/Country-Ballade: Wechselbass, gezupfte Gitarre, Shaker, Melodie (Mundharmonika
+    aus Rechteck + Tiefpass mit Vibrato, oder Dreieck)."""
+    beat = 60 / bpm
+    total = int(bars * 4 * beat * RATE)
+    events = []
+    for b in range(bars):
+        root, ch = chords[b % len(chords)]
+        at = b * 4 * beat
+        events.append((ggpluck(midi(root), 1.6, 0.3, 0.997, 0.5), at * RATE))
+        events.append((ggpluck(midi(root + 7 - 12 if root + 7 > 45 else root + 7), 1.4, 0.24, 0.997, 0.5), (at + 2 * beat) * RATE))
+        for k in range(8):
+            sw = shuffle * beat / 2 if k % 2 == 1 else 0.0
+            idx = [0, 2, 1, 3, 0, 2, 1, 3][k]
+            events.append((ggpluck(midi(ch[idx]), 1.1, 0.13 if k % 2 == 0 else 0.1, 0.995, 0.7), (at + k * beat / 2 + sw) * RATE))
+            events.append((ggnz(0.05, vol=0.045 if k % 2 == 0 else 0.03, decay=0.012, lp=0.9, hp=0.3), (at + k * beat / 2 + sw) * RATE))
+    for pos, note, dur in mel:
+        if note == 0:
+            continue
+        if harmonica:
+            t = tone(dur * beat * 0.97, midi(note), kind="square", duty=0.35, vol=lead_vol, attack=0.03, decay=0.9,
+                     vibrato=0.008, vib_rate=5.5)
+            t = lowpass(t, 0.18)
+        else:
+            t = tone(dur * beat * 0.97, midi(note), kind="triangle", vol=lead_vol * 1.2, attack=0.02, decay=0.7,
+                     vibrato=0.005, vib_rate=5.0)
+        events.append((t, pos * beat * RATE))
+    save(name, circular(total, events), peak=0.6)
+
+
+def _ggmel(bars):
+    """Takte als Listen von (Note, Schläge) → (Position in Schlägen, Note, Dauer)."""
+    out = []
+    pos = 0.0
+    for bar in bars:
+        p = pos
+        for note, d in bar:
+            out.append((p, note, d))
+            p += d
+        pos += 4.0
+    return out
+
+
+def gg_music():
+    G = (43, [55, 59, 62, 67]); C = (36, [48, 55, 60, 64]); D = (38, [50, 54, 57, 62]); Em = (40, [52, 55, 59, 64])
+    A = (45, [57, 61, 64, 69]); Bm = (47, [59, 62, 66, 71]); Am = (45, [57, 60, 64, 69])
+    # Titel: Goldgräber-Thema in G-Dur, 96 BPM, Mundharmonika
+    gg_song("music_goldgestein_titel", 96, [G, G, C, G, Em, C, D, D, G, G, C, G, C, D, G, G],
+            _ggmel([[(67, 1), (71, 1), (74, 2)], [(72, 1), (71, 1), (67, 2)], [(69, 1), (72, 1), (76, 1.5), (74, 0.5)],
+                    [(71, 3), (0, 1)], [(67, 1), (71, 1), (76, 2)], [(74, 1), (72, 1), (69, 2)], [(66, 1), (69, 1), (72, 1), (69, 1)],
+                    [(74, 3), (0, 1)], [(79, 1.5), (78, 0.5), (76, 1), (74, 1)], [(71, 2), (67, 2)], [(72, 1), (74, 1), (76, 1), (72, 1)],
+                    [(71, 3), (0, 1)], [(69, 1), (72, 1), (76, 1), (74, 1)], [(72, 1), (69, 1), (66, 2)], [(67, 4)], [(0, 4)]]),
+            16, lead_vol=0.1, shuffle=0.15)
+    # Arbeit: ruhige Schleife in D-Dur, 84 BPM, Gitarre und leise Melodie (Dreieck) – unaufdringlich für lange Schichten
+    gg_song("music_goldgestein", 84, [D, D, G, D, Bm, G, A, A, D, Bm, G, D, Em, A, D, D, G, G, D, D, Em, G, A, A],
+            _ggmel([[(0, 4)], [(0, 4)], [(0, 4)], [(0, 4)], [(66, 1), (69, 1), (74, 2)], [(71, 1), (67, 1), (71, 2)],
+                    [(69, 1), (73, 1), (76, 2)], [(73, 3), (0, 1)], [(74, 1.5), (76, 0.5), (78, 2)], [(74, 1), (71, 1), (66, 2)],
+                    [(67, 1), (71, 1), (74, 1), (71, 1)], [(69, 3), (0, 1)], [(67, 1), (71, 1), (76, 2)], [(73, 1), (69, 1), (64, 2)],
+                    [(66, 4)], [(0, 4)], [(0, 4)], [(0, 4)], [(69, 1), (74, 1), (78, 2)], [(76, 1), (74, 1), (69, 2)],
+                    [(71, 1), (74, 1), (79, 1), (76, 1)], [(74, 1), (71, 1), (67, 2)], [(69, 1), (73, 1), (76, 1), (73, 1)], [(69, 4)]]),
+            24, lead_vol=0.075, shuffle=0.1, harmonica=False)
+
+
 if __name__ == "__main__":
     print(f"-> {OUT}")
     hub_sounds()
@@ -3551,3 +3778,5 @@ if __name__ == "__main__":
     ow_music()
     sk_sounds()
     sk_music()
+    gg_sounds()
+    gg_music()

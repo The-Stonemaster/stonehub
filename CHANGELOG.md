@@ -3,6 +3,34 @@
 Ausführliches Protokoll mit Ursachen und Entscheidungen: Claude-Projekt „Vibedeck“,
 `dokumentation/entwicklungsprotokoll.md`.
 
+## v0.26.0 – 21.12.2026
+
+- **Neues Spiel „Goldgestein“** (siebzehnter Eintrag im Hauptmenü, unter Stonecart): Goldschürf-Simulation in
+  einem Low-Poly-Steinbruch – an verschiedenen Stellen goldreichen Kies fördern, waschen, Gold verkaufen und
+  nach und nach größere Maschinen, Schürffelder und Anlagen kaufen
+- **Echte Physik:** verformbarer Boden als Höhenfeld mit Schichten (Abraum, Goldkies mit Gehalt, Fels), Gold im
+  Kies zum Fels hin reicher; Schüttgut fliegt als Teilchen, landet in Mulden und Bunkern oder auf dem Boden und
+  rutscht nach Böschungswinkel ab; Mengen und Gold gehen nie verloren
+- **Fahrzeugphysik:** Räder mit Federung, Reifenreibung, Diesel mit Wandler und Automatik, Knicklenkung;
+  Ketten mit Hydromotor; Ladung ändert Masse und Schwerpunkt; Maschinen können kippen (Bergen in der Pause)
+- **Hydraulik und Grabkraft:** Bagger mit ISO-Steuerung, Pumpe teilt den Strom, Zylinder bleiben stehen, wenn
+  der Boden zu fest ist; der Boden hält Löffel, Schaufel und Schild starr-plastisch fest – bis zur Grenze stützt
+  sich die Maschine ab oder wird geschoben, darüber wird geschnitten; Fels ist nicht zu graben
+- **12 Maschinen:** Kettenbagger (5, 22, 60 t), Muldenkipper (Dumper, Knicklenker, Starrkipper), Radlader und
+  Planierraupen in drei Größen; detailreiche Führerhäuser innen und außen (Sitz, Joysticks, Fahrhebel, Lenkrad,
+  Rundinstrumente mit Zeigern, Bildschirme, Schalter, Spiegel, Wischer, Rundumleuchte); Kamera hinter der
+  Maschine oder im Führerhaus
+- **5 Schürffelder** mit eigenem Abraum, Kies, Gehalt und Härte; **Waschanlage** in vier Stufen (Rinnenwäsche,
+  Siebanlage, Trommelanlage, Großanlage) mit Aufgabebunker, Rinnen und Halde; die Halde muss abgetragen werden
+- **Automatik des Waschens:** Füllstandsautomatik, Rinnen-Automatik, Vorratsbunker mit Zuteilband, Großbunker,
+  langes Haldenband und Schwenkband, dazu Rinnenmatten, Goldraum und Feinkornrinnen für mehr Ausbeute
+- **Tablet** (Select): Karte mit Schürffeldern, Anlage, Händler, Gold (Kurs schwankt um ±15 %, Verlauf),
+  Statistik; drei Spielstände mit automatischem Speichern, versionsübergreifend
+- 17 eigene Klänge und 2 Musikstücke; alle übrigen Klänge unverändert
+- Tests: `test_goldgestein` (Daten, Karte, Gelände mit Mengen- und Goldbilanz, Arbeits-Bot mit drei Baggern,
+  Fels und Schürffelder, Muldenkipper, Radlader, Raupe, Waschanlage und Automatik, Goldkurs, Spielstände,
+  echte Spielszene mit Tastendrücken, Klänge, Rechenzeit); in der Release-Automatik
+
 ## v0.25.0 – 14.12.2026
 
 - **Neues Spiel „Stonecart“** (sechzehnter Eintrag im Hauptmenü, unter Orbitwerk): Kart-Rennspiel im Stil der
