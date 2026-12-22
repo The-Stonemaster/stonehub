@@ -87,6 +87,18 @@ Stil:
                   Gefecht (Schuss, Kanone, Rakete/Feuer, Biss), Explosion, Ausladen, Donner, Erdbeben, Meteor
                   (Fallen, Einschlag), Segen (Glockenregen), Fluch (Schwebung)
   music_steingott ruhige, weite Schleife in D-Dorisch (Streicherflächen, Harfe, Pauke, Flöte mit Echo), 72 BPM
+  sl_*            Schlidderstein – acht Motoren (je zwei nahtlose Schleifen bei 2000 und 5000 U/min), Reifen-
+                  quietschen (zwei Schleifen), Schotter, Wind, Turbo, Schleifen an Wänden; Abblasen, Auspuffknallen,
+                  Begrenzer, Schalten, Anlasser, Abwürgen, Handbremse, Aufprall, Leitplanke, Wasser; Synth-Akkorde
+                  für Drift, Richtungswechsel, Gutschrift, Verlust, Tore und Medaillen; Menüs als Werkzeugklicks
+  music_schlidderstein_titel    Titelbild: schneller Synth-Tanz in a-Moll, 150 BPM
+  music_schlidderstein_ring     Kieselring: d-Moll, 156 BPM
+  music_schlidderstein_pass     Mondpass: h-Moll mit Arpeggio, 160 BPM
+  music_schlidderstein_hafen    Hafenbecken: Breakbeat in c-Moll, 140 BPM
+  music_schlidderstein_bruch    Steinbruch: rockiger Synthesizer in e-Moll, 138 BPM
+  music_schlidderstein_insel_1  Freie Fahrt: Küste am Nachmittag in F-Dur, 108 BPM
+  music_schlidderstein_insel_2  Freie Fahrt: Abendfahrt in a-Moll, 100 BPM
+  music_schlidderstein_garage   Garage: lässig in G-Dur, 96 BPM
 """
 import math
 import random
@@ -3881,6 +3893,379 @@ def sg_music():
     save("music_steingott", track, peak=0.55)
 
 
+# --- Schlidderstein ---------------------------------------------------------------------------------
+
+slrng = random.Random(8686)  # eigener Zufall (eigener Name!), damit alle übrigen Klänge bitgleich bleiben
+
+SL_REF_LOW = 2000.0    # Drehzahlen der Motorschleifen, siehe sl_audio.gd
+SL_REF_HIGH = 5000.0
+
+
+def slnz(dur, vol=0.4, decay=0.05, lp=1.0, attack=0.0005, hp=0.0):
+    """Rauschen mit eigenem Zufall (Schlidderstein); hp > 0 macht es zischender."""
+    n = int(dur * RATE)
+    out = []
+    last = prev = 0.0
+    for i in range(n):
+        t = i / RATE
+        last += (slrng.uniform(-1, 1) - last) * lp
+        v = last - prev * hp
+        prev = last
+        out.append(v * min(1.0, t / attack) * math.exp(-t / decay) * vol)
+    return out
+
+
+def slbell(freq, dur, vol, decay=0.4):
+    return mix(tone(dur, freq, kind="sine", vol=vol, attack=0.002, decay=decay),
+               tone(dur, freq * 2.01, kind="sine", vol=vol * 0.35, attack=0.002, decay=decay * 0.5),
+               tone(dur, freq * 3.02, kind="sine", vol=vol * 0.14, attack=0.002, decay=decay * 0.3))
+
+
+def slstab(notes, dur, vol, decay=0.18):
+    """Kurzer, heller Synth-Akkord im Stil der 2000er."""
+    parts = []
+    for n in notes:
+        for det in (0.994, 1.0, 1.007):
+            parts.append(tone(dur, midi(n) * det, kind="saw", vol=vol / len(notes) * 0.5, attack=0.003, decay=decay))
+    return mix(*parts)
+
+
+def slloop_noise(dur, lp, vol, hp=0.0, mod=0.0, mod_hz=0.0):
+    """Nahtloses gefiltertes Rauschen (zwei Durchläufe über dasselbe Rauschen, damit das Filter einschwingt)."""
+    n = int(dur * RATE)
+    raw = [slrng.uniform(-1, 1) for _ in range(n)]
+    out = [0.0] * n
+    y = prev = 0.0
+    cyc = round(mod_hz * dur)
+    for rnd in range(2):
+        for i in range(n):
+            y += (raw[i] - y) * lp
+            v = y - prev * hp
+            prev = y
+            if rnd == 1:
+                out[i] = v * vol * (1.0 + mod * math.sin(2 * math.pi * cyc * i / n))
+    return out
+
+
+def sl_engine(rpm, pulses, res, bright, noise=0.3, sub=0.0, knock=0.0, cycles=None):
+    """Motor als nahtlose Schleife. pulses = Zündungen je Arbeitsspiel (Zeitanteil 0–1, Stärke), res = zwei
+    Resonanzen des Auspuffs in Hz, bright 0–1, sub = Anteil des tiefen Grundtons."""
+    cyc = 120.0 / rpm * RATE
+    cycles = cycles or max(4, round(0.75 * RATE / cyc))
+    total = int(round(cyc * cycles))
+    per = cyc / len(pulses)
+    events = []
+    for c in range(cycles):
+        wob = 1.0 + 0.05 * math.sin(2 * math.pi * c * 3 / cycles) + slrng.uniform(-0.04, 0.04)
+        for at, amp in pulses:
+            n = int(per * 2.6)
+            burst = []
+            last = 0.0
+            tau = 0.0042 + 0.0035 * (1.0 - bright)
+            for i in range(n):
+                t = i / RATE
+                last += (slrng.uniform(-1, 1) - last) * (0.2 + 0.5 * bright)
+                env = math.exp(-t / tau) * min(1.0, t / 0.0004)
+                v = math.sin(2 * math.pi * res[0] * t) * 0.8 + math.sin(2 * math.pi * res[1] * t) * (0.25 + 0.4 * bright) + last * noise
+                if knock:
+                    v += math.sin(2 * math.pi * 1750 * t) * knock * math.exp(-t / 0.0016)
+                burst.append(v * env * amp * wob)
+            events.append((burst, int((c + at) * cyc)))
+    loop = circular(total, events)
+    if sub:
+        k = len(pulses) * cycles
+        for i in range(total):
+            ph = 2 * math.pi * i / total
+            loop[i] += math.sin(ph * k) * sub + math.sin(ph * k / 2 if k % 2 == 0 else ph * k) * sub * 0.6
+    return periodic_lowpass(loop, 0.28 + 0.5 * bright)
+
+
+def sl_squeal(dur, tones, breath, rough):
+    """Reifenquietschen: mehrere eng benachbarte Töne, die sich reiben, dazu gefiltertes Rauschen (nahtlos)."""
+    n = int(dur * RATE)
+    out = slloop_noise(dur, 0.42, breath, hp=0.75)
+    for f, v, lfo in tones:
+        k = round(f * dur)
+        l = max(1, round(lfo * dur))
+        l2 = max(1, round(lfo * 2.7 * dur))
+        for i in range(n):
+            u = 2 * math.pi * i / n
+            ph = k * u + rough * math.sin(l * u) + rough * 0.5 * math.sin(l2 * u + 1.0)
+            out[i] += (math.sin(ph) + 0.3 * math.sin(2 * ph) + 0.12 * math.sin(3 * ph)) * v * (0.7 + 0.3 * math.sin(l2 * u))
+    return out
+
+
+def sl_sounds():
+    even = lambda n, var=0.0: [(k / n, 1.0 + var * math.sin(k * 2.4 + 0.6)) for k in range(n)]
+    v8 = [(0.0, 1.15), (0.118, 0.8), (0.25, 1.0), (0.385, 0.72), (0.5, 1.2), (0.632, 0.85), (0.75, 0.7), (0.878, 1.0)]
+    engines = {
+        "r4": dict(pulses=even(4, 0.12), res=(210, 620), bright=0.45, noise=0.35),
+        "t4": dict(pulses=even(4, 0.08), res=(165, 480), bright=0.38, noise=0.5, sub=0.12),
+        "di": dict(pulses=even(4, 0.25), res=(120, 340), bright=0.25, noise=0.5, sub=0.15, knock=0.8),
+        "i3": dict(pulses=even(3, 0.15), res=(260, 760), bright=0.55, noise=0.35),
+        "wk": dict(pulses=even(4, 0.45), res=(290, 910), bright=0.75, noise=0.6),
+        "r6": dict(pulses=even(6, 0.06), res=(230, 700), bright=0.5, noise=0.25, sub=0.1),
+        "v8": dict(pulses=v8, res=(105, 310), bright=0.32, noise=0.45, sub=0.22),
+        "t6": dict(pulses=even(6, 0.1), res=(180, 540), bright=0.45, noise=0.5, sub=0.18),
+    }
+    for name, e in engines.items():
+        save(f"sl_motor_{name}_tief", sl_engine(SL_REF_LOW, **e), peak=0.7)
+        hi = dict(e)
+        hi["bright"] = min(0.9, e["bright"] + 0.18)
+        hi["res"] = (e["res"][0] * 1.35, e["res"][1] * 1.3)
+        save(f"sl_motor_{name}_hoch", sl_engine(SL_REF_HIGH, **hi), peak=0.7)
+    # Schleifen
+    save("sl_reifen_a", sl_squeal(1.6, [(742, 0.2, 5), (806, 0.16, 7), (1130, 0.07, 9)], 0.22, 1.5), peak=0.6)
+    save("sl_reifen_b", sl_squeal(1.3, [(980, 0.2, 6), (1045, 0.15, 8), (1490, 0.05, 11)], 0.16, 1.2), peak=0.55)
+    grit = slloop_noise(1.4, 0.3, 0.5, hp=0.5, mod=0.25, mod_hz=9)
+    for _ in range(170):
+        at = slrng.randrange(len(grit))
+        for i, v in enumerate(slnz(0.012, vol=slrng.uniform(0.3, 1.0), decay=0.003, lp=0.8, hp=0.6)):
+            grit[(at + i) % len(grit)] += v
+    save("sl_schotter", grit, peak=0.6)
+    save("sl_wind", slloop_noise(2.4, 0.06, 1.0, mod=0.25, mod_hz=1.2), peak=0.5)
+    n = int(1.0 * RATE)
+    save("sl_turbo", [math.sin(2 * math.pi * 2900 * i / RATE + 0.6 * math.sin(2 * math.pi * 6 * i / RATE)) * 0.3 + a
+                      for i, a in zip(range(n), slloop_noise(1.0, 0.7, 0.16, hp=0.9))], peak=0.4)
+    save("sl_schleifen", [a * (0.7 + 0.3 * math.sin(2 * math.pi * 23 * i / RATE)) + math.sin(2 * math.pi * 1310 * i / RATE + 2 * math.sin(2 * math.pi * 17 * i / RATE)) * 0.08
+                          for i, a in enumerate(slloop_noise(1.0, 0.5, 0.5, hp=0.7))], peak=0.55)
+    # Antrieb
+    save("sl_abblasen", mix(slnz(0.5, vol=0.5, decay=0.12, lp=0.75, attack=0.01, hp=0.9), concat([0.0] * int(0.05 * RATE), slnz(0.3, vol=0.25, decay=0.05, lp=0.6, hp=0.8)),
+                            tone(0.35, 2600, 1300, kind="sine", vol=0.07, decay=0.12)), peak=0.5)
+    pop = lambda v: mix(slnz(0.12, vol=v, decay=0.018, lp=0.5), tone(0.12, 190, 70, kind="sine", vol=v, decay=0.03))
+    save("sl_knall", mix(pop(0.7), concat([0.0] * int(0.075 * RATE), pop(0.45)), concat([0.0] * int(0.13 * RATE), pop(0.3))), peak=0.65)
+    save("sl_begrenzer", mix(slnz(0.05, vol=0.4, decay=0.012, lp=0.6), tone(0.05, 320, 180, kind="saw", vol=0.3, decay=0.02)), peak=0.5)
+    save("sl_schalten", mix(slnz(0.03, vol=0.5, decay=0.005, lp=0.7), tone(0.08, 420, 260, kind="triangle", vol=0.3, decay=0.02),
+                            concat([0.0] * int(0.05 * RATE), mix(slnz(0.04, vol=0.6, decay=0.008, lp=0.55), tone(0.06, 210, 130, kind="sine", vol=0.4, decay=0.02)))), peak=0.55)
+    crank = []
+    for k in range(6):
+        crank = concat(crank, mix(tone(0.13, 95 + k * 3, 130 + k * 3, kind="saw", vol=0.25, attack=0.01, decay=0.09), slnz(0.13, vol=0.2, decay=0.06, lp=0.3)))
+    save("sl_anlasser", crank, peak=0.5)
+    save("sl_abwuergen", concat(*[mix(tone(0.09 + k * 0.03, 85 - k * 14, 50 - k * 7, kind="saw", vol=0.35 - k * 0.07, decay=0.07), slnz(0.09, vol=0.25, decay=0.03, lp=0.2)) for k in range(4)]), peak=0.55)
+    save("sl_handbremse", concat(*[mix(slnz(0.026, vol=0.4 + k * 0.06, decay=0.004, lp=0.8, hp=0.5), tone(0.026, 900 + k * 90, 700, kind="triangle", vol=0.2, decay=0.006)) for k in range(5)]), peak=0.45)
+    # Aufprall
+    save("sl_aufprall_leicht", mix(slnz(0.18, vol=0.5, decay=0.035, lp=0.25), tone(0.18, 160, 70, kind="sine", vol=0.6, decay=0.05)), peak=0.6)
+    save("sl_aufprall_schwer", mix(slnz(0.6, vol=0.8, decay=0.09, lp=0.35), tone(0.5, 120, 38, kind="sine", vol=0.9, decay=0.13),
+                                   slbell(311, 0.4, 0.12, 0.08), slbell(523, 0.35, 0.08, 0.06), concat([0.0] * int(0.12 * RATE), slnz(0.4, vol=0.2, decay=0.12, lp=0.8, hp=0.7))), peak=0.8)
+    save("sl_planke", mix(slbell(440, 0.6, 0.25, 0.16), slbell(617, 0.5, 0.2, 0.12), slbell(1180, 0.3, 0.1, 0.06), slnz(0.1, vol=0.3, decay=0.02, lp=0.7)), peak=0.55)
+    save("sl_wasser", mix(slnz(1.1, vol=0.6, decay=0.28, lp=0.35, attack=0.02), tone(0.5, 240, 60, kind="sine", vol=0.4, decay=0.15), slnz(0.8, vol=0.25, decay=0.3, lp=0.85, hp=0.7, attack=0.08)), peak=0.65)
+    # Wertung
+    save("sl_drift", mix(slnz(0.22, vol=0.3, decay=0.08, lp=0.5, attack=0.03, hp=0.4), slstab([69, 76], 0.2, 0.25, 0.08)), peak=0.4)
+    save("sl_wechsel", concat(slstab([69, 73, 76], 0.08, 0.35, 0.06), slstab([74, 78, 81], 0.3, 0.4, 0.12)), peak=0.5)
+    save("sl_stufe", mix(slbell(midi(81), 0.35, 0.3, 0.12), tone(0.2, midi(69), midi(81), kind="square", duty=0.25, vol=0.1, decay=0.07)), peak=0.45)
+    cash = [0.0] * int(0.05 * RATE)
+    save("sl_gut", mix(concat(*[slbell(midi(n), 0.07, 0.3, 0.1) for n in (74, 78, 81)], slbell(midi(86), 0.8, 0.4, 0.3)),
+                       concat(cash, slstab([62, 69, 74, 78], 0.7, 0.35, 0.3))), peak=0.6)
+    save("sl_verloren", concat(slstab([57, 60, 63], 0.16, 0.4, 0.1), slstab([55, 58, 61], 0.16, 0.4, 0.1), mix(slstab([50, 53, 56], 0.6, 0.45, 0.25), tone(0.6, 98, 60, kind="sine", vol=0.3, decay=0.2))), peak=0.55)
+    # Aufgaben
+    save("sl_start", concat(*[mix(tone(0.09, midi(n), kind="square", duty=0.25, vol=0.2, decay=0.05), slbell(midi(n), 0.09, 0.2, 0.08)) for n in (69, 69)], slstab([69, 76, 81], 0.5, 0.4, 0.2)), peak=0.55)
+    save("sl_tor", mix(slbell(midi(83), 0.4, 0.35, 0.14), slbell(midi(88), 0.4, 0.2, 0.16), slnz(0.08, vol=0.15, decay=0.03, lp=0.8, hp=0.8)), peak=0.5)
+    save("sl_tor_fehl", concat(tone(0.1, 220, 190, kind="square", duty=0.3, vol=0.2, decay=0.07), tone(0.22, 165, 130, kind="square", duty=0.3, vol=0.2, decay=0.1)), peak=0.4)
+    save("sl_abbruch", concat(slstab([64, 67], 0.12, 0.3, 0.08), slstab([60, 63], 0.35, 0.3, 0.15)), peak=0.45)
+    save("sl_medaille_1", concat(slstab([60, 64, 67], 0.14, 0.4, 0.1), slstab([64, 67, 72], 0.6, 0.45, 0.25)), peak=0.55)
+    save("sl_medaille_2", concat(slstab([60, 64, 67], 0.12, 0.4, 0.1), slstab([62, 67, 71], 0.12, 0.4, 0.1), mix(slstab([64, 72, 76], 0.8, 0.45, 0.3), slbell(midi(88), 0.8, 0.2, 0.3))), peak=0.6)
+    save("sl_medaille_3", concat(slstab([60, 64, 67], 0.12, 0.4, 0.1), slstab([60, 64, 67], 0.06, 0.4, 0.05), slstab([65, 69, 72], 0.14, 0.4, 0.1), slstab([67, 71, 74], 0.14, 0.4, 0.1),
+                                 mix(slstab([72, 76, 79, 84], 1.3, 0.55, 0.5), *[concat([0.0] * int(k * 0.07 * RATE), slbell(midi(84 + d), 0.8, 0.14, 0.3)) for k, d in enumerate((0, 4, 7, 12, 16))])), peak=0.65)
+    save("sl_stein", mix(*[concat([0.0] * int(k * 0.06 * RATE), slbell(midi(n), 0.7, 0.24, 0.25)) for k, n in enumerate((76, 80, 83, 88, 92))]), peak=0.5)
+    save("sl_neu", mix(concat(slstab([62, 66, 69], 0.1, 0.4, 0.08), slstab([62, 66, 69], 0.1, 0.4, 0.08), slstab([67, 71, 74], 0.7, 0.5, 0.3)),
+                       concat([0.0] * int(0.2 * RATE), slbell(midi(91), 0.8, 0.2, 0.3))), peak=0.6)
+    # Menüs: Schraubenschlüssel-Klicks mit Synth-Tupfer
+    save("sl_menu_move", mix(slnz(0.02, vol=0.3, decay=0.004, lp=0.8, hp=0.5), tone(0.05, 1240, 1180, kind="triangle", vol=0.2, decay=0.014)), peak=0.35)
+    save("sl_menu_ok", mix(slnz(0.03, vol=0.3, decay=0.005, lp=0.7), concat(tone(0.05, midi(76), kind="square", duty=0.25, vol=0.14, decay=0.04), slstab([76, 83], 0.16, 0.3, 0.07))), peak=0.45)
+    save("sl_menu_back", mix(slnz(0.03, vol=0.3, decay=0.005, lp=0.5), concat(tone(0.05, midi(71), kind="square", duty=0.25, vol=0.14, decay=0.04), tone(0.1, midi(64), kind="square", duty=0.25, vol=0.14, decay=0.05))), peak=0.4)
+
+
+def sl_kick(vol=0.5):
+    return mix(tone(0.17, 170, 46, kind="sine", vol=vol, attack=0.001, decay=0.07, curve=0.35), slnz(0.012, vol=vol * 0.4, decay=0.003, lp=0.7))
+
+
+def sl_snare(vol=0.3):
+    return mix(slnz(0.17, vol=vol, decay=0.05, lp=0.7, hp=0.3), tone(0.09, 240, 170, kind="triangle", vol=vol * 0.6, decay=0.03))
+
+
+def sl_hat(vol=0.07, open_=False):
+    return slnz(0.14 if open_ else 0.035, vol=vol, decay=0.045 if open_ else 0.009, lp=0.95, hp=0.95)
+
+
+def sl_lead(freq, dur, vol, kind):
+    d = dur * 0.94
+    if kind == "euro":      # dreifach verstimmte Sägezähne mit etwas Vibrato
+        return mix(*[tone(d, freq * det, kind="saw", vol=vol * 0.3, attack=0.006, decay=dur + 0.12, vibrato=0.006 if dur > 0.3 else 0.0, vib_rate=6.0)
+                     for det in (0.993, 1.0, 1.007)], tone(d, freq * 2, kind="square", duty=0.25, vol=vol * 0.1, attack=0.004, decay=dur * 0.7 + 0.05))
+    if kind == "rock":      # angezerrte Quinte
+        raw = mix(tone(d, freq, kind="saw", vol=1.0, attack=0.004, decay=dur + 0.25, vibrato=0.007 if dur > 0.3 else 0.0, vib_rate=5.5),
+                  tone(d, freq * 1.5, kind="saw", vol=0.35, attack=0.004, decay=dur + 0.1))
+        out = []
+        y = 0.0
+        for v in raw:
+            y += (math.tanh(v * 2.6) - y) * 0.42
+            out.append(y * vol * 0.75)
+        return out
+    if kind == "keys":      # weiches E-Piano
+        return mix(tone(d + 0.3, freq, kind="sine", vol=vol, attack=0.004, decay=0.45), tone(d + 0.2, freq * 2, kind="sine", vol=vol * 0.35, attack=0.002, decay=0.15),
+                   tone(d + 0.1, freq * 3.99, kind="sine", vol=vol * 0.12, attack=0.001, decay=0.05))
+    return mix(tone(d, freq, kind="square", duty=0.3, vol=vol * 0.45, attack=0.005, decay=dur + 0.1, vibrato=0.005 if dur > 0.3 else 0.0, vib_rate=5.0),
+               tone(d, freq, kind="triangle", vol=vol * 0.7, attack=0.005, decay=dur + 0.1))
+
+
+def sl_song(name, bpm, prog, mel, lead="euro", bass="octave", drums="euro", stabs="off", lead_vol=0.12, pad=0.03, echo=0.25, arp=False, peak=0.55):
+    """Ein Stück als nahtlose Schleife: Akkordfolge (je Takt Grundton und Akkord), Melodie (Schlag, Ton, Länge),
+    Bass, Schlagzeug, Akkordstöße, Flächen. Ausklänge laufen in den Anfang."""
+    beat = 60.0 / bpm
+    bar = 4 * beat
+    total = int(len(prog) * bar * RATE)
+    track = [0.0] * total
+    cache = {}
+
+    def put(sound, at, vol=1.0):
+        s0 = int(at * RATE)
+        for i, v in enumerate(sound):
+            track[(s0 + i) % total] += v * vol
+
+    def hit(key, fn):
+        if key not in cache:
+            cache[key] = fn()
+        return cache[key]
+
+    for b, (root, ch) in enumerate(prog):
+        at = b * bar
+        if pad:
+            put(hit(("pad", tuple(ch)), lambda: mix(*[tone(bar * 1.02, midi(n) * det, kind="saw", vol=pad * 0.35, attack=0.12, decay=bar) for n in ch for det in (0.996, 1.004)],
+                                                    *[tone(bar * 1.02, midi(n), kind="triangle", vol=pad, attack=0.12, decay=bar) for n in ch])), at)
+        steps = {"octave": [(k * 0.5, 0 if k % 2 == 0 else 12, 0.42) for k in range(8)],
+                 "eighth": [(k * 0.5, 0, 0.44) for k in range(8)],
+                 "break": [(0, 0, 0.7), (0.75, 0, 0.3), (1.5, 12, 0.3), (2.25, 0, 0.6), (3.0, 7, 0.4), (3.5, 10, 0.4)],
+                 "soft": [(0, 0, 1.4), (1.5, 0, 0.4), (2, 7, 0.9), (3.25, 12, 0.6)]}[bass]
+        for t, off, ln in steps:
+            put(hit(("b", root + off, ln), lambda: mix(tone(ln * beat, midi(root + off), kind="saw", vol=0.13 if bass != "soft" else 0.04, attack=0.003, decay=0.16 if bass != "soft" else 0.4),
+                                                       tone(ln * beat, midi(root + off), kind="triangle", vol=0.27, attack=0.003, decay=0.2 if bass != "soft" else 0.5))), at + t * beat)
+        if stabs == "off":
+            for k in range(4):
+                put(hit(("s", tuple(ch)), lambda: slstab([n + 12 for n in ch], 0.2 * beat + 0.08, 0.16, 0.07)), at + (k + 0.5) * beat)
+        elif stabs == "sync":
+            for t in (0.0, 0.75, 1.5, 2.75):
+                put(hit(("s", tuple(ch)), lambda: slstab([n + 12 for n in ch], 0.25, 0.15, 0.08)), at + t * beat)
+        elif stabs == "chug":
+            for k in range(8):
+                put(hit(("c", root, k % 4 == 0), lambda: sl_lead(midi(root + 12), 0.4 * beat, 0.12 if k % 4 == 0 else 0.08, "rock")), at + k * 0.5 * beat)
+        if arp:
+            seq = list(ch) + [ch[0] + 12, ch[2], ch[1]]
+            for k in range(16):
+                n = seq[k % len(seq)] + 12
+                put(hit(("a", n), lambda: tone(0.2 * beat, midi(n), kind="square", duty=0.2, vol=0.035, attack=0.002, decay=0.06)), at + k * 0.25 * beat)
+        kick = hit("kick", sl_kick)
+        snare = hit("snare", sl_snare)
+        hat = hit("hat", sl_hat)
+        ohat = hit("ohat", lambda: sl_hat(0.07, True))
+        if drums == "euro":
+            for k in range(4):
+                put(kick, at + k * beat)
+                put(ohat, at + (k + 0.5) * beat)
+                put(hat, at + (k + 0.25) * beat, 0.6)
+                put(hat, at + (k + 0.75) * beat, 0.6)
+                if k % 2 == 1:
+                    put(snare, at + k * beat)
+        elif drums == "break":
+            for t in (0.0, 0.75, 2.5):
+                put(kick, at + t * beat)
+            for t, v in ((1.0, 1.0), (1.75, 0.3), (2.25, 0.35), (3.0, 1.0), (3.75, 0.45 if b % 2 else 0.0)):
+                put(snare, at + t * beat, v)
+            for k in range(8):
+                put(hat, at + k * 0.5 * beat, 1.1 if k % 2 == 0 else 0.7)
+        elif drums == "rock":
+            for t in (0.0, 1.5, 2.0):
+                put(kick, at + t * beat)
+            for t in (1.0, 3.0):
+                put(snare, at + t * beat, 1.1)
+            for k in range(8):
+                put(hat, at + k * 0.5 * beat, 1.2)
+        elif drums == "soft":
+            put(kick, at, 0.55)
+            put(kick, at + 2.5 * beat, 0.4)
+            for t in (1.0, 3.0):
+                put(snare, at + t * beat, 0.35)
+            for k in range(8):
+                put(hat, at + (k * 0.5 + (0.08 if k % 2 else 0.0)) * beat, 0.6)
+        if drums != "soft" and b % 8 == 7:
+            for k in range(6):
+                put(snare, at + (2.5 + k * 0.25) * beat, 0.35 + k * 0.1)
+    for pos, n, d in mel:
+        snd = sl_lead(midi(n), d * beat, lead_vol, lead)
+        put(snd, pos * beat)
+        if echo:
+            put(snd, (pos + 0.75) * beat, echo)
+            put(snd, (pos + 1.5) * beat, echo * 0.4)
+    save(name, track, peak=peak)
+
+
+def sl_mel(text):
+    """Melodie aus Text: „ton:länge“ je Note (MIDI), „-:länge“ = Pause; „|“ nur zur Gliederung."""
+    out = []
+    pos = 0.0
+    for tok in text.replace("|", " ").split():
+        n, d = tok.split(":")
+        if n != "-":
+            out.append((pos, int(n), float(d)))
+        pos += float(d)
+    return out
+
+
+def sl_music():
+    Am = (33, [57, 60, 64]); F = (29, [57, 60, 65]); G = (31, [55, 59, 62]); Em = (28, [55, 59, 64]); C = (36, [55, 60, 64])
+    Dm = (38, [57, 62, 65]); E = (28, [56, 59, 64]); Bb = (34, [58, 62, 65]); Gm = (31, [55, 58, 62]); A = (33, [57, 61, 64])
+    D = (38, [57, 62, 66]); Bm = (35, [59, 62, 66]); Fsm = (30, [57, 61, 66]); Cm = (36, [55, 60, 63]); Ab = (32, [56, 60, 63]); Eb = (39, [55, 58, 63])
+    Fm = (29, [56, 60, 65]); Fj = (29, [57, 60, 64]); Cj = (36, [55, 59, 64]); Dm7 = (38, [57, 60, 65]); Am7 = (33, [55, 60, 64]); G6 = (31, [55, 59, 64])
+    # Titel: Eurobeat in a-Moll, 150 BPM
+    sl_song("music_schlidderstein_titel", 150, [Am, F, G, Em, Am, F, G, E, F, G, Am, Am, F, G, E, E],
+            sl_mel("69:.5 72:.5 76:1 74:.5 72:.5 74:1 | 72:1 69:.5 65:.5 69:2 | 71:.5 74:.5 79:1 77:.5 76:.5 74:1 | 71:3 -:1 |"
+                   "69:.5 72:.5 76:1 74:.5 72:.5 76:1 | 77:1.5 76:.5 72:2 | 74:.5 76:.5 77:1 79:1 77:1 | 76:3 -:1 |"
+                   "81:1 79:.5 77:.5 76:1 77:1 | 79:1 77:.5 76:.5 74:1 76:1 | 76:1.5 72:.5 69:2 | -:2 72:.5 74:.5 76:1 |"
+                   "81:1 84:1 81:.5 79:.5 77:1 | 79:1 83:1 79:.5 77:.5 74:1 | 76:2 80:2 | 83:1.5 80:.5 76:2"))
+    # Kieselring: schneller Eurobeat in d-Moll, 156 BPM
+    sl_song("music_schlidderstein_ring", 156, [Dm, Bb, C, A, Dm, Bb, C, Dm, Gm, C, F, Bb, Gm, A, Dm, Dm, Bb, C, Dm, Dm, Bb, C, A, A],
+            sl_mel("74:.5 77:.5 81:1 79:.5 77:.5 76:.5 74:.5 | 77:1.5 74:.5 70:2 | 72:.5 76:.5 79:1 77:.5 76:.5 72:1 | 73:2 76:2 |"
+                   "74:.5 77:.5 81:1 82:.5 81:.5 79:.5 77:.5 | 82:1.5 81:.5 77:2 | 79:.5 77:.5 76:1 72:.5 76:.5 79:1 | 74:3 -:1 |"
+                   "79:1 82:1 81:.5 79:.5 77:1 | 76:1 79:1 77:.5 76:.5 74:1 | 72:1 77:1 81:1.5 77:.5 | 74:4 |"
+                   "79:.5 82:.5 86:1 84:.5 82:.5 81:1 | 81:1 79:.5 77:.5 76:1 73:1 | 74:2 -:.5 74:.5 77:.5 81:.5 | 86:2 -:2 |"
+                   "86:1 82:1 77:1 82:1 | 84:1 79:1 76:1 79:1 | 81:1.5 77:.5 74:2 | 81:.5 77:.5 74:.5 77:.5 81:2 |"
+                   "86:1 82:1 84:.5 82:.5 77:1 | 84:1 79:1 82:.5 79:.5 76:1 | 81:2 85:2 | 88:2 85:1 81:1"), lead_vol=0.115)
+    # Mondpass: Eurobeat in h-Moll, 160 BPM, funkelndes Arpeggio
+    sl_song("music_schlidderstein_pass", 160, [Bm, G, A, Fsm, Bm, G, A, Bm, G, A, D, Bm, G, A, Fsm, Fsm, Bm, D, G, A, Bm, D, G, A],
+            sl_mel("71:.5 74:.5 78:1.5 76:.5 74:1 | 74:1 71:1 67:2 | 73:.5 76:.5 81:1.5 79:.5 76:1 | 78:3 -:1 |"
+                   "78:.5 81:.5 83:1.5 81:.5 78:1 | 79:1 78:1 74:2 | 76:.5 78:.5 79:1 76:1 73:1 | 71:3 -:1 |"
+                   "74:1 79:1 83:1 81:1 | 81:1 78:.5 76:.5 73:2 | 78:1.5 81:.5 86:2 | 85:1 83:1 78:2 |"
+                   "79:1 83:1 86:1 83:1 | 85:1 81:1 76:1 81:1 | 82:2 78:2 | 85:1 82:1 78:2 |"
+                   "83:1.5 86:.5 90:2 | 88:1 86:1 81:2 | 83:.5 81:.5 79:1 83:1 86:1 | 85:3 -:1 |"
+                   "83:1.5 86:.5 90:2 | 93:1 90:1 86:2 | 88:.5 86:.5 83:1 79:1 83:1 | 85:2 81:2"), arp=True, lead_vol=0.11, stabs="off")
+    # Hafenbecken: Breakbeat in c-Moll, 140 BPM
+    sl_song("music_schlidderstein_hafen", 140, [Cm, Cm, Ab, Bb, Cm, Cm, Ab, G, Fm, Fm, Cm, Cm, Ab, Bb, Cm, Cm],
+            sl_mel("72:.75 75:.75 79:.5 -:1 77:.5 75:.5 | 72:1.5 70:.5 67:2 | 68:.75 72:.75 75:.5 -:1 77:1 | 74:1.5 70:.5 74:2 |"
+                   "72:.75 75:.75 79:.5 -:1 82:.5 79:.5 | 84:1.5 82:.5 79:2 | 80:.75 79:.75 75:.5 72:2 | 71:2 74:2 |"
+                   "77:1.5 80:.5 84:2 | 82:.5 80:.5 77:1 -:2 | 79:1.5 75:.5 72:2 | 70:.5 72:.5 75:1 -:2 |"
+                   "80:1 75:1 80:.5 82:.5 84:1 | 82:1 77:1 74:2 | 84:.75 79:.75 75:.5 72:2 | -:4"), lead="puls", bass="break", drums="break", stabs="sync", pad=0.035, echo=0.35, lead_vol=0.13)
+    # Steinbruch: rockiger Synthesizer in e-Moll, 138 BPM
+    sl_song("music_schlidderstein_bruch", 138, [Em, Em, C, D, Em, Em, C, (35, [54, 59, 63]), Am, Am, Em, Em, C, D, Em, Em],
+            sl_mel("76:1 74:.5 71:.5 67:1 71:1 | 69:.5 71:.5 69:.5 67:.5 64:2 | 72:1 71:.5 67:.5 64:1 67:1 | 66:1.5 69:.5 74:2 |"
+                   "76:1 79:.5 76:.5 74:1 71:1 | 74:.5 76:.5 74:.5 71:.5 67:2 | 72:1 76:1 79:1 76:1 | 75:2 78:2 |"
+                   "81:1.5 79:.5 76:1 72:1 | 76:.5 74:.5 72:1 69:2 | 79:1.5 76:.5 71:2 | 74:.5 71:.5 69:1 67:2 |"
+                   "72:.5 74:.5 76:1 79:1 76:1 | 78:1 74:1 81:1 78:1 | 76:3 -:1 | -:4"), lead="rock", bass="eighth", drums="rock", stabs="chug", pad=0.02, echo=0.15, lead_vol=0.12)
+    # Freie Fahrt 1: Küstenstraße am Nachmittag, F-Dur, 108 BPM
+    sl_song("music_schlidderstein_insel_1", 108, [Fj, Cj, Dm7, Am7, Bb, F, Gm, C, Fj, Cj, Dm7, Am7, Bb, C, F, F],
+            sl_mel("81:1.5 79:.5 76:2 | 79:1.5 76:.5 71:2 | 77:1 76:.5 74:.5 72:2 | 76:3 -:1 | 74:1 77:1 82:1.5 81:.5 | 81:2 77:2 | 79:1 77:.5 74:.5 70:2 | 72:3 -:1 |"
+                   "84:1.5 81:.5 76:2 | 83:1.5 79:.5 76:2 | 81:1 79:.5 77:.5 72:2 | 79:3 -:1 | 77:1 74:1 70:1 74:1 | 76:1 79:1 82:2 | 81:4 | -:4"),
+            lead="keys", bass="soft", drums="soft", stabs="", pad=0.05, echo=0.35, lead_vol=0.16, peak=0.5)
+    # Freie Fahrt 2: Abendfahrt, a-Moll, 100 BPM, Arpeggio
+    sl_song("music_schlidderstein_insel_2", 100, [Am7, Fj, C, G6, Am7, Fj, C, G6, Dm7, Am7, Fj, G6],
+            sl_mel("-:1 76:1 79:1 81:1 | 81:2 76:2 | -:1 79:1 76:1 72:1 | 74:4 | -:1 76:1 79:1 84:1 | 83:1.5 81:.5 76:2 | 79:2 76:1 74:1 | 71:4 |"
+                   "77:1.5 76:.5 74:2 | 76:1.5 74:.5 72:2 | 72:1 74:1 76:1 81:1 | 79:4"),
+            lead="puls", bass="soft", drums="soft", stabs="", pad=0.055, echo=0.4, arp=True, lead_vol=0.1, peak=0.5)
+    # Garage: lässig in G-Dur, 96 BPM
+    sl_song("music_schlidderstein_garage", 96, [G6, Em, C, D, G6, Em, Am7, D],
+            sl_mel("-:.5 71:.5 74:1 76:.5 74:.5 71:1 | 67:1.5 69:.5 71:2 | -:.5 72:.5 76:1 79:.5 76:.5 72:1 | 74:3 -:1 |"
+                   "-:.5 71:.5 74:1 79:.5 78:.5 74:1 | 76:1.5 74:.5 71:2 | 72:1 71:.5 69:.5 67:1 64:1 | 66:2 69:2"),
+            lead="keys", bass="soft", drums="soft", stabs="sync", pad=0.035, echo=0.25, lead_vol=0.15, peak=0.5)
+
+
 if __name__ == "__main__":
     print(f"-> {OUT}")
     hub_sounds()
@@ -3922,3 +4307,5 @@ if __name__ == "__main__":
     gg_music()
     sg_sounds()
     sg_music()
+    sl_sounds()
+    sl_music()

@@ -3,6 +3,29 @@
 Ausführliches Protokoll mit Ursachen und Entscheidungen: Claude-Projekt „Vibedeck“,
 `dokumentation/entwicklungsprotokoll.md`.
 
+## v0.28.0 – 22.12.2026
+
+- **Neues Spiel „Schlidderstein“** (neunzehnter Eintrag im Hauptmenü, unter Steingott): Low-Poly-Drift-Simulator.
+  Wer durchgehend driftet, sammelt eine Serie; länger als 4 Sekunden ohne Drift schreibt sie gut, Wand, Dreher
+  und Zurücksetzen verwerfen sie. Multiplikator bis ×10 durch Driftzeit und Richtungswechsel
+- **Echte Fahrphysik ohne Fahrhilfen** (90 Hz, vier Unterschritte): Einzelradfederung mit Gewichtsverlagerung,
+  Reifen mit kombiniertem Schlupf, Drehmomentkurven, Turboloch, Kupplung zum Anfahren und für den Kupplungskick,
+  Abwürgen und Anlasser, Sperrdifferential, Handbremse, sechs Untergründe. Stick in der Mitte heißt „Hände
+  locker“: der Nachlauf stellt die Räder in Fahrtrichtung
+- **Steuerung:** linker Stick lenkt, R2 Gas, L2 Bremse, X Handbremse, L1 Kupplung, R1/A hoch und runter, rechter
+  Stick Kamera, Y Kamerawechsel. **Schaltautomatik** in der Pause wählbar
+- **Kamera** blickt ohne Eingabe dorthin, wo der Wagen hindriftet; vier Kameras
+- **Acht Autos** (sechs Drifter, zwei Spaßautos) mit Abstimmung (zehn Regler) und sechs Lackierungen in der Garage
+- **Vier Driftstrecken:** Kieselring (Tag), Mondpass (Nacht, Scheinwerfer), Hafenbecken (Abend), Steinbruch
+  (Schotter und Asphalt)
+- **Schlidderinsel**, 1,6 × 1,6 km frei befahrbar: Küstenstraße, Kieselberg mit Serpentinen und Tunnel, Hafenstadt mit
+  Kreisverkehr und Parkhaus, Hafen, Industriegebiet, Flugplatz, Steinbruch; 30 Driftzonen, 12 Torläufe,
+  10 Serienziele, 50 versteckte Schliddersteine, vier Garagen mit Schnellreise, Karte mit Markierung
+- **Freischalten** über das Punktekonto (Autos, Strecken), Steine und Goldmedaillen (Lackierungen)
+- Dichter Reifenrauch, Staub, Funken, bleibende Reifenspuren, Vibration, 50 Klänge mit acht Motoren und acht
+  Musikstücke
+- Fortschritt mit Autospeichern, versionsübergreifend
+
 ## v0.27.0 – 22.12.2026
 
 - **Neues Spiel „Steingott“** (achtzehnter Eintrag im Hauptmenü, unter Goldgestein): Gott-Simulation in einer
