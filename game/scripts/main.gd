@@ -83,6 +83,7 @@ var games: Array[Dictionary] = [
 	{"name": "Stonecart", "scene": "res://games/stonecart/stonecart.tscn"},
 	{"name": "Goldgestein", "scene": "res://games/goldgestein/goldgestein.tscn"},
 	{"name": "Steingott", "scene": "res://games/steingott/steingott.tscn"},
+	{"name": "Schlidderstein", "scene": "res://games/schlidderstein/schlidderstein.tscn"},
 ]
 
 var version := ""
