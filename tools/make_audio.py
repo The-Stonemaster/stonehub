@@ -82,6 +82,11 @@ Stil:
   music_stonecart_stern     Glitzerstern (unbesiegbar): schnell in C-Dur, 172 BPM
   music_stonecart_ziel      Ergebnis: entspannt in G-Dur, 112 BPM
   music_stonecart_pokal     Siegerehrung: Fanfare in B-Dur, 100 BPM
+  sg_*            Steingott – Kieselklicks und Steinglocken für Menüs, Schöpfungs-Gong (Volk setzen), Glocken für
+                  Städte und Zeitalter, Kriegshorn mit Trommeln, Frieden (Akkord), Eroberung (Fanfare), Untergang,
+                  Gefecht (Schuss, Kanone, Rakete/Feuer, Biss), Explosion, Ausladen, Donner, Erdbeben, Meteor
+                  (Fallen, Einschlag), Segen (Glockenregen), Fluch (Schwebung)
+  music_steingott ruhige, weite Schleife in D-Dorisch (Streicherflächen, Harfe, Pauke, Flöte mit Echo), 72 BPM
 """
 import math
 import random
@@ -3741,6 +3746,141 @@ def gg_music():
             24, lead_vol=0.075, shuffle=0.1, harmonica=False)
 
 
+sgrng = random.Random(4711)  # eigener Zufall (eigener Name!), damit alle übrigen Klänge bitgleich bleiben
+
+
+def sgnz(dur, vol=0.4, decay=0.05, lp=1.0, attack=0.0005, lp2=None):
+    """Rauschen mit eigenem Zufall; lp < 1 macht es dumpfer, lp2 filtert ein zweites Mal."""
+    n = int(dur * RATE)
+    out = []
+    a = b = 0.0
+    for i in range(n):
+        t = i / RATE
+        a += (sgrng.uniform(-1, 1) - a) * lp
+        b += (a - b) * (lp2 if lp2 else 1.0)
+        out.append(b * min(1.0, t / attack) * math.exp(-t / decay) * vol)
+    return out
+
+
+def sgbell(freq, dur, vol, decay=0.6):
+    """Glocke mit leicht unharmonischen Obertönen (wie ein angeschlagener Stein)."""
+    return mix(tone(dur, freq, kind="sine", vol=vol, attack=0.002, decay=decay),
+               tone(dur, freq * 2.76, kind="sine", vol=vol * 0.22, attack=0.002, decay=decay * 0.35),
+               tone(dur, freq * 5.4, kind="sine", vol=vol * 0.08, attack=0.001, decay=decay * 0.15))
+
+
+def sgrumble(dur, vol, rise=0.1, fall=0.8, lp=0.02):
+    """Tiefes Grollen: stark gefiltertes Rauschen mit Hüllkurve."""
+    n = int(dur * RATE)
+    out = []
+    a = b = 0.0
+    for i in range(n):
+        t = i / RATE
+        a += (sgrng.uniform(-1, 1) - a) * lp
+        b += (a - b) * lp
+        env = min(1.0, t / rise) * math.exp(-max(0.0, t - rise) / fall)
+        out.append(b * env * vol * 9.0)
+    return out
+
+
+def sgpluck(freq, dur, vol):
+    """Gezupfte Saite (Harfe): Dreieck mit schnellem Abklingen und weichem Oberton."""
+    return mix(tone(dur, freq, kind="triangle", vol=vol, attack=0.002, decay=dur * 0.3),
+               tone(dur, freq * 2.0, kind="sine", vol=vol * 0.25, attack=0.002, decay=dur * 0.12))
+
+
+def sg_sounds():
+    # Menüs: Kieselklicken mit hellem Glöckchen
+    save("sg_menu_move", mix(tone(0.06, 980, kind="sine", vol=0.22, decay=0.015), sgnz(0.03, vol=0.08, decay=0.006, lp=0.6)))
+    save("sg_menu_accept", mix(sgbell(midi(81), 0.5, 0.16, 0.18), concat(silence(0.06), sgbell(midi(88), 0.5, 0.14, 0.2))))
+    save("sg_menu_back", mix(sgbell(midi(81), 0.4, 0.14, 0.12), concat(silence(0.05), sgbell(midi(74), 0.4, 0.13, 0.15))))
+    save("sg_error", concat(tone(0.09, 196, kind="square", duty=0.4, vol=0.09, decay=0.05), silence(0.03),
+                            tone(0.13, 165, kind="square", duty=0.4, vol=0.09, decay=0.06)))
+    # Gelände malen: weiches Erdrieseln
+    save("sg_paint", mix(sgnz(0.22, vol=0.25, decay=0.08, lp=0.18, attack=0.02), tone(0.2, 110, 80, kind="sine", vol=0.1, decay=0.08)))
+    # Volk setzen: tiefer Schöpfungs-Gong
+    save("sg_place", mix(tone(2.2, 55, kind="sine", vol=0.42, attack=0.01, decay=0.9), sgbell(midi(57), 2.2, 0.2, 0.9),
+                         sgbell(midi(64), 2.2, 0.12, 0.8), sgrumble(1.2, 0.2, 0.05, 0.4)), peak=0.85)
+    save("sg_city", mix(*[concat(silence(k * 0.09), sgbell(midi(n), 0.8, 0.12, 0.3)) for k, n in enumerate((76, 81, 84))]))
+    save("sg_tech", mix(*[concat(silence(k * 0.08), sgbell(midi(n), 1.0, 0.12, 0.35)) for k, n in enumerate((69, 74, 78, 81, 86))]))
+    # Krieg: Kriegshorn und Trommeln
+    horn = mix(tone(1.3, 98, 104, kind="square", duty=0.3, vol=0.12, attack=0.12, decay=0.9, vibrato=0.01, vib_rate=5.0),
+               tone(1.3, 147, 156, kind="square", duty=0.3, vol=0.06, attack=0.14, decay=0.8, vibrato=0.01, vib_rate=5.2))
+    drums = mix(*[concat(silence(0.15 + k * 0.28), tone(0.3, 70, 45, kind="sine", vol=0.4, decay=0.12),
+                         ) for k in range(4)])
+    save("sg_war", mix(lowpass(horn, 0.25), drums), peak=0.85)
+    save("sg_peace", mix(*[tone(2.0, midi(n), kind="sine", vol=0.1, attack=0.15, decay=0.9) for n in (62, 66, 69, 74)],
+                         concat(silence(0.3), sgbell(midi(86), 1.4, 0.1, 0.5))))
+    fan = [concat(silence(k * 0.1), lowpass(tone(0.22, midi(n), kind="square", duty=0.35, vol=0.12, attack=0.01, decay=0.15), 0.3))
+           for k, n in enumerate((62, 66, 69, 74))]
+    save("sg_capture", mix(*fan, concat(silence(0.42), tone(0.6, midi(74), kind="sine", vol=0.15, decay=0.3))))
+    save("sg_fall", mix(tone(2.0, 220, 70, kind="sine", vol=0.25, attack=0.02, decay=0.8, curve=0.7), sgrumble(1.8, 0.25, 0.1, 0.7)))
+    # Kampf
+    save("sg_boom", mix(tone(0.5, 90, 40, kind="sine", vol=0.5, decay=0.15), sgnz(0.6, vol=0.5, decay=0.14, lp=0.25, lp2=0.5)), peak=0.8)
+    save("sg_shot_0", mix(sgnz(0.08, vol=0.4, decay=0.018, lp=0.7), tone(0.05, 500, 200, kind="square", duty=0.3, vol=0.06, decay=0.015)))
+    save("sg_shot_1", mix(tone(0.3, 110, 50, kind="sine", vol=0.45, decay=0.09), sgnz(0.35, vol=0.35, decay=0.07, lp=0.3)))
+    save("sg_shot_2", mix(sgnz(0.4, vol=0.3, decay=0.14, lp=0.12, attack=0.04), tone(0.35, 300, 900, kind="sine", vol=0.05, decay=0.15)))
+    save("sg_shot_3", mix(sgnz(0.18, vol=0.3, decay=0.05, lp=0.35, attack=0.01), tone(0.15, 140, 90, kind="sine", vol=0.25, decay=0.05)))
+    save("sg_unload", concat(tone(0.12, 160, 90, kind="sine", vol=0.3, decay=0.05), sgnz(0.25, vol=0.2, decay=0.08, lp=0.4)))
+    # Götterwerkzeuge
+    crack = sgnz(0.25, vol=0.7, decay=0.05, lp=0.9)
+    save("sg_thunder", mix(crack, sgrumble(2.4, 0.5, 0.08, 0.9)), peak=0.85)
+    save("sg_quake", mix(sgrumble(3.0, 0.7, 0.4, 1.0, lp=0.012), tone(2.8, 38, 30, kind="sine", vol=0.25, attack=0.3, decay=1.2)), peak=0.85)
+    save("sg_meteor_fall", mix(sgnz(1.3, vol=0.35, decay=4.0, lp=0.06, attack=1.1), tone(1.3, 1400, 300, kind="sine", vol=0.06, attack=0.6, decay=2.0, curve=0.6)))
+    save("sg_meteor_hit", mix(tone(1.4, 60, 28, kind="sine", vol=0.6, decay=0.5), sgnz(1.8, vol=0.6, decay=0.35, lp=0.2, lp2=0.4),
+                              sgrumble(2.6, 0.5, 0.1, 1.0)), peak=0.9)
+    shimmer = [concat(silence(k * 0.07), sgbell(midi(n), 1.2, 0.09, 0.45)) for k, n in enumerate((74, 78, 81, 86, 90, 93, 98))]
+    save("sg_bless", mix(*shimmer, tone(2.0, midi(62), kind="sine", vol=0.12, attack=0.3, decay=0.9)))
+    save("sg_curse", mix(tone(2.2, 73, kind="square", duty=0.2, vol=0.06, attack=0.3, decay=0.9, vibrato=0.03, vib_rate=3.0),
+                         tone(2.2, 77.8, kind="sine", vol=0.18, attack=0.3, decay=0.9, vibrato=0.02, vib_rate=2.2),
+                         sgnz(1.6, vol=0.12, decay=0.6, lp=0.05, attack=0.4)))
+
+
+def sg_music():
+    """Ruhige, weite Schleife für das Zusehen (72 BPM, 24 Takte, 80 s), nahtlos: Ausklänge werden an den Anfang
+    gefaltet. D-Dorisch: Dm – C – Bb – C, dann F – C – Gm – A(sus); Streicherflächen, gezupfte Harfe in Achteln,
+    tiefer Grundton, weiche Pauke alle zwei Takte, ab Takt 9 eine Flötenmelodie mit Vibrato und Echo."""
+    bpm = 72
+    beat = 60.0 / bpm
+    bars = 24
+    total = int(bars * 4 * beat * RATE)
+    track = [0.0] * total
+
+    def put(sound, at, vol=1.0):
+        s0 = int(at * RATE)
+        for i, v in enumerate(sound):
+            track[(s0 + i) % total] += v * vol
+
+    prog_a = [(38, [50, 53, 57, 62]), (36, [48, 52, 55, 60]), (34, [50, 53, 58, 62]), (36, [48, 52, 55, 64])]
+    prog_b = [(41, [53, 57, 60, 65]), (36, [52, 55, 60, 64]), (43, [50, 55, 58, 62]), (33, [52, 57, 61, 64])]
+    chords = prog_a * 2 + prog_b + prog_a + prog_b + prog_a
+    bar_len = 4 * beat
+    eighth = beat / 2.0
+    arp = [0, 1, 2, 3, 2, 1, 2, 1]
+    for b, (root, ch) in enumerate(chords):
+        at = b * bar_len
+        for k, n in enumerate(ch[:3]):
+            put(mpad(bar_len + 2.0, midi(n), 0.03, att=1.0, rel=1.6, wob_rate=0.1 + k * 0.04), at)
+        put(tone(bar_len * 0.98, midi(root - 12), kind="sine", vol=0.2, attack=0.08, decay=2.2), at)
+        if b % 2 == 0:
+            put(mix(tone(0.9, 62, 52, kind="sine", vol=0.22, decay=0.3), sgnz(0.4, vol=0.04, decay=0.1, lp=0.08)), at)
+        for k in range(8):
+            note = ch[arp[k]] + 12
+            put(sgpluck(midi(note), 0.9, 0.05 if k % 4 == 0 else 0.035), at + k * eighth)
+    # Flötenmelodie in den Takten 9–24 (Position in Vierteln ab Takt 9, Ton, Länge in Vierteln)
+    mel = [(0, 74, 3), (3, 76, 1), (4, 77, 2), (6, 76, 2), (8, 74, 4), (12, 72, 2), (14, 69, 2),
+           (16, 70, 3), (19, 72, 1), (20, 74, 4), (24, 72, 2), (26, 70, 2), (28, 69, 4),
+           (32, 77, 3), (35, 79, 1), (36, 81, 4), (40, 79, 2), (42, 77, 2), (44, 76, 4),
+           (48, 77, 2), (50, 76, 2), (52, 74, 2), (54, 72, 2), (56, 73, 4), (60, 74, 4)]
+    for pos, n, d in mel:
+        note = tone(d * beat * 0.97, midi(n), kind="sine", vol=0.07, attack=0.08, decay=d * beat * 0.8,
+                    vibrato=0.005, vib_rate=5.0)
+        breath = sgnz(d * beat * 0.5, vol=0.006, decay=d * beat * 0.4, lp=0.5, attack=0.05)
+        put(mix(note, breath), (32 + pos) * beat)
+        put(note, (32 + pos) * beat + beat * 0.75, 0.28)
+    save("music_steingott", track, peak=0.55)
+
+
 if __name__ == "__main__":
     print(f"-> {OUT}")
     hub_sounds()
@@ -3780,3 +3920,5 @@ if __name__ == "__main__":
     sk_music()
     gg_sounds()
     gg_music()
+    sg_sounds()
+    sg_music()

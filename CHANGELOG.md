@@ -3,6 +3,44 @@
 Ausführliches Protokoll mit Ursachen und Entscheidungen: Claude-Projekt „Vibedeck“,
 `dokumentation/entwicklungsprotokoll.md`.
 
+## v0.27.0 – 22.12.2026
+
+- **Neues Spiel „Steingott“** (achtzehnter Eintrag im Hauptmenü, unter Goldgestein): Gott-Simulation in einer
+  Pixelwelt von oben – du steuerst keine Einheiten, du formst die Welt und siehst Völkern beim Wachsen, Handeln
+  und Kriegführen zu
+- **Große Zufallswelt** (640 × 400 Felder) mit Kontinenten, Inseln, Gebirgsketten, Wäldern, Steppen, Wüsten und
+  verschneiten Polen. Das Gelände malt ein Shader Pixel für Pixel: geschwungene Küsten mit Brandung, Wellen
+  und Glitzern, Wälder aus einzelnen Bäumen (im Norden Nadelwald), Dünen, Fels mit Licht und Schatten,
+  Schneegipfel, Blumenwiesen; Grenzen der Völker als Linien in Volksfarbe
+- **Zoom zum Zeiger** von 0,25× (ganze Welt) bis 6×; bei weitem Blick werden Einheiten zu Punkten und Städte zu
+  Zeichen in Volksfarbe, mit Zoomanzeige
+- **Fünf Völkerarten:** Stählerne Union (Eisenbahn, Häfen, Flughäfen; Kampfpanzer, Großkampfschiffe,
+  Jagd-U-Boote, Überschalljäger), Messing-Dominion (Dampf und Zeppeline, Dampfkolosse, Panzerzug Eisenfaust,
+  Zahnradtitanen, Himmelsfestungen), Thron der Tiefe (Unterwasserstädte; Mantarochen, Panzerhaie,
+  Kriegskraken, Abyss-Seeschlangen, Leviathane), Bergkönige (Tunnelbahnen, Basaltgolems, Magmaschleudern,
+  Erdwürmer, Bergtitanen) und Ewiger Hain (Baumstädte, Rankenpfade, Eichenriesen, Greifenreiter,
+  Smaragddrachen); sieben Völker zu Beginn, je fünf Zeitalter mit neuen Einheiten und Verkehrsmitteln;
+  37 Einheiten zu Land, zu Wasser, in der Luft und unter Wasser
+- **Pixelgrafik mit Licht und Bewegung:** alle Einheiten, Fahrzeuge und Gebäude mit Licht von oben links und
+  zwei Animationsbildern (Beine, Flügel, Propeller, Ketten, Schaufelräder, Tentakel, wehende Fahnen, blinkende
+  Fenster); Städte wachsen mit Stadtmauern und Türmen, Hauptstädte errichten ein Wahrzeichen ihres Volkes
+  (Turm der Union, Großes Zahnwerk, Perlenkuppel, Thronberg, Weltenbaum); Züge mit Wagen, Kielwasser,
+  Rauch aus Schloten und Dampfmaschinen, Mündungsfeuer, Explosionen mit Feuerball, Trümmern und Druckwelle,
+  sinkende Wracks, abstürzende Flieger, Großbrände, Blitze und Lichtblitz bei Meteor und Gewitter
+- **Verkehr und Handel:** Völker bauen selbst Bahnen, Häfen mit Seewegen und Flughäfen mit Fluglinien, auch zu
+  befreundeten Nachbarn; Züge, Frachter, Walkarawanen, Zeppeline und Greifenboten fahren sichtbar und bringen Gold
+- **Diplomatie und Krieg:** Stimmung zwischen Nachbarn, Kriegserklärungen, Frieden und Waffenruhe; Heere ziehen
+  über Land und See, Städte werden belagert, erobert oder ausgelöscht, Völker gehen unter; Meldungen in
+  wechselnden Worten
+- **11 Götterwerkzeuge:** Allsehendes Auge, Weltformen (Land, Meer, Gebirge, Wald, Wüste, Hügel), Volk
+  erwecken, Stadt stiften, Göttersturm, Erdenzorn, Sternenfall, Goldener Segen, Schwarze Seuche, Zwietracht
+  säen, Götterfrieden; Tempo Pause/1×/2×/4×, Völker-Übersicht
+- Welten entstehen und laden im Hintergrund mit Ladebild; feste Rechenraten getrennt von der Darstellung,
+  Wegsuche im Hintergrund, Obergrenzen für Einheiten, Fahrzeuge und Effekte (Ziel 90 Bilder je Sekunde)
+- Drei Spielstände mit Autospeichern, versionsübergreifend
+- 24 eigene Klänge und eine ruhige Musik; alle übrigen Klänge unverändert
+- Tests: `test_steingott`; in der Release-Automatik
+
 ## v0.26.0 – 21.12.2026
 
 - **Neues Spiel „Goldgestein“** (siebzehnter Eintrag im Hauptmenü, unter Stonecart): Goldschürf-Simulation in
