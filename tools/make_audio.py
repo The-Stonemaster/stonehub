@@ -99,6 +99,11 @@ Stil:
   music_schlidderstein_insel_1  Freie Fahrt: Küste am Nachmittag in F-Dur, 108 BPM
   music_schlidderstein_insel_2  Freie Fahrt: Abendfahrt in a-Moll, 100 BPM
   music_schlidderstein_garage   Garage: lässig in G-Dur, 96 BPM
+  kw_*            Kehrwerk – Emaille- und Holzklicks für Menüs, Blättern, Fegen (Feld sauber), Abladen (Klappern), Kasse,
+                  Einstellen, Ausbau, Reparatur, Panne, Fähnchen, Stufe, Fundstück, Auftrag, Brief, Projekt fertig,
+                  Morgenglocke, Feierabend, Hafenfest
+  music_kehrwerk        Arbeitstag: beschwingte Hafen-Bossa in G-Dur (gezupfte Saiten, Marimba, Besen), 116 BPM
+  music_kehrwerk_abend  Abend: ruhige Fassung in e-Moll (Saiten, Glocken, Flächen), 84 BPM
 """
 import math
 import random
@@ -4266,6 +4271,144 @@ def sl_music():
             lead="keys", bass="soft", drums="soft", stabs="sync", pad=0.035, echo=0.25, lead_vol=0.15, peak=0.5)
 
 
+# --- Kehrwerk -------------------------------------------------------------------------------
+kwrng = random.Random(29017)  # eigener Zufall, damit alle übrigen Klänge bitgleich bleiben
+
+
+def kwnz(dur, vol=0.4, decay=0.05, lp=1.0, attack=0.001):
+    out = []
+    last = 0.0
+    for i in range(int(dur * RATE)):
+        t = i / RATE
+        last += (kwrng.uniform(-1, 1) - last) * lp
+        out.append(last * min(1.0, t / attack) * math.exp(-t / decay) * vol)
+    return out
+
+
+def kwmarimba(freq, dur=0.5, vol=0.2):
+    """Holzstab: Grundton und ein kurzer hoher Teilton."""
+    return mix(tone(dur, freq, kind="sine", vol=vol, attack=0.002, decay=dur * 0.28),
+               tone(dur * 0.3, freq * 3.93, kind="sine", vol=vol * 0.28, attack=0.001, decay=0.025))
+
+
+def kwpluck(freq, dur, vol):
+    """Gezupfte Saite: gefilterte Verzögerungsschleife mit Rauschanstoß."""
+    n = max(2, int(RATE / freq))
+    buf = lowpass([kwrng.uniform(-1, 1) for _ in range(n)], 0.45)
+    out = []
+    for i in range(int(dur * RATE)):
+        v = buf[i % n]
+        out.append(v * vol)
+        buf[i % n] = (v + buf[(i + 1) % n]) * 0.4975
+    fade = min(len(out), int(0.02 * RATE))
+    for i in range(fade):
+        out[-1 - i] *= i / fade
+    return out
+
+
+def kwrun(notes, step, dur=0.5, vol=0.16):
+    return mix(*[kwmarimba(midi(n), dur, vol) for n in notes], offsets=[i * step for i in range(len(notes))])
+
+
+def kw_sounds():
+    save("kw_move", mix(kwmarimba(1174.7, 0.08, 0.16), kwnz(0.02, 0.08, 0.005)))
+    save("kw_accept", kwrun((79, 86), 0.05, 0.22, 0.2))
+    save("kw_back", kwrun((81, 74), 0.05, 0.2, 0.18))
+    save("kw_error", concat(kwmarimba(196.0, 0.11, 0.3), kwmarimba(174.6, 0.2, 0.3)))
+    save("kw_page", mix(kwnz(0.16, 0.3, 0.05, 0.5, 0.03), kwnz(0.05, 0.12, 0.01), offsets=[0.0, 0.1]))
+    save("kw_buy", mix(kwrun((74, 79), 0.06, 0.3, 0.18), kwnz(0.05, 0.12, 0.012, 0.6)))
+    save("kw_cash", mix(kwnz(0.05, 0.2, 0.01), tone(0.6, 2093.0, kind="sine", vol=0.14, attack=0.001, decay=0.16),
+                        tone(0.6, 2637.0, kind="sine", vol=0.12, attack=0.001, decay=0.2), offsets=[0.0, 0.04, 0.09]))
+    save("kw_clean", mix(kwnz(0.13, 0.35, 0.05, 0.35, 0.03), kwnz(0.12, 0.28, 0.04, 0.5, 0.02),
+                         tone(0.12, 1760.0, 2349.0, kind="sine", vol=0.07, decay=0.05), offsets=[0.0, 0.1, 0.2]))
+    save("kw_unload", mix(*[mix(kwnz(0.06, 0.25, 0.015, 0.4), tone(0.1, f, f * 0.9, kind="triangle", vol=0.14, decay=0.03))
+                            for f in (420, 310, 520, 260)], offsets=[0.0, 0.05, 0.12, 0.17]))
+    save("kw_hire", kwrun((67, 71, 74, 79, 83), 0.075, 0.5, 0.17))
+    save("kw_build", mix(*[mix(kwnz(0.05, 0.3, 0.01, 0.5), tone(0.12, 760, 640, kind="triangle", vol=0.2, decay=0.03))
+                           for _ in range(3)], kwmarimba(midi(86), 0.5, 0.2), offsets=[0.0, 0.13, 0.26, 0.4]))
+    save("kw_repair", mix(*[kwnz(0.04, 0.22, 0.012) for _ in range(5)], kwrun((79, 86), 0.08, 0.4, 0.18),
+                          offsets=[0.0, 0.05, 0.1, 0.15, 0.2, 0.3]))
+    save("kw_breakdown", mix(tone(0.5, 420, 90, kind="square", duty=0.3, vol=0.14, decay=0.3, vibrato=0.08, vib_rate=18),
+                             kwnz(0.6, 0.3, 0.25, 0.2, 0.05), tone(0.25, 180, 110, kind="triangle", vol=0.25, decay=0.1),
+                             offsets=[0.0, 0.25, 0.5]))
+    save("kw_flag", mix(kwnz(0.12, 0.25, 0.04, 0.4, 0.02), kwmarimba(midi(84), 0.2, 0.2), offsets=[0.0, 0.07]))
+    save("kw_level", kwrun((76, 79, 83, 88), 0.07, 0.5, 0.16))
+    save("kw_find", kwrun((81, 85, 88, 93, 97), 0.06, 0.8, 0.13))
+    save("kw_contract", kwrun((74, 78, 81, 78, 86), 0.08, 0.6, 0.17))
+    save("kw_letter", mix(kwnz(0.15, 0.2, 0.05, 0.5, 0.03), kwrun((67, 74, 79, 83, 86), 0.1, 0.8, 0.17), offsets=[0.0, 0.12]))
+    save("kw_project", mix(kwrun((67, 71, 74, 79), 0.11, 0.8, 0.18), *[kwpluck(midi(n), 1.8, 0.35) for n in (55, 62, 67, 71, 79)],
+                           offsets=[0.0] + [0.46 + k * 0.025 for k in range(5)]))
+    save("kw_morning", mix(*[tone(1.4, midi(n), kind="sine", vol=0.15, attack=0.003, decay=0.4) for n in (79, 83, 86, 91)],
+                           offsets=[0.0, 0.16, 0.32, 0.56]))
+    save("kw_evening", mix(*[kwpluck(midi(n), 1.8, 0.4) for n in (52, 59, 64, 67, 71)], offsets=[k * 0.12 for k in range(5)]))
+    save("kw_party", mix(kwrun((67, 71, 74, 79, 74, 79, 83, 86), 0.11, 0.8, 0.17), *[kwpluck(midi(n), 2.4, 0.35) for n in (55, 62, 67, 74, 83)],
+                         offsets=[0.0] + [0.95 + k * 0.03 for k in range(5)]))
+
+
+def kw_song(name, bpm, chords, mel, evening=False):
+    """Schleife: Bass und gezupfte Akkorde im Bossa-Rhythmus, Besen, Melodie auf Marimba (abends Glocke mit Echo).
+    chords: je Takt (Bass, Akkordtöne); mel: Text aus „Note:Schläge“, „-“ ist Pause."""
+    beat = 60.0 / bpm
+    total = int(len(chords) * 4 * beat * RATE)
+    track = [0.0] * total
+    cache = {}
+
+    def put(sound, at, vol=1.0):
+        s0 = int(at * RATE)
+        for i, v in enumerate(sound):
+            track[(s0 + i) % total] += v * vol
+
+    def pluck(n, dur):
+        if (n, dur) not in cache:
+            cache[(n, dur)] = kwpluck(midi(n), dur, 0.2)
+        return cache[(n, dur)]
+
+    hits = (0.0, 2.0) if evening else (0.0, 1.5, 2.5, 3.5)
+    for b, (root, ch) in enumerate(chords):
+        at = b * 4 * beat
+        for pos, n in ((0.0, root), (1.5, root + 7), (2.0, root + 7), (3.5, root)):
+            if evening and pos in (1.5, 3.5):
+                continue
+            put(tone(beat * 1.3, midi(n), kind="triangle", vol=0.17, attack=0.006, decay=0.3), at + pos * beat)
+        for h in hits:
+            for k, n in enumerate(ch):
+                put(pluck(n, 1.0 if not evening else 2.0), at + h * beat + k * (0.05 if evening else 0.012), 0.55)
+        if evening:
+            for n in ch[:3]:
+                put(tone(4 * beat, midi(n), kind="sine", vol=0.03, attack=0.6, decay=2.5), at)
+        for k in range(8):
+            if not evening or k % 2 == 0:
+                put(kwnz(0.09, 0.05 if k % 2 else 0.03, 0.03, 0.6, 0.012), at + k * 0.5 * beat)
+        if not evening:
+            for pos in (1.0, 2.5, 3.0) if b % 2 else (0.0, 1.5, 3.0):
+                put(kwmarimba(1567.0, 0.05, 0.035), at + pos * beat)
+    pos = 0.0
+    for word in mel.split():
+        n, d = word.split(":")
+        d = float(d)
+        if n != "-":
+            f = midi(int(n))
+            snd = tone(d * beat + 0.6, f, kind="sine", vol=0.13, attack=0.004, decay=0.55) if evening else kwmarimba(f, 0.7, 0.2)
+            put(snd, pos * beat)
+            put(snd, (pos + 0.75) * beat, 0.35 if evening else 0.16)
+        pos += d
+    assert abs(pos - len(chords) * 4) < 1e-6, (name, pos)
+    save(name, track, peak=0.5)
+
+
+def kw_music():
+    G, Em, Am, D = (43, (59, 62, 66, 69)), (40, (59, 62, 64, 67)), (45, (60, 64, 67, 71)), (38, (60, 64, 66, 69))
+    C, Bm, Cm, A7 = (48, (59, 64, 67, 71)), (47, (57, 62, 66, 69)), (48, (60, 63, 67, 70)), (45, (61, 64, 67, 71))
+    a = ("74:1 -:.5 71:.5 69:1 71:1 | 67:1.5 64:.5 -:2 | 72:1 -:.5 71:.5 69:.5 67:.5 64:1 | 66:1.5 69:.5 -:2 |"
+         "74:1 -:.5 78:.5 76:1 74:1 | 71:1.5 67:.5 -:1 69:1 | 72:.5 71:.5 69:1 67:1 66:1 | 67:2 -:2 |")
+    b = ("76:1.5 79:.5 78:1 76:1 | 74:1.5 71:.5 -:2 | 76:1 75:.5 76:.5 79:1 72:1 | 74:3 -:1 |"
+         "76:1.5 79:.5 83:1 79:1 | 79:1 75:1 72:1 -:1 | 73:.5 76:.5 79:1 78:1 76:1 | 74:1 72:.5 69:.5 66:2 |")
+    kw_song("music_kehrwerk", 116, [G, Em, Am, D, G, Em, Am, D] * 2 + [C, Bm, Am, D, C, Cm, A7, D],
+            (a + a.replace("67:2 -:2 |", "67:1 71:.5 74:.5 79:2 |") + b).replace("|", " "))
+    kw_song("music_kehrwerk_abend", 84, [Em, C, G, D, Em, C, Am, Bm],
+            ("71:2 76:1 78:1 | 79:3 76:1 | 74:2 71:1 69:1 | 66:4 | 71:2 74:1 76:1 | 72:3 71:1 | 69:2 72:1 76:1 | 74:3 -:1").replace("|", " "), evening=True)
+
+
 if __name__ == "__main__":
     print(f"-> {OUT}")
     hub_sounds()
@@ -4309,3 +4452,5 @@ if __name__ == "__main__":
     sg_music()
     sl_sounds()
     sl_music()
+    kw_sounds()
+    kw_music()
