@@ -3,6 +3,20 @@
 Ausführliches Protokoll mit Ursachen und Entscheidungen: Claude-Projekt „Vibedeck“,
 `dokumentation/entwicklungsprotokoll.md`.
 
+## v0.29.0 – 23.12.2026
+
+- **Neues Spiel „Kehrwerk“** (zwanzigster Eintrag im Hauptmenü, unter Schlidderstein): Manager-Spiel mit
+  Kehrrobotern, die eine zugemüllte Küstenstadt wieder bewohnbar machen
+- **Sechs Robotermodelle** (Murmel, Stelzer, Zwicker, Schlürf, Funkel, Wuchter) mit eigenen Wegen und Stärken, dazu elf
+  Eigenheiten, zehn Stufen und vier Module. Sie suchen Schrott, laden ab und laden auf von allein; Viertel, Aufgabe
+  und Arbeitstempo bestimmt der Spieler
+- **Akku, Verschleiß und Laune:** Ohne Wartung kommt die Panne, zu viel Vollgas kostet Laune
+- **Werkhof** mit sechs Ausbauten, Sortieranlage, Markt mit schwankenden Preisen, Selbstverkauf und Zukauf, Aufträge
+- **Fünf Viertel** und **zwanzig Projekte**, einige mit Sonderwirkung; saubere Felder blühen auf
+- Fünf Wetterlagen mit Vorhersage, Sturmfluten, 16 Fundstücke, 15 Briefe des Stadtrats bis zum Hafenfest
+- Tempo ×1, ×2, ×4 und Anhalten, tägliche Abrechnung, Betriebsbuch mit acht Seiten, Bedienung auch per Antippen
+- 22 Klänge und zwei Musikstücke; drei Speicherplätze mit Autospeichern, versionsübergreifend
+
 ## v0.28.0 – 22.12.2026
 
 - **Neues Spiel „Schlidderstein“** (neunzehnter Eintrag im Hauptmenü, unter Steingott): Low-Poly-Drift-Simulator.
