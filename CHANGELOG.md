@@ -3,6 +3,11 @@
 Ausführliches Protokoll mit Ursachen und Entscheidungen: Claude-Projekt „Vibedeck“,
 `dokumentation/entwicklungsprotokoll.md`.
 
+## v0.29.1 – 23.12.2026
+
+- **Hauptmenü:** Die neuesten Spiele stehen jetzt oben. Kehrwerk ist der erste Eintrag, Bodenlos das letzte Spiel;
+  „Optionen“ und „Über Stonehub“ bleiben ganz unten
+
 ## v0.29.0 – 23.12.2026
 
 - **Neues Spiel „Kehrwerk“** (zwanzigster Eintrag im Hauptmenü, unter Schlidderstein): Manager-Spiel mit
