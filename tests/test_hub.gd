@@ -3,6 +3,14 @@ extends SceneTree
 ##   godot --headless --path game --script ../tests/test_hub.gd
 ## Menüreihenfolge, Optionen mit Reitern Info/Ton, Lautstärke (speichern, stumm), Hub-Musik.
 
+## Erwartete Spieleliste im Hauptmenü; ein neues Spiel kommt an den Anfang.
+const GAMES_NEWEST_FIRST := [
+	"Kehrwerk", "Schlidderstein", "Steingott", "Goldgestein", "Stonecart",
+	"Orbitwerk", "Pokestein", "Athena", "Schwimmstein", "Jumpocalypse",
+	"Steinclicker", "Mondwerk", "CS:NO", "Poly-evolve", "Steinfall",
+	"Alge Alge Alge", "Würfelwelt", "Tractioneer", "Galactic Crystal", "Bodenlos",
+]
+
 var failures := 0
 var checks := 0
 
@@ -22,39 +30,9 @@ func _initialize() -> void:
 	await process_frame
 	await process_frame
 	var items: Array = main.menu_items
-	check(items[0] == "Bodenlos", "erster Eintrag: Bodenlos")
-	check(items[1] == "Galactic Crystal", "zweiter Eintrag: Galactic Crystal")
-	check(items[2] == "Tractioneer", "dritter Eintrag: Tractioneer")
-	check(items[3] == "Würfelwelt", "vierter Eintrag: Würfelwelt")
-	check(items[4] == "Alge Alge Alge", "fünfter Eintrag: Alge Alge Alge")
-	check(items.has("Steinfall") and items.find("Steinfall") > 4, "Steinfall unter Alge Alge Alge")
-	check(items.has("Poly-evolve") and items.find("Poly-evolve") > items.find("Steinfall"), "Poly-evolve unter Steinfall")
-	check(items.has("CS:NO") and items.find("CS:NO") > items.find("Poly-evolve"), "CS:NO unter Poly-evolve")
-	check(items.has("Mondwerk") and items.find("Mondwerk") > items.find("CS:NO"), "Mondwerk unter CS:NO")
-	check(ResourceLoader.exists("res://games/mondwerk/mondwerk.tscn") and main.games.any(func(g): return g["scene"] == "res://games/mondwerk/mondwerk.tscn"), "Mondwerk-Szene vorhanden")
-	check(items.has("Steinclicker") and items.find("Steinclicker") > items.find("Mondwerk"), "Steinclicker unter Mondwerk")
-	check(items.has("Jumpocalypse") and items.find("Jumpocalypse") == items.find("Steinclicker") + 1, "Jumpocalypse unter Steinclicker")
-	check(items.has("Schwimmstein") and items.find("Schwimmstein") == items.find("Jumpocalypse") + 1, "Schwimmstein unter Jumpocalypse")
-	check(items.has("Athena") and items.find("Athena") == items.find("Schwimmstein") + 1, "Athena unter Schwimmstein")
-	check(items.has("Pokestein") and items.find("Pokestein") == items.find("Athena") + 1, "Pokestein unter Athena")
-	check(items.has("Orbitwerk") and items.find("Orbitwerk") == items.find("Pokestein") + 1, "Orbitwerk unter Pokestein")
-	check(items.has("Stonecart") and items.find("Stonecart") == items.find("Orbitwerk") + 1, "Stonecart unter Orbitwerk")
-	check(items.has("Goldgestein") and items.find("Goldgestein") == items.find("Stonecart") + 1, "Goldgestein unter Stonecart")
-	check(items.has("Steingott") and items.find("Steingott") == items.find("Goldgestein") + 1, "Steingott unter Goldgestein")
-	check(items.has("Schlidderstein") and items.find("Schlidderstein") == items.find("Steingott") + 1, "Schlidderstein unter Steingott")
-	check(items.has("Kehrwerk") and items.find("Kehrwerk") == items.find("Schlidderstein") + 1 and items.find("Kehrwerk") == items.size() - 3, "Kehrwerk unter Schlidderstein, letztes Spiel")
-	check(ResourceLoader.exists("res://games/kehrwerk/kehrwerk.tscn") and main.games.any(func(g): return g["scene"] == "res://games/kehrwerk/kehrwerk.tscn"), "Kehrwerk-Szene vorhanden")
-	check(ResourceLoader.exists("res://games/schlidderstein/schlidderstein.tscn") and main.games.any(func(g): return g["scene"] == "res://games/schlidderstein/schlidderstein.tscn"), "Schlidderstein-Szene vorhanden")
-	check(ResourceLoader.exists("res://games/steingott/steingott.tscn") and main.games.any(func(g): return g["scene"] == "res://games/steingott/steingott.tscn"), "Steingott-Szene vorhanden")
-	check(ResourceLoader.exists("res://games/goldgestein/goldgestein.tscn") and main.games.any(func(g): return g["scene"] == "res://games/goldgestein/goldgestein.tscn"), "Goldgestein-Szene vorhanden")
-	check(ResourceLoader.exists("res://games/stonecart/stonecart.tscn") and main.games.any(func(g): return g["scene"] == "res://games/stonecart/stonecart.tscn"), "Stonecart-Szene vorhanden")
-	check(ResourceLoader.exists("res://games/orbitwerk/orbitwerk.tscn") and main.games.any(func(g): return g["scene"] == "res://games/orbitwerk/orbitwerk.tscn"), "Orbitwerk-Szene vorhanden")
-	check(ResourceLoader.exists("res://games/pokestein/pokestein.tscn") and main.games.any(func(g): return g["scene"] == "res://games/pokestein/pokestein.tscn"), "Pokestein-Szene vorhanden")
-	check(ResourceLoader.exists("res://games/athena/athena.tscn") and main.games.any(func(g): return g["scene"] == "res://games/athena/athena.tscn"), "Athena-Szene vorhanden")
-	check(ResourceLoader.exists("res://games/schwimmstein/schwimmstein.tscn") and main.games.any(func(g): return g["scene"] == "res://games/schwimmstein/schwimmstein.tscn"), "Schwimmstein-Szene vorhanden")
-	check(ResourceLoader.exists("res://games/jumpocalypse/jumpocalypse.tscn") and main.games.any(func(g): return g["scene"] == "res://games/jumpocalypse/jumpocalypse.tscn"), "Jumpocalypse-Szene vorhanden")
-	check(ResourceLoader.exists("res://games/steinclicker/steinclicker.tscn") and main.games.any(func(g): return g["scene"] == "res://games/steinclicker/steinclicker.tscn"), "Steinclicker-Szene vorhanden")
-	check(ResourceLoader.exists("res://games/csno/csno.tscn") and main.games.any(func(g): return g["scene"] == "res://games/csno/csno.tscn"), "CS:NO-Szene vorhanden")
+	check(items.slice(0, -2) == GAMES_NEWEST_FIRST, "Spiele nach Erscheinen sortiert, das neueste oben")
+	for g in main.games:
+		check(ResourceLoader.exists(g["scene"]), "%s-Szene vorhanden" % g["name"])
 	check(items[-2] == "Optionen" and items[-1] == "Über Stonehub", "vorletzter Optionen, letzter Über Stonehub")
 	_check_menu_list(main, "Hauptmenü")
 	check(snd._music.playing and snd._music_name == "music_hub", "Hub-Musik läuft")

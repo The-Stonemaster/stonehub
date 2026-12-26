@@ -63,28 +63,29 @@ const TABS := ["Info", "Ton"]
 const VOLUME_ROWS := [["musik", "Musik"], ["effekte", "Effekte"]]
 const MUSIC := "music_hub"
 
-## Eigene Spiele, Reihenfolge = Menüreihenfolge. Eintrag: {"name": "...", "scene": "res://..."}
+## Eigene Spiele, Reihenfolge = Menüreihenfolge: das neueste Spiel steht oben, neue Spiele also vorn einfügen.
+## Eintrag: {"name": "...", "scene": "res://..."}
 var games: Array[Dictionary] = [
-	{"name": "Bodenlos", "scene": "res://games/bodenlos/bodenlos.tscn"},
-	{"name": "Galactic Crystal", "scene": "res://games/galactic/galactic.tscn"},
-	{"name": "Tractioneer", "scene": "res://games/tractioneer/tractioneer.tscn"},
-	{"name": "Würfelwelt", "scene": "res://games/wuerfelwelt/wuerfelwelt.tscn"},
-	{"name": "Alge Alge Alge", "scene": "res://games/alge/alge.tscn"},
-	{"name": "Steinfall", "scene": "res://games/steinfall/steinfall.tscn"},
-	{"name": "Poly-evolve", "scene": "res://games/polyevolve/polyevolve.tscn"},
-	{"name": "CS:NO", "scene": "res://games/csno/csno.tscn"},
-	{"name": "Mondwerk", "scene": "res://games/mondwerk/mondwerk.tscn"},
-	{"name": "Steinclicker", "scene": "res://games/steinclicker/steinclicker.tscn"},
-	{"name": "Jumpocalypse", "scene": "res://games/jumpocalypse/jumpocalypse.tscn"},
-	{"name": "Schwimmstein", "scene": "res://games/schwimmstein/schwimmstein.tscn"},
-	{"name": "Athena", "scene": "res://games/athena/athena.tscn"},
-	{"name": "Pokestein", "scene": "res://games/pokestein/pokestein.tscn"},
-	{"name": "Orbitwerk", "scene": "res://games/orbitwerk/orbitwerk.tscn"},
-	{"name": "Stonecart", "scene": "res://games/stonecart/stonecart.tscn"},
-	{"name": "Goldgestein", "scene": "res://games/goldgestein/goldgestein.tscn"},
-	{"name": "Steingott", "scene": "res://games/steingott/steingott.tscn"},
-	{"name": "Schlidderstein", "scene": "res://games/schlidderstein/schlidderstein.tscn"},
 	{"name": "Kehrwerk", "scene": "res://games/kehrwerk/kehrwerk.tscn"},
+	{"name": "Schlidderstein", "scene": "res://games/schlidderstein/schlidderstein.tscn"},
+	{"name": "Steingott", "scene": "res://games/steingott/steingott.tscn"},
+	{"name": "Goldgestein", "scene": "res://games/goldgestein/goldgestein.tscn"},
+	{"name": "Stonecart", "scene": "res://games/stonecart/stonecart.tscn"},
+	{"name": "Orbitwerk", "scene": "res://games/orbitwerk/orbitwerk.tscn"},
+	{"name": "Pokestein", "scene": "res://games/pokestein/pokestein.tscn"},
+	{"name": "Athena", "scene": "res://games/athena/athena.tscn"},
+	{"name": "Schwimmstein", "scene": "res://games/schwimmstein/schwimmstein.tscn"},
+	{"name": "Jumpocalypse", "scene": "res://games/jumpocalypse/jumpocalypse.tscn"},
+	{"name": "Steinclicker", "scene": "res://games/steinclicker/steinclicker.tscn"},
+	{"name": "Mondwerk", "scene": "res://games/mondwerk/mondwerk.tscn"},
+	{"name": "CS:NO", "scene": "res://games/csno/csno.tscn"},
+	{"name": "Poly-evolve", "scene": "res://games/polyevolve/polyevolve.tscn"},
+	{"name": "Steinfall", "scene": "res://games/steinfall/steinfall.tscn"},
+	{"name": "Alge Alge Alge", "scene": "res://games/alge/alge.tscn"},
+	{"name": "Würfelwelt", "scene": "res://games/wuerfelwelt/wuerfelwelt.tscn"},
+	{"name": "Tractioneer", "scene": "res://games/tractioneer/tractioneer.tscn"},
+	{"name": "Galactic Crystal", "scene": "res://games/galactic/galactic.tscn"},
+	{"name": "Bodenlos", "scene": "res://games/bodenlos/bodenlos.tscn"},
 ]
 
 var version := ""
