@@ -155,9 +155,9 @@ func update_hud(dt: float, state: GGState, plant: GGPlant, v: GGVehicle) -> void
 		kind = GGDefs.KIND_NAMES[l.main_kind()] if lv > 0.01 else ""
 	elif v is GGTruck:
 		var t := v as GGTruck
-		lv = t.heap.vol
+		lv = t.load_vol
 		cap = float(t.def["cap"])
-		kind = GGDefs.KIND_NAMES[t.heap.main_kind()] if lv > 0.01 else ""
+		kind = GGDefs.KIND_NAMES[t.load_kind] if lv > 0.01 else ""
 	elif v is GGDozer:
 		var z := v as GGDozer
 		lv = z.pushed

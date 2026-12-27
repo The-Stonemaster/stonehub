@@ -1,9 +1,9 @@
 class_name GGCamera
 extends Camera3D
 ## Kamera von Goldgestein:
-##   Verfolger  schräg hinter dem Fahrzeug (beim Bagger hinter dem Oberwagen), folgt weich; L1 halten + rechter
-##              Stick dreht um das Fahrzeug, Steuerkreuz ↑/↓ zoomt. Bleibt über dem Gelände.
-##   Kabine     Augpunkt des Fahrers im Führerhaus; L1 halten + rechter Stick: umsehen.
+##   Verfolger  schräg hinter dem Fahrzeug (beim Bagger hinter dem Oberwagen), folgt weich; Umsehen (R3) mit dem
+##              rechten Stick dreht um das Fahrzeug, Steuerkreuz ↑/↓ zoomt. Bleibt über dem Gelände.
+##   Kabine     Augpunkt des Fahrers im Führerhaus, umsehen wie oben. Im Bagger folgt der Blick dem Löffel.
 ##   Flug       langsamer Rundflug über den Steinbruch (Titelbild).
 ## Folgt den weich gezeichneten (interpolierten) Fahrzeuglagen.
 
@@ -20,12 +20,13 @@ var _yaw := 0.0
 var _pos := Vector3.ZERO
 var _look := Vector3.ZERO
 var _snap := true
+var _aim := Vector2.ZERO            ## Blick im Führerhaus (Gieren, Nicken), folgt dem Löffel
 
 
 func _ready() -> void:
 	fov = 62.0
-	near = 0.08
-	far = 700.0
+	near = 0.06
+	far = 1100.0
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 
 
@@ -51,7 +52,7 @@ static func vehicle_size(v: GGVehicle) -> float:
 	var d := v.def
 	match str(d["type"]):
 		"bagger":
-			return float(d["l1"]) + float(d["l2"]) * 0.6
+			return 7.4 * float(d["sc"])
 		"raupe":
 			return float(d["track_len"]) * 1.4
 	var axles: Array = d["axles"]
@@ -75,7 +76,7 @@ func update_cam(dt: float, look_x: float, look_y: float, zoom_in: float) -> void
 	if mode == Mode.CAB:
 		look_pitch = clampf(look_pitch - look_y * 1.6 * dt, -1.0, 0.9)
 		look_yaw = clampf(look_yaw, -2.6, 2.6)
-		_cab()
+		_cab(dt)
 		return
 	look_pitch = clampf(look_pitch + look_y * 1.2 * dt, -0.35, 0.9)
 	zoom = clampf(zoom - zoom_in * 1.2 * dt, 0.45, 2.2)
@@ -112,7 +113,7 @@ func update_cam(dt: float, look_x: float, look_y: float, zoom_in: float) -> void
 		look_at(_look, Vector3.UP)
 
 
-func _cab() -> void:
+func _cab(dt: float) -> void:
 	var cab: Dictionary = target.get("art").get("cab", {}) if target.get("art") is Dictionary else {}
 	if cab.is_empty():
 		mode = Mode.CHASE
@@ -120,9 +121,15 @@ func _cab() -> void:
 	var root := cab["root"] as Node3D
 	var eye: Vector3 = cab["eye"]
 	var xf := root.get_global_transform_interpolated() if root.is_inside_tree() else root.global_transform
-	var b := xf.basis.orthonormalized() * Basis(Vector3.UP, look_yaw) * Basis(Vector3.RIGHT, -0.12 + look_pitch)
+	var aim := Vector2(0.0, -0.12)
+	if target is GGExcavator:                       # Blick folgt dem Löffel
+		var l := xf.affine_inverse() * (target as GGExcavator).tip - eye
+		aim = Vector2(clampf(-atan2(l.x, -l.z) * 0.45, -0.25, 0.25), clampf(atan2(l.y, Vector2(l.x, l.z).length()) * 0.55 - 0.10, -0.80, 0.22))
+	_aim = aim if _snap else _aim.lerp(aim, minf(1.0, dt * 4.0))
+	_snap = false
+	var b := xf.basis.orthonormalized() * Basis(Vector3.UP, look_yaw + _aim.x) * Basis(Vector3.RIGHT, _aim.y + look_pitch)
 	global_transform = Transform3D(b, xf * (eye + Vector3(0, 0, -0.05)))
-	fov = 74.0
+	fov = 75.0
 
 
 func _fly(dt: float) -> void:

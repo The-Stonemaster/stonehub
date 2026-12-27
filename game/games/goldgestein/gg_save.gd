@@ -11,9 +11,12 @@ extends RefCounted
 ## zurückgeschrieben.
 ##
 ## Formatversionen:
-##   1  (ab Stonehub 0.26.0)
+##   1  (Stonehub 0.26.0 bis 0.29) altes Höhenfeld – lässt sich nicht übernehmen: Der Platz zeigt „frühere Version“,
+##      ein neues Spiel legt die alten Dateien als .v1 daneben
+##   2  (ab Stonehub 0.30.0) neue Erdphysik
 
-const VERSION := 1
+const VERSION := 2
+const FIRST := 2                 ## ältere Formate lassen sich nicht laden
 const SLOTS := 3
 const MAX_JSON := 8_000_000
 const KNOWN := ["version", "spielversion", "gespeichert", "stand", "anlage"]
@@ -44,6 +47,8 @@ static func summary(slot: int) -> Dictionary:
 	var d = _read_json(stand_path(slot))
 	if typeof(d) != TYPE_DICTIONARY or typeof(d.get("stand")) != TYPE_DICTIONARY:
 		return {"kaputt": true}
+	if _version(d) < FIRST:
+		return {"alt": true, "gespeichert": str(d.get("gespeichert", ""))}
 	var st: Dictionary = d["stand"]
 	var cl = st.get("felder", [1])
 	return {
@@ -58,6 +63,7 @@ static func summary(slot: int) -> Dictionary:
 ## Speichert Stand und Gelände. extra: unbekannte Felder aus dem geladenen Stand (werden behalten).
 static func save(slot: int, state: GGState, plant: GGPlant, terrain: GGTerrain, extra := {}) -> bool:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(slot_dir(slot)))
+	_keep_old(slot)
 	if not _write_bytes(terrain_path(slot), terrain.to_bytes()):
 		return false
 	var d: Dictionary = extra.duplicate(true)
@@ -79,6 +85,9 @@ static func load_slot(slot: int, state: GGState, plant: GGPlant, terrain: GGTerr
 	if typeof(raw) != TYPE_DICTIONARY or typeof(raw.get("stand")) != TYPE_DICTIONARY:
 		_keep_broken(stand_path(slot))
 		out["kaputt"] = true
+		return out
+	if _version(raw) < FIRST:
+		out["alt"] = true
 		return out
 	var d := _migrate(raw.duplicate(true))
 	if not terrain.from_bytes(bytes):
@@ -103,8 +112,21 @@ static func delete_slot(slot: int) -> void:
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
 
 
+static func _version(d: Dictionary) -> int:
+	var v = d.get("version", 1)
+	return int(v) if v is int or v is float else 1
+
+
+## Dateien eines nicht mehr ladbaren Formats beiseitelegen, bevor ein neues Spiel den Platz belegt
+static func _keep_old(slot: int) -> void:
+	var d = _read_json(stand_path(slot)) if exists(slot) else null
+	if d is Dictionary and _version(d) < FIRST:
+		for p: String in [stand_path(slot), terrain_path(slot)]:
+			DirAccess.rename_absolute(ProjectSettings.globalize_path(p), ProjectSettings.globalize_path(p + ".v%d" % _version(d)))
+
+
 static func _migrate(d: Dictionary) -> Dictionary:
-	# Bisher nur Format 1. Künftige Umwandlungen hier Schritt für Schritt ergänzen.
+	# Bisher nur Format 2. Künftige Umwandlungen hier Schritt für Schritt ergänzen.
 	return d
 
 

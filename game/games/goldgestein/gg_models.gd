@@ -205,186 +205,7 @@ static func track_side(parent: Node3D, x: float, length: float, height: float, w
 	return mat
 
 
-# --- Kettenbagger ---------------------------------------------------------------------------------------------
-
-static func build_excavator(v: GGExcavator) -> Dictionary:
-	var d := v.def
-	var paint: Color = GGDefs.PAINT["bagger"][0]
-	var dark: Color = GGDefs.PAINT["bagger"][1]
-	var root := _node(v, "Modell")
-	var out := {"root": root}
-	var gauge := float(d["track_gauge"])
-	var tl := float(d["track_len"])
-	var tw := float(d["track_w"])
-	var th := float(d["track_h"])
-	var s := float(d["l1"]) / 5.7                 # Größenmaßstab gegenüber dem 22-t-Bagger
-	# Unterwagen
-	var under := _node(root, "Unterwagen")
-	var belts := []
-	for side: float in [-1.0, 1.0]:
-		belts.append(track_side(under, side * gauge * 0.5, tl, th, tw, dark, paint))
-	out["belts"] = belts
-	var um := GGMesh.new()
-	um.rounded_box(Vector3(0, th * 0.7, 0), Vector3(gauge - tw * 0.3, th * 0.45, tl * 0.38), 0.08, dark)
-	um.fcyl(Vector3(0, v.house_y - 0.08, 0), Vector3.UP, minf(gauge, tl) * 0.32, 0.16, 18, STEEL)
-	if v.id == "b5":
-		# Planierschild des Kompaktbaggers
-		um.rounded_box(Vector3(0, 0.25, -tl * 0.5 - 0.25), Vector3(gauge + tw, 0.42, 0.12), 0.03, paint)
-		for sx: float in [-1.0, 1.0]:
-			um.capsule(Vector3(sx * gauge * 0.3, 0.28, -tl * 0.5 - 0.2), Vector3(sx * gauge * 0.2, th * 0.6, -tl * 0.3), 0.05, 0.05, dark, 6, 1)
-	_add(under, um, GGArt.paint())
-	# Oberwagen
-	var house := _node(root, "Oberwagen", Vector3(0, v.house_y, 0))
-	out["house"] = house
-	var hs: Vector3 = d["house"]
-	var hm := GGMesh.new()
-	var hx := hs.x * 0.5
-	var hz := hs.z * 0.5
-	hm.rounded_box(Vector3(0, 0.08, 0), Vector3(hs.x, 0.16, hs.z), 0.04, dark)
-	# Gegengewicht hinten (abgerundet), Motorhaube rechts hinten, Werkzeugkasten rechts vorne
-	var cw_d := hs.z * 0.28
-	hm.rounded_box(Vector3(0, hs.y * 0.42, hz - cw_d * 0.5), Vector3(hs.x, hs.y * 0.7, cw_d), cw_d * 0.45, paint)
-	hm.rounded_box(Vector3(0, hs.y * 0.42, hz - cw_d * 0.12), Vector3(hs.x * 0.86, hs.y * 0.12, cw_d * 0.4), 0.03, dark)
-	hm.rounded_box(Vector3(hx * 0.32, hs.y * 0.55, hz * 0.18), Vector3(hs.x * 0.62, hs.y * 0.62, hs.z * 0.36), 0.08, paint)
-	for i in 6:
-		hm.fbox(Vector3(hx * 0.32 - hs.x * 0.22 + i * hs.x * 0.088, hs.y * 0.87, hz * 0.18), Vector3(hs.x * 0.05, 0.02, hs.z * 0.26), dark)
-	var cab: Vector3 = d["cab"]
-	var cab_x := -hx + cab.x * 0.5 + 0.04
-	var cab_z := -hz + cab.z * 0.5 + 0.06
-	hm.rounded_box(Vector3(hx * 0.55, hs.y * 0.3, -hz * 0.45), Vector3(hs.x * 0.36, hs.y * 0.45, hs.z * 0.38), 0.05, paint)
-	hm.rounded_box(Vector3(hx * 0.55, hs.y * 0.3, -hz * 0.45 - hs.z * 0.191), Vector3(hs.x * 0.3, hs.y * 0.3, 0.02), 0.01, dark)
-	# Auspuff, Geländer, Leuchten
-	hm.fcyl(Vector3(hx * 0.6, hs.y * 0.95, hz * 0.3), Vector3.UP, 0.05 * maxf(s, 0.6), 0.35 * maxf(s, 0.6), 10, Color8(60, 60, 60))
-	_rail(hm, [Vector3(hx * 0.05, hs.y * 0.86, -hz * 0.05), Vector3(hx * 0.6, hs.y * 0.86, -hz * 0.05), Vector3(hx * 0.92, hs.y * 0.86, hz * 0.35)], 0.5 * maxf(s, 0.7))
-	_lights(hm, Vector3(hx * 0.55, hs.y * 0.62, -hz * 0.64), Vector3(0, 0, -1), 0.12 * maxf(s, 0.7))
-	_lights(hm, Vector3(0, hs.y * 0.6, hz + 0.02), Vector3(0, 0, 1), 0.09, GLOW_RED)
-	# Lagerbock des Auslegers
-	var bp: Vector3 = v.boom_pivot
-	hm.rounded_box(Vector3(bp.x, bp.y * 0.55, bp.z + 0.15 * s), Vector3(0.55 * s, bp.y * 1.1, 0.75 * s), 0.06, dark)
-	_add(house, hm, GGArt.paint())
-	out["cab"] = GGCab.build(_node(house, "Kabine", Vector3(cab_x, 0.16, cab_z)), cab, "bagger", paint)
-	# Ausleger (Bananenform), Stiel, Löffel
-	var l1 := v.l1
-	var l2 := v.l2
-	var l3 := v.l3
-	var boom := _node(house, "Ausleger", bp)
-	out["boom"] = boom
-	var bw := 0.42 * s + 0.08
-	var bm := GGMesh.new()
-	var prof := PackedVector2Array([Vector2(-0.12, -0.12), Vector2(0.45, 0.06), Vector2(1.04, -0.04), Vector2(1.04, 0.06), Vector2(0.45, 0.26), Vector2(-0.12, 0.11)])
-	var poly := PackedVector2Array()
-	for p in prof:
-		poly.append(Vector2(p.x * l1, p.y * l1 * 0.62))
-	bm.extrude(poly, bw, paint, Transform3D(Basis(Vector3(0, 0, -1), Vector3(0, 1, 0), Vector3(1, 0, 0)), Vector3.ZERO), paint, true)
-	bm.fcyl(Vector3.ZERO, Vector3.RIGHT, bw * 0.45, bw * 1.25, 12, STEEL)
-	bm.fcyl(Vector3(0, 0, -l1), Vector3.RIGHT, bw * 0.4, bw * 1.15, 12, STEEL)
-	# Schläuche auf dem Ausleger
-	var hose := PackedVector3Array([Vector3(0.0, 0.14 * l1 * 0.62, 0.0), Vector3(0.0, 0.27 * l1 * 0.62, -0.45 * l1), Vector3(0.0, 0.1 * l1 * 0.62, -0.98 * l1)])
-	for hx2: float in [-0.06, 0.06]:
-		var hp := PackedVector3Array()
-		for p in hose:
-			hp.append(p + Vector3(hx2 * s, 0.02, 0))
-		bm.tube(hp, PackedFloat32Array([0.025 * maxf(s, 0.7)]), PackedColorArray([HOSE]), 6, true, true)
-	_lights(bm, Vector3(-bw * 0.6, 0.18 * l1 * 0.62, -0.42 * l1), Vector3(0, 0.3, -1).normalized(), 0.1 * maxf(s, 0.7))
-	_add(boom, bm, GGArt.paint())
-	var stick := _node(boom, "Stiel", Vector3(0, 0, -l1))
-	out["stick"] = stick
-	var sm := GGMesh.new()
-	var sw := bw * 0.82
-	var sp := PackedVector2Array([Vector2(-0.3 * l2, -0.06 * l2), Vector2(1.0 * l2, -0.07 * l2), Vector2(1.03 * l2, 0.05 * l2),
-		Vector2(0.2 * l2, 0.13 * l2), Vector2(-0.32 * l2, 0.2 * l2)])
-	sm.extrude(sp, sw, paint, Transform3D(Basis(Vector3(0, 0, -1), Vector3(0, 1, 0), Vector3(1, 0, 0)), Vector3.ZERO), paint, true)
-	sm.fcyl(Vector3(0, 0, -l2), Vector3.RIGHT, sw * 0.42, sw * 1.2, 12, STEEL)
-	_add(stick, sm, GGArt.paint())
-	var bucket := _node(stick, "Loeffel", Vector3(0, 0, -l2))
-	out["bucket"] = bucket
-	var buck := GGMesh.new()
-	var bwid := v.bucket_w
-	# Schale: Profil in der Ebene (−z entlang zur Spitze, +y Rücken), Öffnung nach −y
-	var shell := PackedVector2Array([Vector2(0.02, 0.06), Vector2(0.16, 0.38), Vector2(0.42, 0.56), Vector2(0.72, 0.5), Vector2(0.92, 0.26), Vector2(1.0, 0.0),
-		Vector2(0.93, -0.02), Vector2(0.84, 0.18), Vector2(0.66, 0.37), Vector2(0.42, 0.42), Vector2(0.2, 0.28), Vector2(0.1, 0.04)])
-	var shp := PackedVector2Array()
-	for p in shell:
-		shp.append(Vector2(p.x * l3, p.y * l3))
-	buck.extrude(shp, bwid * 0.98, Color8(64, 62, 58), Transform3D(Basis(Vector3(0, 0, -1), Vector3(0, 1, 0), Vector3(1, 0, 0)), Vector3.ZERO), dark, true)
-	# Seitenbleche
-	for sx: float in [-1.0, 1.0]:
-		var side_poly := PackedVector2Array()
-		for p in [Vector2(0.0, 0.0), Vector2(0.16, 0.4), Vector2(0.42, 0.58), Vector2(0.74, 0.52), Vector2(0.95, 0.27), Vector2(1.0, 0.0), Vector2(0.5, -0.12)]:
-			side_poly.append(Vector2(p.x * l3, p.y * l3))
-		buck.extrude(side_poly, 0.03, paint, Transform3D(Basis(Vector3(0, 0, -1), Vector3(0, 1, 0), Vector3(1, 0, 0)), Vector3(sx * bwid * 0.5, 0, 0)), paint)
-	# Zähne
-	var nt := maxi(3, int(bwid / 0.25))
-	for i in nt:
-		var xx := lerpf(-bwid * 0.42, bwid * 0.42, float(i) / float(nt - 1))
-		buck.fcone(Vector3(xx, -0.01 * l3, -0.97 * l3), Vector3(0, -0.15, -1).normalized(), 0.05 * l3, 0.01, 0.2 * l3, 5, STEEL)
-	buck.fcyl(Vector3.ZERO, Vector3.RIGHT, 0.07 * l3, bwid * 0.6, 10, STEEL)
-	# Gestänge (H-/I-Lasche) angedeutet
-	for sx: float in [-1.0, 1.0]:
-		buck.capsule(Vector3(sx * bwid * 0.25, 0.02, 0.0), Vector3(sx * bwid * 0.25, 0.35 * l3, 0.06 * l3), 0.035 * l3 + 0.01, 0.035 * l3 + 0.01, dark, 6, 1)
-	_add(bucket, buck, GGArt.paint())
-	# Inhalt des Löffels (Haufen in der Öffnung, wird mit der Füllung skaliert)
-	var fill_node := _node(bucket, "Inhalt", Vector3(0, -0.05 * l3, -0.5 * l3))
-	var fm := GGMesh.new()
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 5
-	fm.fblob(Vector3.ZERO, Vector3(bwid * 0.46, 0.3 * l3, 0.36 * l3), Color8(180, 145, 85), rng, 0.18, Color(0, 0, 0, 0), true)
-	var fmi := _add(fill_node, fm, GGArt.lit(0.95, 0.1, true), false)
-	out["fill"] = fill_node
-	out["fill_mi"] = fmi
-	fill_node.visible = false
-	# Zylinder: Ausleger (zwei), Stiel, Löffel
-	var cr := 0.09 * s + 0.02
-	out["cyl_boom"] = [cylinder(house, cr, l1 * 0.36, l1 * 0.34, paint), cylinder(house, cr, l1 * 0.36, l1 * 0.34, paint)]
-	out["cyl_stick"] = cylinder(boom, cr, l1 * 0.33, l1 * 0.3, paint)
-	out["cyl_bucket"] = cylinder(stick, cr * 0.85, l2 * 0.5, l2 * 0.45, paint)
-	update_excavator(v, 0.0)
-	return out
-
-
-static func update_excavator(v: GGExcavator, dt: float) -> void:
-	var a := v.art
-	if a.is_empty():
-		return
-	(a["house"] as Node3D).rotation = Vector3(0, v.swing, 0)
-	(a["boom"] as Node3D).rotation = Vector3(v.q[0], 0, 0)
-	(a["stick"] as Node3D).rotation = Vector3(v.q[1], 0, 0)
-	(a["bucket"] as Node3D).rotation = Vector3(v.q[2], 0, 0)
-	var l1 := v.l1
-	var l2 := v.l2
-	var l3 := v.l3
-	var bp: Vector3 = v.boom_pivot
-	var s := l1 / 5.7
-	# Auslegerzylinder: Rohr am Oberwagen unter dem Lager, Stange am Ausleger unten
-	var boom_xf := Transform3D(Basis(Vector3.RIGHT, v.q[0]), bp)
-	var cb: Array = a["cyl_boom"]
-	for i in 2:
-		var sx := (-0.22 if i == 0 else 0.22) * s
-		var base := bp + Vector3(sx, -0.62 * s - 0.1, -0.42 * s - 0.05)
-		var tip := boom_xf * Vector3(sx, -0.02 * l1, -0.46 * l1)
-		place_cyl(cb[i], base, tip)
-	# Stielzylinder: auf dem Ausleger oben, zum Hebel des Stiels hinter dem Lager
-	var stick_xf := Transform3D(Basis.IDENTITY, Vector3(0, 0, -l1)) * Transform3D(Basis(Vector3.RIGHT, v.q[1]), Vector3.ZERO)
-	place_cyl(a["cyl_stick"], Vector3(0, 0.25 * l1 * 0.62, -0.45 * l1), stick_xf * Vector3(0, 0.19 * l2, 0.3 * l2))
-	# Löffelzylinder: am Stiel oben, zum Gestänge am Löffel
-	var buck_xf := Transform3D(Basis.IDENTITY, Vector3(0, 0, -l2)) * Transform3D(Basis(Vector3.RIGHT, v.q[2]), Vector3.ZERO)
-	place_cyl(a["cyl_bucket"], Vector3(0, 0.16 * l2, 0.1 * l2), buck_xf * Vector3(0, 0.33 * l3, 0.08 * l3))
-	# Inhalt
-	var f := v.fill()
-	var fn := a["fill"] as Node3D
-	fn.visible = f > 0.03
-	if fn.visible:
-		var sc := clampf(pow(f, 0.6), 0.15, 1.15)
-		fn.scale = Vector3(1.0, sc, maxf(sc, 0.5))
-	# Kette, Führerhaus
-	var belts: Array = a["belts"]
-	for i in 2:
-		(belts[i] as ShaderMaterial).set_shader_parameter("offset", v.track_spin[i])
-	GGCab.animate(a["cab"], v.in_lx, v.in_ly, v.in_rx, v.in_ry, 0.0, v.engine_rpm / 2400.0, v.pressure,
-		v.belt_cmd[0] / float(v.def["track_speed"]), v.belt_cmd[1] / float(v.def["track_speed"]), Time.get_ticks_msec() * 0.001)
-
-
-# --- Muldenkipper -----------------------------------------------------------------------------------------------
+# --- Muldenkipper ---------------------------------------------------------------------------------------------
 
 static func build_truck(v: GGTruck) -> Dictionary:
 	var d := v.def
@@ -477,17 +298,25 @@ static func build_truck(v: GGTruck) -> Dictionary:
 	var front_wall_z := lc.z - bl * 0.5 * v.tip_dir
 	bm.rounded_box(Vector3(lc.x, floor_y + bh * 0.62, front_wall_z - th * 0.5 * v.tip_dir), Vector3(bw + th * 2, bh * 1.25, th), 0.02, paint)
 	var tail_z := lc.z + bl * 0.5 * v.tip_dir
-	bm.rounded_box(Vector3(lc.x, floor_y + bh * 0.2, tail_z), Vector3(bw + th * 2, bh * 0.4, th), 0.02, paint)
+	bm.rounded_box(Vector3(lc.x, floor_y + v.tail_h * 0.5, tail_z), Vector3(bw + th * 2, v.tail_h, th), 0.02, paint)
 	if v.id == "m60":
 		bm.rounded_box(Vector3(lc.x, floor_y + bh * 1.3, front_wall_z - 1.2), Vector3(bw + 0.3, 0.12, 2.6), 0.03, paint)
 	if v.id == "d3":
 		bm.rounded_box(Vector3(lc.x, floor_y + bh * 0.95, front_wall_z), Vector3(bw * 0.9, 0.08, 0.06), 0.02, dark)
 	_add(bed, bm, GGArt.paint())
+	# Ladung: feines Gitter, die Höhen kommen als kleine Textur aus der Erdphysik
+	var hm := PlaneMesh.new()
+	hm.size = Vector2(bw, bl)
+	hm.subdivide_width = 18
+	hm.subdivide_depth = 30
 	var heap_mi := MeshInstance3D.new()
 	heap_mi.name = "Ladung"
-	heap_mi.mesh = ArrayMesh.new()
-	heap_mi.material_override = GGArt.lit(0.95, 0.12, true)
+	heap_mi.mesh = hm
+	var hmat := GGTerrainView.shader_mat("bed")
+	hmat.set_shader_parameter("soil_tex", GGTerrainView.tex("soil"))
+	heap_mi.material_override = hmat
 	heap_mi.position = lc
+	heap_mi.custom_aabb = AABB(Vector3(-bw * 0.5, -0.1, -bl * 0.5), Vector3(bw, bh * 2.5, bl))
 	heap_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	bed.add_child(heap_mi)
 	out["heap"] = heap_mi
@@ -506,11 +335,33 @@ static func build_truck(v: GGTruck) -> Dictionary:
 		spin.add_child(mi)
 		wheels.append(pivot)
 	out["wheels"] = wheels
-	update_truck(v, 0.0, true)
+	update_truck(v, 0.0)
 	return out
 
 
-static func update_truck(v: GGTruck, _dt: float, mesh: bool) -> void:
+## Haufen in der Mulde: Höhen in die Textur des Gitters schreiben (nur wenn sich die Ladung bewegt hat).
+static func update_heap(v: GGTruck) -> void:
+	var mi := v.art["heap"] as MeshInstance3D
+	mi.visible = v.load_vol > 0.002
+	if not mi.visible:
+		return
+	var h := v.terrain.soil.bed_heights(v.nr)
+	var nx := int(h[0])
+	var nz := int(h[1])
+	var img := Image.create_from_data(nx, nz, false, Image.FORMAT_RF, h.slice(5, 5 + nx * nz).to_byte_array())
+	var mat := mi.material_override as ShaderMaterial
+	var tex := v.art.get("heap_tex") as ImageTexture
+	if tex == null:
+		tex = ImageTexture.create_from_image(img)
+		v.art["heap_tex"] = tex
+		mat.set_shader_parameter("hts", tex)
+		mat.set_shader_parameter("size", (mi.mesh as PlaneMesh).size)
+	else:
+		tex.update(img)
+	mat.set_shader_parameter("color", Color(h[2], h[3], h[4]))
+
+
+static func update_truck(v: GGTruck, _dt: float) -> void:
 	var a := v.art
 	if a.is_empty():
 		return
@@ -539,8 +390,6 @@ static func update_truck(v: GGTruck, _dt: float, mesh: bool) -> void:
 	var bed_xf := Transform3D(Basis(Vector3.RIGHT, v.bed_angle * float(v.tip_dir)), hinge)
 	var base := Vector3(0, hinge.y - 0.45, hinge.z - lc.z * 0.15 * -1.0 + (lc.z * 0.55))
 	place_cyl(a["cyl_bed"], base, bed_xf * Vector3(0, lc.y - 0.1, lc.z * 0.85))
-	if mesh:
-		v.heap.build_mesh((a["heap"] as MeshInstance3D).mesh)
 	GGCab.animate(a["cab"], 0, 0, 0, 0, v.steer_angle, v.engine_rpm / float(d["engine"]["max"]), absf(v.speed_long) / (float(d["top_kmh"]) / 3.6),
 		0, 0, Time.get_ticks_msec() * 0.001)
 
@@ -613,14 +462,6 @@ static func build_loader(v: GGLoader) -> Dictionary:
 		bk.extrude(sp, 0.04, paint, Transform3D(Basis(Vector3(0, 0, -1), Vector3(0, 1, 0), Vector3(1, 0, 0)), Vector3(sx * bw * 0.5, 0, 0)), paint)
 	bk.rounded_box(Vector3(0, -0.2 * bd, -1.0 * bd), Vector3(bw * 1.01, 0.04, 0.1), 0.01, STEEL)
 	_add(bucket, bk, GGArt.paint())
-	var fill_node := _node(bucket, "Inhalt", Vector3(0, -0.05 * bd, -0.5 * bd))
-	var fl := GGMesh.new()
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 9
-	fl.fblob(Vector3.ZERO, Vector3(bw * 0.47, 0.32 * bd, 0.45 * bd), Color8(180, 145, 85), rng, 0.15, Color(0, 0, 0, 0), true)
-	_add(fill_node, fl, GGArt.lit(0.95, 0.1, true), false)
-	fill_node.visible = false
-	out["fill"] = fill_node
 	out["cyl_lift"] = [cylinder(front, 0.08 * s + 0.02, al * 0.4, al * 0.38, paint), cylinder(front, 0.08 * s + 0.02, al * 0.4, al * 0.38, paint)]
 	out["cyl_tilt"] = cylinder(front, 0.09 * s + 0.02, al * 0.45, al * 0.42, paint)
 	var wheels := []
@@ -644,8 +485,7 @@ static func update_loader(v: GGLoader, _dt: float) -> void:
 		return
 	(a["front"] as Node3D).transform = v.front_xf()
 	(a["arm"] as Node3D).rotation = Vector3(v.arm, 0, 0)
-	var fa := v.tilt - v.arm * 0.15
-	(a["bucket"] as Node3D).rotation = Vector3(fa - v.arm, 0, 0)
+	(a["bucket"] as Node3D).rotation = Vector3(v.tilt - v.arm, 0, 0)
 	var ap: Vector3 = v.arm_pivot
 	var al := v.arm_len
 	var arm_xf := Transform3D(Basis(Vector3.RIGHT, v.arm), ap)
@@ -654,14 +494,8 @@ static func update_loader(v: GGLoader, _dt: float) -> void:
 	for i in 2:
 		var sx := (-0.3 if i == 0 else 0.3) * tw
 		place_cyl(cl[i], Vector3(sx, ap.y * 0.45, ap.z + 0.2), arm_xf * Vector3(sx, -0.1 * al, -0.42 * al))
-	var bk_xf := arm_xf * Transform3D(Basis.IDENTITY, Vector3(0, 0, -al)) * Transform3D(Basis(Vector3.RIGHT, fa - v.arm), Vector3.ZERO)
+	var bk_xf := arm_xf * Transform3D(Basis.IDENTITY, Vector3(0, 0, -al)) * Transform3D(Basis(Vector3.RIGHT, v.tilt - v.arm), Vector3.ZERO)
 	place_cyl(a["cyl_tilt"], Vector3(0, ap.y * 1.18, ap.z - 0.05), bk_xf * Vector3(0, 0.6 * v.bucket_d, 0.05))
-	var f := v.fill()
-	var fn := a["fill"] as Node3D
-	fn.visible = f > 0.03
-	if fn.visible:
-		var sc := clampf(pow(f, 0.6), 0.15, 1.15)
-		fn.scale = Vector3(1.0, sc, maxf(sc, 0.5))
 	var wheels: Array = a["wheels"]
 	for i in wheels.size():
 		var wh := v.wheels[i]

@@ -1,8 +1,7 @@
 class_name GGBin
 extends RefCounted
-## Behälter mit Öffnung nach oben (Aufgabebunker der Waschanlage, Vorratsbunker): fängt fallende Teilchen in
-## seiner Öffnung, solange Platz ist; sonst prallen sie nach außen ab und fallen daneben. Inhalt als Menge mit
-## Gold und Arten (gut gemischt).
+## Behälter mit Öffnung nach oben (Aufgabebunker der Waschanlage, Vorratsbunker): Die Erdphysik fängt fallende Körner
+## in seiner Öffnung, solange Platz ist; sonst fallen sie daneben. Inhalt als Menge mit Gold und Arten (gut gemischt).
 
 var name := ""
 var rect := Rect2()             ## Öffnung (x, z) in Weltkoordinaten
@@ -13,7 +12,6 @@ var vol := 0.0
 var gold := 0.0
 var kv := PackedFloat32Array([0.0, 0.0, 0.0])
 var caught := 0.0               ## Statistik: insgesamt aufgenommen (m³)
-var overflow := false
 
 
 func setup(p_name: String, p_rect: Rect2, p_rim: float, p_floor: float, p_cap: float) -> void:
@@ -22,10 +20,6 @@ func setup(p_name: String, p_rect: Rect2, p_rim: float, p_floor: float, p_cap: f
 	rim_y = p_rim
 	floor_y = p_floor
 	cap = p_cap
-
-
-func world_aabb() -> AABB:
-	return AABB(Vector3(rect.position.x, floor_y - 0.5, rect.position.y), Vector3(rect.size.x, rim_y - floor_y + 1.0, rect.size.y))
 
 
 func fill() -> float:
@@ -37,14 +31,16 @@ func level_y() -> float:
 	return lerpf(floor_y, rim_y - 0.15, fill())
 
 
-func catch_particle(p: Vector3, v: Vector3, volume: float, g: float, kind: int) -> bool:
-	if p.y > rim_y + 0.4 or not rect.has_point(Vector2(p.x, p.z)):
-		return false
-	if vol + volume > cap * 1.08:
-		overflow = true
-		return false
-	add(volume, g, kind)
-	return true
+## Öffnung in der Erdphysik (nr = Nummer des Trichters dort) auf den freien Platz einstellen
+func open(soil: GGSoil, nr: int) -> void:
+	soil.set_bin(nr, true, rect.position.x, rect.position.y, rect.end.x, rect.end.y, rim_y, maxf(0.0, cap * 1.08 - vol))
+
+
+## Was seit dem letzten Mal hineingefallen ist, übernehmen
+func collect(soil: GGSoil, nr: int) -> void:
+	var got: Vector3 = soil.take_bin(nr)
+	if got.x > 0.0:
+		add(got.x, got.y, int(got.z))
 
 
 func add(volume: float, g: float, kind: int) -> void:
@@ -70,7 +66,6 @@ func take(v: float) -> Array:
 		vol = 0.0
 		gold = 0.0
 		kv.fill(0.0)
-	overflow = false
 	return [t, g, kind]
 
 

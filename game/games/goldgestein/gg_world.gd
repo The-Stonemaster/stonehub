@@ -1,17 +1,15 @@
 class_name GGWorld
 extends Node3D
-## Die Spielwelt: Gelände (Daten und Darstellung), Schüttgut im Flug, Fahrzeuge, Waschanlage.
-## Im festen Takt: Teilchen, Rutschen, Anlage; je Bild: Darstellung.
+## Die Spielwelt: Gelände (Physik in GGTerrain/GGSoil, Bild in GGTerrainView), Fahrzeuge, Waschanlage.
+## Im festen Takt (vor den Fahrzeugen): Bleche der Fahrzeuge anmelden, Erde rechnen, Anlage; je Bild: Darstellung.
 
 var map: GGMap
 var terrain: GGTerrain
 var view: GGTerrainView
-var flow: GGFlow
 var plant: GGPlant                 ## optional: wird im Takt mitgerechnet
 var vehicles: Array[GGVehicle] = []
 var with_art := true
-var slump_us := 0
-var flow_us := 0
+var soil_us := 0
 var plant_us := 0
 var cam_pos := Vector3(0, 30, 60)
 var auto_step := true
@@ -22,42 +20,28 @@ func build(p_with_art := true) -> void:
 	with_art = p_with_art
 	map = GGMap.new()
 	terrain = map.generate()
-	flow = GGFlow.new()
-	flow.name = "Schuettgut"
-	add_child(flow)
-	flow.setup(terrain)
 	if with_art:
 		view = GGTerrainView.new()
 		view.name = "Gelaende"
-		view.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		add_child(view)
 		view.build(terrain)
 
 
 func spawn(vid: String, pos: Vector3, yaw: float) -> GGVehicle:
-	var d := GGDefs.vehicle(vid)
 	var v: GGVehicle
-	match str(d["type"]):
+	match str(GGDefs.vehicle(vid)["type"]):
 		"bagger":
-			var e := GGExcavator.new()
-			e.setup(vid, terrain, self, with_art)
-			v = e
+			v = GGExcavator.new()
 		"kipper":
-			var t := GGTruck.new()
-			t.setup(vid, terrain, self, with_art)
-			v = t
-			flow.sinks.append(t)
+			v = GGTruck.new()
 		"lader":
-			var l := GGLoader.new()
-			l.setup(vid, terrain, self, with_art)
-			v = l
+			v = GGLoader.new()
 		_:
-			var z := GGDozer.new()
-			z.setup(vid, terrain, self, with_art)
-			v = z
+			v = GGDozer.new()
 	v.uid = _next_uid
 	_next_uid += 1
 	v.name = "%s_%d" % [vid, v.uid]
+	v.setup(vid, terrain, self, with_art)
 	add_child(v)
 	v.place(pos, yaw)
 	vehicles.append(v)
@@ -66,7 +50,8 @@ func spawn(vid: String, pos: Vector3, yaw: float) -> GGVehicle:
 
 func remove_vehicle(v: GGVehicle) -> void:
 	vehicles.erase(v)
-	flow.sinks.erase(v)
+	v.set_physics_process(false)
+	v.release()
 	v.queue_free()
 
 
@@ -77,20 +62,25 @@ func _physics_process(dt: float) -> void:
 
 func step(dt: float) -> void:
 	var t0 := Time.get_ticks_usec()
-	flow.step(dt)
-	var t1 := Time.get_ticks_usec()
-	terrain.slump_step()
-	var t2 := Time.get_ticks_usec()
-	flow_us = t1 - t0
-	slump_us = t2 - t1
+	var soil := terrain.soil
+	soil.clear_boxes()
+	for v in vehicles:
+		v.put_boxes(soil)
 	if plant != null:
+		plant.open_bins()
+	soil.tick(dt)
+	var t1 := Time.get_ticks_usec()
+	soil_us = t1 - t0
+	if plant != null:
+		plant.collect()
 		plant.step(dt)
-	plant_us = Time.get_ticks_usec() - t2
+	plant_us = Time.get_ticks_usec() - t1
 
 
 func reset_terrain() -> void:
 	terrain.reset()
-	flow.count = 0
+	if view != null:
+		view.refresh_all(cam_pos)
 
 
 ## Erster freier Stellplatz auf dem Hof (x, z); sind alle belegt, der Platz am Rand.
@@ -121,4 +111,3 @@ func _parking_free(p: Vector2) -> bool:
 func _process(_dt: float) -> void:
 	if view != null:
 		view.update_view(cam_pos)
-	flow.update_visual()

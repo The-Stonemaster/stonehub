@@ -3580,33 +3580,6 @@ def ggpluck(freq, dur, vol, damp=0.996, bright=0.6):
     return out
 
 
-def gg_diesel(firing_hz, firings, rough):
-    """Vierzylinder-Baumaschinendiesel als nahtlose Schleife: dumpfe Verbrennungsstöße, Nageln, Ansaugen."""
-    per = int(round(RATE / firing_hz))
-    total = per * firings
-    amps = [1.0, 0.92, 1.05, 0.95]
-    events = []
-    for k in range(firings):
-        cyl = k % 4
-        n = int(per * 2.4)
-        burst = []
-        ph = 0.0
-        last = 0.0
-        for i in range(n):
-            t = i / RATE
-            env = math.exp(-t / 0.0075)
-            ph += 160.0 * (1.0 - 0.3 * min(1.0, t * 50)) / RATE
-            last += (ggrng.uniform(-1, 1) - last) * 0.2
-            knock = math.exp(-t / 0.0012) * ggrng.uniform(-1, 1) * rough
-            burst.append((math.sin(2 * math.pi * ph) * 0.85 + last * 0.5 + knock) * env * amps[cyl])
-        events.append((burst, k * per + ggrng.randint(-3, 3)))
-    loop = circular(total, events)
-    for i in range(total):
-        t = i / RATE
-        loop[i] += 0.18 * math.sin(2 * math.pi * firing_hz * 0.5 * t) + 0.1 * math.sin(2 * math.pi * firing_hz * t)
-    return periodic_lowpass(loop, 0.18)
-
-
 def gg_sounds():
     # Menü: Konsolen-Klicks mit leichtem Metallklang (wie ein Werkzeugkasten)
     save("gg_menu_move", mix(tone(0.05, 1760, 1500, kind="sine", vol=0.22, decay=0.012),
@@ -3616,52 +3589,6 @@ def gg_sounds():
                            concat(silence(0.05), tone(0.2, 2960, kind="sine", vol=0.05, decay=0.05))))
     save("gg_menu_back", mix(tone(0.09, 880, 620, kind="sine", vol=0.24, decay=0.03),
                              ggnz(0.04, vol=0.1, decay=0.006, lp=0.5)))
-    # Diesel (Schleife): Leerlauf ca. 900/min, Tonhöhe folgt der Drehzahl im Spiel
-    save("gg_diesel", gg_diesel(30.0, 30, 0.18), peak=0.8)
-    # Hydraulik (Schleife): Pumpenpfeifen mit Strömungsrauschen
-    total = int(1.0 * RATE)
-    hiss = ggloop_noise(total, 0.35)
-    loop = []
-    for i in range(total):
-        t = i / RATE
-        w = (math.sin(2 * math.pi * 330 * t) * 0.5 + math.sin(2 * math.pi * 660 * t) * 0.22
-             + math.sin(2 * math.pi * 1320 * t) * 0.08) * (0.8 + 0.2 * math.sin(2 * math.pi * 9 * t))
-        loop.append(w * 0.6 + hiss[i] * 0.35)
-    save("gg_hydraulik", loop, peak=0.7)
-    # Kette (Schleife): Kettenglieder klacken über die Rollen, dumpfes Rumpeln
-    total = int(1.2 * RATE)
-    events = []
-    for k in range(16):
-        clank = mix(tone(0.05, ggrng.uniform(1700, 2300), kind="triangle", vol=0.18, decay=0.008),
-                    ggnz(0.04, vol=0.3, decay=0.006, lp=0.6))
-        events.append((clank, k * total / 16 + ggrng.uniform(-200, 200)))
-    loop = circular(total, events)
-    rumble = ggloop_noise(total, 0.04)
-    save("gg_kette", [a + b * 0.9 for a, b in zip(loop, rumble)], peak=0.7)
-    # Schaben (Schleife): Kies an Stahl
-    total = int(1.0 * RATE)
-    events = []
-    for k in range(40):
-        events.append((ggnz(ggrng.uniform(0.02, 0.06), vol=ggrng.uniform(0.15, 0.35), decay=0.01,
-                            lp=ggrng.uniform(0.3, 0.9), hp=0.1), ggrng.uniform(0, total)))
-    loop = circular(total, events)
-    bed = ggloop_noise(total, 0.12)
-    save("gg_schaben", [a + b * 0.4 for a, b in zip(loop, bed)], peak=0.7)
-    # Schüttgut fällt: prasselnde Steine, dumpfes Aufschlagen
-    pour = []
-    events = []
-    for k in range(60):
-        at = ggrng.uniform(0, 0.8) ** 1.4 * RATE
-        events.append((ggnz(ggrng.uniform(0.02, 0.07), vol=ggrng.uniform(0.15, 0.4), decay=0.012, lp=ggrng.uniform(0.2, 0.7)), at))
-    n = int(1.1 * RATE)
-    pour = [0.0] * n
-    for smp, at in events:
-        s0 = int(at)
-        for i, v in enumerate(smp):
-            if s0 + i < n:
-                pour[s0 + i] += v
-    thud = mix(tone(0.3, 80, 45, kind="sine", vol=0.5, decay=0.08), ggnz(0.25, vol=0.3, decay=0.06, lp=0.08))
-    save("gg_schuett", mix(pour, thud), peak=0.8)
     # Waschanlage (Schleife): Rüttelsieb, rauschendes Wasser, Motorbrummen
     total = int(2.0 * RATE)
     water = ggloop_noise(total, 0.5)
@@ -3691,8 +3618,7 @@ def gg_sounds():
     for k in range(4):
         alarm.extend(tone(0.16, 880 if k % 2 == 0 else 660, kind="square", duty=0.3, vol=0.18, attack=0.005, decay=None))
     save("gg_alarm", lowpass(alarm, 0.4), peak=0.6)
-    # Stoß, Fels
-    save("gg_stoss", mix(tone(0.3, 110, 50, kind="sine", vol=0.6, decay=0.07), ggnz(0.2, vol=0.5, decay=0.04, lp=0.15)))
+    # Fels
     save("gg_fels", mix(tone(0.25, 1240, 1180, kind="triangle", vol=0.25, decay=0.05), tone(0.3, 2650, kind="sine", vol=0.1, decay=0.04),
                         ggnz(0.08, vol=0.4, decay=0.01, lp=0.7)))
     # Gold in den Tresor: funkelndes Arpeggio

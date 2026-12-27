@@ -366,7 +366,7 @@ func _place_trees(noise: FastNoiseLite) -> void:
 			continue
 		# Abstand zur Kante: nicht direkt am Abbruch
 		var low := minf(minf(t.height_at(x + 4, z), t.height_at(x - 4, z)), minf(t.height_at(x, z + 4), t.height_at(x, z - 4)))
-		if t.h[k] - low > 1.2:
+		if t.nat0[k] - low > 1.2:
 			continue
 		var dens := noise.get_noise_2d(x * 1.7 + 40.0, z * 1.7) * 0.5 + 0.5
 		if rng.randf() > 0.35 + dens * 0.65:
@@ -379,7 +379,7 @@ func _place_trees(noise: FastNoiseLite) -> void:
 		if not ok:
 			continue
 		var kind_t := 0 if rng.randf() < 0.62 else (1 if rng.randf() < 0.6 else 2)
-		trees.append(Vector4(x, t.h[k], z, kind_t + rng.randf_range(0.0, 0.9)))
+		trees.append(Vector4(x, t.nat0[k], z, kind_t + rng.randf_range(0.0, 0.9)))
 	# Felsbrocken am Fuß der Wände und auf den Bermen
 	tries = 0
 	while rocks.size() < 60 and tries < 6000:
@@ -389,10 +389,10 @@ func _place_trees(noise: FastNoiseLite) -> void:
 		var k := t.index_at(x, z)
 		if k < 0 or t.skind[k] != GGTerrain.VK.BANK:
 			continue
-		var steep := maxf(maxf(t.height_at(x + 3, z), t.height_at(x - 3, z)), maxf(t.height_at(x, z + 3), t.height_at(x, z - 3))) - t.h[k]
+		var steep := maxf(maxf(t.height_at(x + 3, z), t.height_at(x - 3, z)), maxf(t.height_at(x, z + 3), t.height_at(x, z - 3))) - t.nat0[k]
 		if steep < 2.0:
 			continue
-		rocks.append(Vector4(x, t.h[k], z, rng.randf_range(0.5, 1.4)))
+		rocks.append(Vector4(x, t.nat0[k], z, rng.randf_range(0.5, 1.4)))
 
 
 # --- Hilfen ---------------------------------------------------------------------------------------------------

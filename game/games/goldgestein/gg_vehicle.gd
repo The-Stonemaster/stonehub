@@ -1,7 +1,7 @@
 class_name GGVehicle
 extends RigidBody3D
 ## Fahrzeug von Goldgestein: Fahrgestell als Starrkörper (Jolt), der Bodenkontakt wird selbst gegen das
-## verformbare Höhenfeld gerechnet (das Gelände ist kein Jolt-Körper – Graben ändert es ständig). Jolt übernimmt
+## verformbare Gelände gerechnet (es ist kein Jolt-Körper – Graben ändert es ständig). Jolt übernimmt
 ## nur Stöße zwischen Fahrzeugen und mit Bauwerken.
 ##
 ## Bodenkontakt:
@@ -49,6 +49,9 @@ var in_rev_l := false
 var in_rev_r := false
 var in_fine := false
 var in_horn := false
+var in_track_l := 0.0                ## Bagger: Kettenhebel einzeln
+var in_track_r := 0.0
+var in_fast := true                  ## Bagger: Fahrstufe Hase / Schildkröte
 
 # Zustand (Anzeige, Ton)
 var speed := 0.0
@@ -106,6 +109,9 @@ var _ext_f := PackedVector3Array()
 var _ext_p := PackedVector3Array()
 var _sleep_t := 0.0
 var _hit_prev := Vector3.ZERO
+var _boxes: Array = []              ## Quader [Mitte, Größe] für die Erdphysik
+var _press_i := 0
+var _tread_way := PackedFloat64Array([0.0, 0.0])
 
 
 class Wheel extends RefCounted:
@@ -239,6 +245,49 @@ class ToolPt extends RefCounted:
 	var force := Vector3.ZERO        ## Ergebnis: Kraft des Bodens auf das Werkzeug (N)
 
 
+## Aufbau je Fahrzeugart (überschrieben). uid muss vorher gesetzt sein – die Erdphysik erkennt daran eigene Bleche.
+func setup(_vid: String, _t: GGTerrain, _w: Node, _with_art := true) -> void:
+	pass
+
+
+## Bleche, an denen Löffel, Schaufeln und fallende Körner anstoßen (vor jedem Takt der Erdphysik).
+func put_boxes(soil: GGSoil) -> void:
+	var xf := global_transform
+	for b in _boxes:
+		soil.add_box(uid, xf * Transform3D(Basis.IDENTITY, b[0]), b[1] * 0.5)
+
+
+## Platz in der Erdphysik freigeben (Fahrzeug verschwindet).
+func release() -> void:
+	pass
+
+
+## Räder und Ketten verdichten die Erde und hinterlassen Spuren – je Takt ein Auflagepunkt, das genügt.
+func _press_ground() -> void:
+	var n := wheels.size() + pads.size()
+	if speed < 0.05 or n == 0:
+		return
+	_press_i = (_press_i + 1) % n
+	var f := -global_transform.basis.z
+	if _press_i < wheels.size():
+		var wh := wheels[_press_i]
+		if wh.contact:
+			var side := wh.l * (randf() - 0.5) * wh.width
+			terrain.soil.press(wh.point + side, 0.8, minf(speed * 0.02 * n, 0.3))
+		return
+	var pd := pads[_press_i - wheels.size()]
+	var tw := float(def["track_w"])
+	if pd.contact:
+		terrain.soil.press(pd.point + pd.l * (randf() - 0.5) * tw, 0.8, minf(speed * 0.02 * n, 0.3))
+	var half := pads.size() / 2
+	for t in 2:
+		_tread_way[t] += absf(belt[t]) / 90.0
+		var last := pads[t * half + (half - 1 if belt[t] > 0.0 else 0)]
+		if _tread_way[t] > 0.19 and last.contact:
+			_tread_way[t] = 0.0
+			terrain.soil.tread(last.point, f, tw)
+
+
 func add_tool() -> ToolPt:
 	var t := ToolPt.new()
 	tools.append(t)
@@ -281,6 +330,7 @@ func setup_body(vid: String, t: GGTerrain, w: Node) -> void:
 
 ## Kollisionskörper aus Quadern [Mitte, Größe] und Rumpfpunkte an ihren Ecken.
 func add_boxes(boxes: Array, hull_boxes: Array = []) -> void:
+	_boxes = boxes
 	for bx: Array in boxes:
 		var cs := CollisionShape3D.new()
 		var sh := BoxShape3D.new()
@@ -476,6 +526,8 @@ func _physics_process(dt: float) -> void:
 			sleeping = false
 	var t0 := Time.get_ticks_usec()
 	vehicle_step(dt)
+	if not sleeping:
+		_press_ground()
 	tool_us = Time.get_ticks_usec() - t0
 	# Schlafen, wenn nichts passiert (spart Rechenzeit für abgestellte Fahrzeuge)
 	if not controlled and not sleeping:
@@ -1096,3 +1148,11 @@ func gear_text() -> String:
 	if absf(speed_long) < 0.2 and throttle_eff < 0.05:
 		return "N"
 	return str(gear)
+
+
+## Totzone und Kennlinie der Steuerhebel
+static func _dz(v: float) -> float:
+	var a := absf(v)
+	if a < 0.12:
+		return 0.0
+	return signf(v) * pow(minf((a - 0.12) / 0.85, 1.0), 1.5)

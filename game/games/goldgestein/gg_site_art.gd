@@ -33,6 +33,7 @@ var _feed_off := 0.0
 var _t := 0.0
 var _claim_root: Node3D
 var _claims_key := ""
+var outer: Callable                          ## Höhe des Landes ringsum (x, z)
 
 
 func build(p_plant: GGPlant, t: GGTerrain, map: GGMap) -> void:
@@ -50,34 +51,47 @@ func build(p_plant: GGPlant, t: GGTerrain, map: GGMap) -> void:
 func _build_env() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.name = "Sonne"
-	sun.rotation_degrees = Vector3(-50, -32, 0)
-	sun.light_color = Color(1.0, 0.96, 0.88)
-	sun.light_energy = 1.15
+	sun.rotation_degrees = Vector3(-46, 38, 0)
+	sun.light_color = Color(1.0, 0.95, 0.86)
+	sun.light_energy = 1.7
 	sun.shadow_enabled = true
 	sun.shadow_bias = 0.04
+	sun.shadow_normal_bias = 2.2
+	sun.shadow_blur = 1.2
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sun.directional_shadow_max_distance = 90.0
+	sun.directional_shadow_split_1 = 0.22
+	sun.directional_shadow_max_distance = 75.0
+	sun.directional_shadow_fade_start = 0.85
 	add_child(sun)
-	var we := WorldEnvironment.new()
-	var e := Environment.new()
+	var sm := GGTerrainView.shader_mat("sky")
+	sm.set_shader_parameter("noise_tex", GGTerrainView.tex("noise"))
+	sm.set_shader_parameter("top", Color(0.14, 0.32, 0.64))
+	sm.set_shader_parameter("horizon", Color(0.62, 0.74, 0.86))
+	sm.set_shader_parameter("sun_col", sun.light_color)
+	sm.set_shader_parameter("cover", 0.50)
 	var sky := Sky.new()
-	var sm := ProceduralSkyMaterial.new()
-	sm.sky_top_color = Color(0.24, 0.46, 0.78)
-	sm.sky_horizon_color = Color(0.68, 0.78, 0.86)
-	sm.ground_horizon_color = Color(0.6, 0.58, 0.52)
-	sm.ground_bottom_color = Color(0.3, 0.27, 0.22)
-	sm.sun_angle_max = 18.0
 	sky.sky_material = sm
+	sky.radiance_size = Sky.RADIANCE_SIZE_128
+	sky.process_mode = Sky.PROCESS_MODE_QUALITY
+	var e := Environment.new()
 	e.background_mode = Environment.BG_SKY
 	e.sky = sky
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	e.ambient_light_energy = 0.75
-	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	e.tonemap_exposure = 1.05
+	e.ambient_light_color = Color(0.62, 0.60, 0.56)
+	e.ambient_light_sky_contribution = 0.55
+	e.ambient_light_energy = 1.35
+	e.tonemap_mode = Environment.TONE_MAPPER_ACES
+	e.tonemap_white = 6.0
 	e.fog_enabled = true
-	e.fog_light_color = Color(0.7, 0.76, 0.8)
-	e.fog_density = 0.0016
-	e.fog_sky_affect = 0.2
+	e.fog_light_color = Color(0.62, 0.74, 0.86)
+	e.fog_light_energy = 0.9
+	e.fog_density = 0.0011
+	e.fog_aerial_perspective = 0.6
+	e.fog_sky_affect = 0.0
+	e.adjustment_enabled = true
+	e.adjustment_saturation = 1.06
+	e.adjustment_contrast = 1.03
+	var we := WorldEnvironment.new()
 	we.environment = e
 	add_child(we)
 
@@ -519,58 +533,141 @@ func update_claims(owned: Dictionary) -> void:
 # --- Natur --------------------------------------------------------------------------------------------------------
 
 func _build_nature(map: GGMap) -> void:
-	var meshes := [_spruce(), _birch(), _bush()]
-	for kind in 3:
-		var xfs: Array[Transform3D] = []
-		for t: Vector4 in map.trees:
-			if int(t.w) != kind:
-				continue
-			var h := fmod(absf(t.x * 12.9898 + t.z * 78.233), 1.0)
-			var s := 0.75 + h * 0.6
-			xfs.append(Transform3D(Basis(Vector3.UP, h * TAU).scaled(Vector3(s, s * (0.9 + h * 0.3), s)), Vector3(t.x, t.y - 0.1, t.z)))
-		_multi(meshes[kind], xfs, GGArt.lit(0.9, 0.12, true), 150.0)
+	# Bäume: 0 Fichte, 1 Laubbaum. Nah mit vielen Blattkarten, fern mit wenigen; gruppiert in Blöcken zu 48 m.
+	var near := [_tree(true, 230, 1.35, 2), _tree(false, 210, 1.5, 1)]
+	var far := [_tree(true, 30, 2.7, 4), _tree(false, 34, 3.1, 3)]
+	var sets := {}
+	var bushes: Array[Transform3D] = []
+	for t: Vector4 in map.trees:
+		var h := fmod(absf(t.x * 12.9898 + t.z * 78.233), 1.0)
+		var s := 0.75 + h * 0.6
+		var xf := Transform3D(Basis(Vector3.UP, h * TAU).scaled(Vector3(s, s * (0.9 + h * 0.3), s)), Vector3(t.x, t.y - 0.1, t.z))
+		if int(t.w) == 2:
+			bushes.append(xf)
+		else:
+			_sort_in(sets, int(t.w), xf)
+	# Wald auf dem Land ringsum (nur als ferne Bäume)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var fn := FastNoiseLite.new()
+	fn.frequency = 0.012
+	fn.seed = 5
+	var ring := {}
+	for i in 5200:
+		var a := rng.randf() * TAU
+		var d := 134.0 + 390.0 * pow(rng.randf(), 1.5)
+		var p := Vector2(cos(a), sin(a)) * d
+		if maxf(absf(p.x), absf(p.y)) < 134.0 or fn.get_noise_2d(p.x, p.y) < 0.10 - 0.12 * smoothstep(150.0, 260.0, d):
+			continue
+		var s := rng.randf_range(0.75, 1.5)
+		var pos := Vector3(p.x, outer.call(p.x, p.y) - 0.3, p.y)
+		var kind := 0 if fn.get_noise_2d(p.y + 300.0, p.x) > 0.0 else 1
+		var key := Vector2i(kind, int(a / TAU * 12.0))
+		if not ring.has(key):
+			ring[key] = [] as Array[Transform3D]
+		ring[key].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * rng.randf_range(0.9, 1.2), s)), pos))
+	for key: Vector3i in sets:
+		_multi(near[key.x], sets[key], null, 0.0, 80.0)
+		_multi(far[key.x], sets[key], null, 80.0, 0.0)
+	for key: Vector2i in ring:
+		_multi(far[key.x], ring[key], null, 0.0, 0.0)
+	_multi(_bush(), bushes, GGArt.lit(0.9, 0.12, true), 0.0, 150.0)
 	var rx: Array[Transform3D] = []
 	for r: Vector4 in map.rocks:
 		var h2 := fmod(absf(r.x * 3.3 + r.z * 7.7), 1.0)
 		rx.append(Transform3D(Basis(Vector3.UP, h2 * TAU).scaled(Vector3(r.w, r.w * (0.6 + h2 * 0.4), r.w * (0.8 + h2 * 0.4))), Vector3(r.x, r.y - r.w * 0.2, r.z)))
-	_multi(_rock(), rx, GGArt.lit(0.92, 0.15, true), 180.0)
+	_multi(_rock(), rx, GGArt.lit(0.92, 0.15, true), 0.0, 180.0)
 
 
-func _multi(mesh: ArrayMesh, xfs: Array[Transform3D], mat: Material, vis: float) -> void:
+static func _sort_in(sets: Dictionary, kind: int, xf: Transform3D) -> void:
+	var key := Vector3i(kind, floori(xf.origin.x / 48.0), floori(xf.origin.z / 48.0))
+	if not sets.has(key):
+		sets[key] = [] as Array[Transform3D]
+	sets[key].append(xf)
+
+
+## Viele gleiche Netze; sichtbar von from bis to Metern (0 = immer). Der Knoten sitzt in der Mitte der Gruppe.
+func _multi(mesh: ArrayMesh, xfs: Array[Transform3D], mat: Material, from: float, to: float) -> void:
 	if xfs.is_empty():
 		return
+	var c := Vector3.ZERO
+	for xf in xfs:
+		c += xf.origin / xfs.size()
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = mesh
 	mm.instance_count = xfs.size()
 	for i in xfs.size():
-		mm.set_instance_transform(i, xfs[i])
+		mm.set_instance_transform(i, xfs[i].translated(-c))
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
 	mi.material_override = mat
-	mi.visibility_range_end = vis
+	mi.visibility_range_begin = from
+	mi.visibility_range_end = to
+	mi.position = c
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 
 
-static func _spruce() -> ArrayMesh:
-	var m := GGMesh.new()
-	m.fcyl(Vector3(0, 0.6, 0), Vector3.UP, 0.16, 1.2, 6, Color8(90, 62, 40))
-	var cols := [Color8(40, 82, 48), Color8(46, 92, 54), Color8(54, 102, 60)]
-	for i in 3:
-		m.fcone(Vector3(0, 1.0 + i * 1.5, 0), Vector3.UP, 1.9 - i * 0.5, 0.05, 2.6 - i * 0.4, 7, cols[i])
-	return m.commit()
-
-
-static func _birch() -> ArrayMesh:
-	var m := GGMesh.new()
-	m.fcyl(Vector3(0, 1.6, 0), Vector3.UP, 0.12, 3.2, 6, Color8(226, 224, 214))
-	for i in 4:
-		m.fbox(Vector3(0, 0.5 + i * 0.7, 0.12), Vector3(0.12, 0.05, 0.02), Color8(40, 40, 40))
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 11
-	m.fblob(Vector3(0, 3.8, 0), Vector3(1.4, 1.6, 1.4), Color8(110, 156, 70), rng, 0.25, Color(0, 0, 0, 0), true)
-	m.fblob(Vector3(0.5, 3.2, 0.3), Vector3(0.9, 0.9, 0.9), Color8(124, 168, 78), rng, 0.25, Color(0, 0, 0, 0), true)
-	return m.commit()
+## Baum aus Stamm und Blattkarten (cards Stück der Größe size)
+static func _tree(conifer: bool, cards: int, size: float, seed_: int) -> ArrayMesh:
+	var r := RandomNumberGenerator.new()
+	r.seed = seed_
+	var height := 9.0 if conifer else 7.5
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var sides := 7 if cards > 100 else 4
+	var top := Vector3.UP * height * (0.9 if conifer else 0.62)
+	for i in sides:
+		var a := TAU * i / sides
+		var b := TAU * (i + 1) / sides
+		var d0 := Vector3(cos(a), 0, sin(a))
+		var d1 := Vector3(cos(b), 0, sin(b))
+		for q: Array in [[d0 * 0.20, d0], [top + d0 * 0.05, d0], [d1 * 0.20, d1], [d1 * 0.20, d1], [top + d0 * 0.05, d0], [top + d1 * 0.05, d1]]:
+			st.set_normal(q[1])
+			st.add_vertex(q[0])
+	var bark := StandardMaterial3D.new()
+	bark.albedo_color = Color(0.20, 0.15, 0.11)
+	bark.roughness = 1.0
+	st.set_material(bark)
+	var m := st.commit()
+	st = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var blobs: Array = []
+	if not conifer:
+		for i in 7:
+			blobs.append([Vector3(r.randf_range(-1.5, 1.5), r.randf_range(3.6, 6.6), r.randf_range(-1.5, 1.5)), r.randf_range(1.3, 2.0)])
+	for c in cards:
+		var p: Vector3
+		var n: Vector3
+		var s := size * r.randf_range(0.75, 1.25)
+		var shade: float
+		if conifer:
+			var y := pow(r.randf(), 1.25)
+			var a := r.randf() * TAU
+			var rad := (1.0 - y) * 2.1 * r.randf_range(0.45, 1.0) + 0.1
+			p = Vector3(cos(a) * rad, 1.1 + y * (height - 1.0), sin(a) * rad)
+			n = Vector3(cos(a), 0.55, sin(a)).normalized()
+			shade = 0.5 + 0.5 * rad / ((1.0 - y) * 2.1 + 0.1)
+			s *= 1.0 - y * 0.45
+		else:
+			var bl: Array = blobs[r.randi() % blobs.size()]
+			var d := Vector3(r.randfn(), r.randfn(), r.randfn()).normalized()
+			p = bl[0] + d * bl[1] * r.randf_range(0.65, 1.0)
+			n = (d + (p - Vector3(0, 4.6, 0)).normalized()).normalized()
+			shade = 0.45 + 0.55 * clampf((p.y - 2.4) / 4.8, 0.0, 1.0)
+		var f := (n + Vector3(r.randfn(), r.randfn(), r.randfn()) * 0.45).normalized()
+		var u := f.cross(Vector3.UP if absf(f.y) < 0.9 else Vector3.RIGHT).normalized().rotated(f, r.randf_range(-0.5, 0.5) if conifer else r.randf() * TAU)
+		var w := f.cross(u)
+		for q: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]:
+			st.set_uv(q)
+			st.set_normal(n)
+			st.set_color(Color(shade, shade, shade))
+			st.add_vertex(p + (u * (q.x - 0.5) + w * (q.y - 0.5)) * s)
+	var lm := GGTerrainView.shader_mat("leaf")
+	lm.set_shader_parameter("tex", GGTerrainView.tex("needle" if conifer else "leaf"))
+	st.set_material(lm)
+	return st.commit(m)
 
 
 static func _bush() -> ArrayMesh:

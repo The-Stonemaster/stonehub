@@ -20,7 +20,7 @@ signal state_changed
 const CLEAN_TIME := 40.0          ## Rinne von Hand leeren: Anlage steht so lange (s)
 const AUTO_CLEAN_TIME := 8.0
 const FINES := 0.1                ## Anteil Feinstoff, der mit dem Wasser in den Klärteich geht
-const TAILS_CHUNK := 0.12         ## Waschberge in Portionen auf die Halde (m³)
+const TAILS_CHUNK := 0.012        ## Waschberge fallen in Klumpen vom Band (m³)
 const BUNKER_RATE := 30.0         ## Zuteilband Vorratsbunker (m³/h), Großbunker doppelt
 const BUNKER_CAP := 40.0
 const BIG_BUNKER_CAP := 150.0
@@ -43,6 +43,8 @@ var bunker_feed_now := 0.0
 var stacker_angle := 0.0          ## Schwenkband: Winkel (rad) um den Drehpunkt
 var _stacker_dir := 1.0
 var _tails_vol := 0.0
+var _nr_hopper := 0                ## Nummern der Trichter in der Erdphysik
+var _nr_bunker := 0
 var _tails_gold := 0.0
 # Statistik
 var washed_total := 0.0           ## gewaschen (m³)
@@ -53,6 +55,8 @@ var tails_total := 0.0
 
 func setup(t: GGTerrain) -> void:
 	terrain = t
+	_nr_hopper = t.soil.add_bin()
+	_nr_bunker = t.soil.add_bin()
 	_apply_level()
 
 
@@ -125,12 +129,18 @@ func add_upgrade(id: String) -> void:
 	_apply_level()
 
 
-## Behälter, die fallendes Schüttgut fangen (für GGFlow.sinks).
-func sinks() -> Array:
-	var s: Array = [hopper]
+## Vor dem Takt der Erdphysik: Trichter auf den freien Platz einstellen
+func open_bins() -> void:
+	hopper.open(terrain.soil, _nr_hopper)
 	if bunker != null:
-		s.append(bunker)
-	return s
+		bunker.open(terrain.soil, _nr_bunker)
+
+
+## Nach dem Takt der Erdphysik: Hineingefallenes übernehmen
+func collect() -> void:
+	hopper.collect(terrain.soil, _nr_hopper)
+	if bunker != null:
+		bunker.collect(terrain.soil, _nr_bunker)
 
 
 ## Abwurfpunkt der Waschberge (Welt)
@@ -227,8 +237,8 @@ func step(dt: float) -> void:
 	_tails_vol += v * (1.0 - FINES)
 	_tails_gold += g - rec
 	if _tails_vol >= TAILS_CHUNK:
-		var spread := Vector2(randf() - 0.5, randf() - 0.5) * 0.8
-		terrain.deposit_at(dp.x + spread.x, dp.z + spread.y, _tails_vol, _tails_gold, GGDefs.Kind.WASCH)
+		var spread := Vector3(randf() - 0.5, 0, randf() - 0.5)
+		terrain.soil.spawn(dp + spread * 0.35, Vector3(1.2, -0.4, 0) + spread * 0.6, _tails_vol, _tails_gold, GGDefs.Kind.WASCH, 0.24)
 		tails_total += _tails_vol
 		_tails_vol = 0.0
 		_tails_gold = 0.0

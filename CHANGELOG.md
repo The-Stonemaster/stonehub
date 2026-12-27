@@ -3,6 +3,19 @@
 Ausführliches Protokoll mit Ursachen und Entscheidungen: Claude-Projekt „Vibedeck“,
 `dokumentation/entwicklungsprotokoll.md`.
 
+## v0.30.0 – 27.12.2026
+
+- **Goldgestein neu gebaut, auf Basis des Bagger Simulators:** Erde, Bagger, Kabine, Himmel, Wald und Motorklang kommen
+  von dort. Gold, Waschanlage, Schürffelder, Händler und alle 12 Maschinen bleiben
+- **Erde:** Zellen von 12,5 statt 50 cm. Boden bricht vor der Schneide auf, rieselt nach, bleibt als Körner im Löffel
+  und in der Mulde liegen; Reifen und Ketten hinterlassen Spuren. Radlader und Raupen arbeiten mit derselben Erde
+- **Bagger:** neues Modell in drei Größen mit laufenden Ketten, Zylindern und Schläuchen, Kabine mit Bildschirm
+- **Steuerung Bagger:** L2/R2 linke und rechte Kette vor, L1/R1 zurück, Steuerkreuz fährt und dreht, L3 Fahrstufe,
+  X Arbeitslicht. R3 schaltet bei allen Maschinen das Umsehen mit dem rechten Stick ein und aus
+- **Auflösung passt sich an**, wenn die Grafik für 90 Bilder/s zu lange braucht
+- **Spielstände beginnen neu.** Ein alter Stand bleibt als Kopie (`.v1`) liegen, wenn auf dem Platz neu begonnen wird
+- Technik: Erdphysik als eigene Bibliothek (`native/goldgestein/`), sie liegt im Spielpaket neben dem Programm
+
 ## v0.29.2 – 27.12.2026
 
 - **Goldgestein:** Vor den Trichtern der Waschanlage liegt jetzt eine durchgehende Anschlagkante mit Warnstreifen.

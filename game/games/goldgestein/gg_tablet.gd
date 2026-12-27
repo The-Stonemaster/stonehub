@@ -338,7 +338,7 @@ func _render_map() -> void:
 		for i in n:
 			var x := MAP_MIN.x + (i + 0.5) * px
 			var k := t.index_at(x, z)
-			var h := t.h[k]
+			var h := t.height_at(x, z)
 			var hx := t.height_at(x + px, z) - h
 			var hz := t.height_at(x, z + px) - h
 			var shade := clampf(0.8 - hx * 0.9 + hz * 0.6, 0.35, 1.15)
@@ -347,7 +347,7 @@ func _render_map() -> void:
 				col = Color(0.42, 0.55, 0.3)
 			elif h > 2.5:
 				col = Color(0.56, 0.52, 0.46)
-			var vk := t.vk[k]
+			var vk := t.surface_kind_at(x, z)
 			if vk == GGTerrain.VK.KIES or vk == GGTerrain.VK.KIES_LOSE:
 				col = Color(0.8, 0.64, 0.36)
 			elif vk == GGTerrain.VK.ABRAUM or vk == GGTerrain.VK.ABRAUM_LOSE:
