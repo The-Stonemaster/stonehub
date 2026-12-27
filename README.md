@@ -123,7 +123,21 @@ Ein veröffentlichtes Release nie nachträglich ändern – immer eine neue Vers
 2. Desktop-Modus → Konsole: `bash ~/Downloads/stonehub-installer-<STARTER_VERSION>.sh`
 3. In Steam: „Ein Nicht-Steam-Spiel hinzufügen“ → `~/Stonehub/stonehub-starter`
 
+## Update-Schlüssel (privates Repository)
+
+Solange das Repository privat ist, brauchen Updates einen Lese-Schlüssel von GitHub. Eingeben und erneuern im
+Desktop-Modus: Startmenü → „Stonehub Update-Schlüssel“ (oder `~/Stonehub/starter-ui.x86_64 -- --mode=key`).
+
+1. „GitHub öffnen“. Name, Laufzeit (ein Jahr) und Leserecht sind ausgefüllt
+2. Bei „Only select repositories“ `stonehub` wählen. Mit `Pixelboard` dazu gilt derselbe Schlüssel auch dort
+3. „Generate token“, kopieren, zurück zum Starter, „Speichern“
+
+Der Schlüssel liegt nur auf dem Gerät (`~/Stonehub/schluessel`, nur für den eigenen Benutzer lesbar) und geht nur an
+`api.github.com`. 14 Tage vor dem Ablauf erinnert der Starter. Ist er abgelaufen, startet die installierte Version weiter,
+nur Updates fehlen.
+
 ## Deinstallation
 
-`~/Stonehub` löschen (Starter, Versionen, Logs), Spielstände liegen in `~/.local/share/stonehub`.
+`~/Stonehub` löschen (Starter, Versionen, Logs, Schlüssel) und `~/.local/share/applications/stonehub-schluessel.desktop`,
+Spielstände liegen in `~/.local/share/stonehub`.
 Den Eintrag in Steam entfernen.

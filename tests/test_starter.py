@@ -35,6 +35,12 @@ HOME = WORK / "home"
 SH = HOME / "Stonehub"
 CANARY = WORK / "canary"
 RESULTS = []
+GOOD_KEY = "github_pat_" + "a" * 40
+OTHER_KEY = "github_pat_" + "b" * 40  # gültig, aber ohne Zugriff auf das Repository
+OLD_KEY = "github_pat_" + "c" * 40    # abgelaufen
+KEY_EXPIRES = ["2099-01-31 12:00:00 UTC"]
+STORE_BASE = [""]
+STORE_AUTH = []
 
 
 # --- Test-Server (ersetzen GitHub) --------------------------------------------
@@ -47,6 +53,28 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         pass
 
     def do_GET(self):
+        if self.path.startswith("/api/"):  # privates Repository: nur mit gültigem Schlüssel, Dateien per Weiterleitung
+            auth = self.headers.get("Authorization", "")
+            if auth != f"Bearer {GOOD_KEY}":
+                self.send_error({"": 404, f"Bearer {OTHER_KEY}": 404}.get(auth, 401))
+                return
+            self.send_response(302 if self.path.startswith("/api/assets/") else 200)
+            self.send_header("GitHub-Authentication-Token-Expiration", KEY_EXPIRES[0])
+            if self.path.startswith("/api/assets/"):
+                self.send_header("Location", f"{STORE_BASE[0]}/store/{self.path[12:]}")
+                self.end_headers()
+                return
+            data = (SERVE / self.path[5:]).read_bytes()
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
+        if self.headers.get("Authorization") == f"Bearer {OLD_KEY}":  # GitHub lehnt auch bei öffentlichen Repos ab
+            self.send_error(401)
+            return
+        if self.path.startswith("/store/"):  # Download-Server: der Schlüssel darf hier nie ankommen
+            STORE_AUTH.append(self.headers.get("Authorization"))
+            self.path = self.path[6:]
         if self.path.startswith("/r/"):  # Weiterleitung wie bei GitHub-Release-Dateien
             self.send_response(302)
             self.send_header("Location", "/" + self.path[3:])
@@ -115,6 +143,7 @@ def make_test_ca():
 
 HTTP = start_server()
 BASE = f"http://127.0.0.1:{HTTP.server_address[1]}"
+STORE_BASE[0] = BASE
 
 
 # --- Fake-Releases ------------------------------------------------------------
@@ -135,6 +164,7 @@ def game_script(kind, version):
 
 def publish(version, kind="ok", base=None, redirect=True, hang=False, bad_sha=False, size=None,
             zip_state="uploaded", with_sha=True, pkg_version=None, name="latest.json"):
+    api = f"{base or BASE}/api/assets/"
     base = base or BASE
     zip_name = f"stonehub-{version}.zip"
     with zipfile.ZipFile(SERVE / zip_name, "w") as z:
@@ -146,9 +176,9 @@ def publish(version, kind="ok", base=None, redirect=True, hang=False, bad_sha=Fa
     (SERVE / (zip_name + ".sha256")).write_text(f"{sha}  {zip_name}\n")
     prefix = "/hang/" if hang else ("/r/" if redirect else "/")
     assets = [{"name": zip_name, "browser_download_url": f"{base}{prefix}{zip_name}",
-               "size": size if size is not None else len(data), "state": zip_state}]
+               "url": api + zip_name, "size": size if size is not None else len(data), "state": zip_state}]
     if with_sha:
-        assets.append({"name": zip_name + ".sha256", "size": 100, "state": "uploaded",
+        assets.append({"name": zip_name + ".sha256", "size": 100, "state": "uploaded", "url": f"{api}{zip_name}.sha256",
                        "browser_download_url": f"{base}{'/r/' if redirect else '/'}{zip_name}.sha256"})
     (SERVE / name).write_text(json.dumps({"tag_name": f"v{version}", "assets": assets}))
 
@@ -227,6 +257,8 @@ def main():
     check("Dateien vorhanden und ausführbar",
           all(os.access(SH / f, os.X_OK) for f in ["starter-ui.x86_64", "stonehub-starter"])
           and (SH / "STARTER_VERSION").exists() and (SH / "LICENSE-GODOT.txt").exists())
+    check("Startmenü-Eintrag für den Update-Schlüssel",
+          "--mode=key" in (HOME / ".local/share/applications/stonehub-schluessel.desktop").read_text())
     check("Kein Rest vom Entpacken", not list((SH / "tmp").glob("install.*")))
 
     # Oberfläche ohne Bildschirm laufen lassen
@@ -414,6 +446,38 @@ def main():
     publish("0.12.1")
     run_starter()
 
+    print("\nPrivates Repository mit Update-Schlüssel")
+    key_file = SH / "schluessel"
+    private = f"{BASE}/api/latest.json"
+    publish("0.12.2")
+    code, _ = run_starter(url=private)
+    check("Ohne Schlüssel: kein Update, Spiel startet trotzdem",
+          code == 0 and state()["current"] == "0.12.1" and "Updates brauchen einen Schlüssel" in log_text())
+    key_file.write_text(OLD_KEY + "\n")
+    code, _ = run_starter(url=private)
+    check("Abgelaufener Schlüssel: Hinweis, Spiel startet trotzdem",
+          code == 0 and state()["current"] == "0.12.1" and "abgelaufen oder ungültig" in log_text())
+    key_file.write_text(OTHER_KEY + "\n")
+    code, _ = run_starter(url=private)
+    check("Schlüssel für ein anderes Repository: eigener Hinweis", code == 0 and "nicht lesen" in log_text())
+    key_file.write_text("kaputt\r\nX-Injected: 1\n")
+    code, _ = run_starter(url=private)
+    check("Unbrauchbare Schlüsseldatei stört nicht", code == 0 and state()["current"] == "0.12.1")
+    key_file.write_text(OLD_KEY + "\n")
+    run_starter()
+    check("Öffentliches Repository: abgelaufener Schlüssel stört nicht", state()["current"] == "0.12.2")
+    publish("0.12.3")
+    key_file.write_text(GOOD_KEY + "\n")
+    run_starter(url=private)
+    check("Gültiger Schlüssel: Update installiert", state()["current"] == "0.12.3", state()["current"])
+    check("Schlüssel geht nie an den Download-Server", STORE_AUTH == [None, None], str(STORE_AUTH))
+    check("Keine Erinnerung, solange er lange gilt", "läuft am" not in log_text())
+    KEY_EXPIRES[0] = time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime(time.time() + 5 * 86400))
+    code, _ = run_starter(url=private)
+    check("Erinnerung kurz vor dem Ablauf", code == 0 and "Der Update-Schlüssel läuft am" in log_text())
+    check("Schlüssel steht nie im Log", not any(k in log_text() for k in (GOOD_KEY, OTHER_KEY, OLD_KEY)))
+    key_file.unlink()
+
     print("\nHTTPS mit Zertifikatsprüfung")
     ca, ctx = make_test_ca()
     https = start_server(ctx)
@@ -421,7 +485,7 @@ def main():
     publish("0.13.0", base=hbase, name="tls.json")
     run_starter(url=f"{hbase}/tls.json")
     check("Unbekanntes Zertifikat wird abgelehnt",
-          state()["current"] == "0.12.1" and "TLS-Fehler" in log_text(), state()["current"])
+          state()["current"] == "0.12.3" and "TLS-Fehler" in log_text(), state()["current"])
     run_starter(url=f"{hbase}/tls.json", extra={"STONEHUB_CA_BUNDLE": str(ca)})
     check("Mit passender CA: Update über HTTPS installiert", state()["current"] == "0.13.0", state()["current"])
 

@@ -3,6 +3,15 @@
 Ausführliches Protokoll mit Ursachen und Entscheidungen: Claude-Projekt „Vibedeck“,
 `dokumentation/entwicklungsprotokoll.md`.
 
+## Starter v1.1.0 – 27.12.2026
+
+- **Updates aus einem privaten Repository:** Der Starter meldet sich mit einem Lese-Schlüssel bei GitHub an. Ohne
+  Schlüssel geht alles weiter wie bisher, solange das Repository öffentlich ist
+- **Schlüssel eingeben und erneuern:** Startmenü → „Stonehub Update-Schlüssel“ (Desktop-Modus). Ein kopierter Schlüssel
+  steht schon im Feld und wird vor dem Speichern bei GitHub geprüft
+- Der Starter erinnert 14 Tage vor dem Ablauf. Geht der Schlüssel nicht, startet die installierte Version trotzdem
+- Der Starter aktualisiert sich nicht selbst, die Installationsdatei muss einmal von Hand laufen
+
 ## v0.29.1 – 23.12.2026
 
 - **Hauptmenü:** Die neuesten Spiele stehen jetzt oben. Kehrwerk ist der erste Eintrag, Bodenlos das letzte Spiel;
