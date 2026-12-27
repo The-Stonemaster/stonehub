@@ -4,7 +4,7 @@ extends SceneTree
 ## Daten, Karte (Bühne, Bunker, Felder, Stellplätze), Gelände (Graben, Ablegen, Rutschen, Mengen- und Goldbilanz,
 ## Speichern), Bagger in drei Größen (Arbeits-Bot: graben, schwenken, in den Muldenkipper laden – Maschine bleibt
 ## stehen), Fels und fremde Schürffelder, Muldenkipper (Anfahren, Bremsen, Ladung, Kippen in den Aufgabebunker),
-## Radlader (füllt am Haufen), Raupe (schiebt, rutscht am Haufen), Waschanlage (Ausbeute, Rinne voll, Halde,
+## Anschlagkante vor den Trichtern (alle Maschinen, Vollgas), Radlader (füllt am Haufen), Raupe (schiebt, rutscht am Haufen), Waschanlage (Ausbeute, Rinne voll, Halde,
 ## Automatik, Vorratsbunker, Reinigung), Goldkurs und Handel, Spielstände (versionsübergreifend, kaputte Dateien),
 ## echte Spielszene mit Tastendrücken, Klänge, Rechenzeit.
 
@@ -26,6 +26,7 @@ func _initialize() -> void:
 	await _test_rock_and_claims()
 	await _test_trucks()
 	await _test_loader_dozer()
+	await _test_stop_edge()
 	await _test_plant()
 	_test_economy()
 	_test_save()
@@ -472,6 +473,59 @@ func _test_loader_dozer() -> void:
 	check(_tilt(z) < 12.0, "Raupe bleibt eben (%.1f°)" % _tilt(z))
 	_free(w)
 	await _ticks(2)
+
+
+# --- Anschlagkante vor den Trichtern -----------------------------------------------------------------------------
+
+## Vollgas über die Rampe bzw. die Bühne auf den Trichter zu, vorwärts, rückwärts und schräg: Der Schwerpunkt bleibt
+## auf der Bühne und die Maschine auf den Rädern.
+func _test_stop_edge() -> void:
+	print("Anschlagkante")
+	for id: String in GGDefs.VEHICLE_ORDER:
+		var w := _world()
+		await physics_frame
+		var far := -INF
+		var tilt := 0.0
+		for run: Array in [[-90.0, -6.0, 18.0], [90.0, 2.6, 21.5], [-70.0, 2.6, 21.5]]:
+			var v: GGVehicle = w.spawn(id, Vector3(float(run[2]), 0, float(run[1])), deg_to_rad(float(run[0])))
+			v.controlled = true
+			if v is GGTruck:
+				(v as GGTruck).heap.add_spread(float(v.def["cap"]) * 0.9, 1.0, GGDefs.Kind.KIES)
+			await _ticks(30)
+			for i in 450:
+				v.in_gas = 1.0 if float(run[0]) < 0.0 else 0.0
+				v.in_brake = 1.0 - v.in_gas
+				await physics_frame
+				far = maxf(far, (v.global_transform * v.center_of_mass).x)
+				tilt = maxf(tilt, _tilt(v))
+			w.remove_vehicle(v)
+			await _ticks(3)
+		check(far > 24.0 and far < GGMap.STOP_X - 0.3 and tilt < 25.0, "%s hält an der Kante (Schwerpunkt bis x = %.2f, Neigung bis %.1f°)" % [id, far, tilt])
+		_free(w)
+		await _ticks(2)
+	# Von der Kante aus landet die Ladung im Trichter
+	for id: String in ["d3", "k25", "m60"]:
+		var w := _world()
+		var plant := GGPlant.new()
+		plant.setup(w.terrain)
+		w.plant = plant
+		w.flow.sinks.append_array(plant.sinks())
+		plant.hopper.cap = 100.0
+		await physics_frame
+		var tr: GGTruck = w.spawn(id, Vector3(22.5, 0, -6.0), PI * (-0.5 if id == "d3" else 0.5))
+		tr.controlled = true
+		var vol := float(tr.def["cap"]) * 0.9
+		tr.heap.add_spread(vol, 1.0, GGDefs.Kind.KIES)
+		for i in 3000:
+			tr.in_gas = 0.4 if id == "d3" and i < 500 else 0.0
+			tr.in_brake = 0.4 if id != "d3" and i < 500 else 0.0
+			tr.in_ry = -1.0 if i > 520 else 0.0
+			await physics_frame
+			if i > 600 and tr.heap.vol < 0.005 and w.flow.count == 0:
+				break
+		check(plant.hopper.caught > vol * 0.95, "%s kippt an der Kante in den Trichter (%.2f von %.2f m³)" % [id, plant.hopper.caught, vol])
+		_free(w)
+		await _ticks(2)
 
 
 # --- Waschanlage -------------------------------------------------------------------------------------------------

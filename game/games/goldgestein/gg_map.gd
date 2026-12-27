@@ -21,6 +21,10 @@ const RAMP_TOP := Vector2(18, -6)
 const PLATFORM := Rect2(18, -13, 11.5, 21.0)      ## Kipp-Bühne: Aufgabebunker (Norden) und Vorratsbunker (Süden), beide an der Ostkante
 const PLATFORM_Y := 2.0
 const RAMP_HALF_W := 4.0
+## Anschlagkante vor den Trichtern: Betonschwelle über die ganze Ostkante der Bühne. Räder und Ketten kommen nicht
+## über STOP_X hinaus (GGVehicle), Mulde, Schaufel und Löffel reichen darüber hinweg.
+const STOP_X := 29.05
+const STOP_H := 0.6
 const HOPPER_POS := Vector3(31.8, 0.0, -6.0)      ## Mitte des Aufgabebunkers der Anlage (Boden)
 const PLANT_POS := Vector3(37.0, 0.0, -6.0)       ## Bezugspunkt der Anlage
 const BUNKER_POS := Vector3(32.6, 0.0, 2.6)       ## Vorratsbunker neben dem Aufgabebunker (Öffnung an der Bühne)

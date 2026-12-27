@@ -11,6 +11,7 @@ extends RigidBody3D
 ##   Ketten  Laufrollen als steife Federn; die Kette je Seite ist ein Freiheitsgrad, den ein Hydromotor mit
 ##           begrenzter Kraft auf die Sollgeschwindigkeit zieht. Lenken über unterschiedliche Kettengeschwindigkeit.
 ##   Rumpf   Punkte an den Ecken des Aufbaus: Aufsetzen, Umkippen, Liegen (Normal- und Reibungsbedingung).
+##   Anschlag  Räder und Ketten an der Anschlagkante der Kipp-Bühne (Stop): senkrechte Wand, kein Überklettern.
 ##   Werkzeug  Löffel, Schaufel, Schild im Boden (ToolPt): starr-plastisch – bis zur Grenze hält der Boden das
 ##           Werkzeug fest (das Fahrzeug stützt sich ab oder wird geschoben), darüber gibt er nach (Schneiden).
 ##           Die Grenzen setzt das Werkzeug je Takt aus Eindringtiefe, Härte und der Kraft seiner Hydraulik.
@@ -69,6 +70,8 @@ var wheels: Array[Wheel] = []
 var pads: Array[Pad] = []
 var hulls: Array[Hull] = []
 var tools: Array[ToolPt] = []
+var stops: Array[Stop] = []         ## je Rad bzw. Endrolle der Kette
+var _stops_near := false
 var belt := PackedFloat64Array([0.0, 0.0])
 var belt_cmd := PackedFloat64Array([0.0, 0.0])
 var belt_force := 0.0
@@ -198,6 +201,18 @@ class Hull extends RefCounted:
 	var lam_n := 0.0
 	var lam_1 := 0.0
 	var lam_2 := 0.0
+
+
+## Rad oder Kettenende an der Anschlagkante: Die Vorderkante darf nicht weiter nach Osten als GGMap.STOP_X.
+class Stop extends RefCounted:
+	var wheel: Wheel = null
+	var pad: Pad = null
+	var active := false
+	var r := Vector3.ZERO
+	var i_n := Vector3.ZERO
+	var k_n := 1.0
+	var v_max := 0.0                ## erlaubte Geschwindigkeit nach Osten (negativ: zurückschieben)
+	var lam := 0.0
 
 
 ## Werkzeugpunkt im Boden. Die Kraft des Bodens auf das Werkzeug: nach oben höchstens lim_up (Eindrücken,
@@ -533,6 +548,7 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 	for hu in hulls:
 		_hull_contact(hu, xf, com, inv_m, inv_i, v, w, dt)
 	_prepare_tools(inv_m, inv_i, com)
+	_prepare_stops(xf, bs, com, inv_m, inv_i, dt)
 	# Antrieb und Reibung gemeinsam lösen
 	_prepare_wheels(v_prev, w_prev, inv_m, inv_i, com, bs, dt)
 	_prepare_pads(inv_m, inv_i, com, bs, dt)
@@ -668,6 +684,48 @@ func _hull_contact(hu: Hull, xf: Transform3D, com: Vector3, inv_m: float, inv_i:
 	hu.k_1 = inv_m + a1.dot(hu.i_1)
 	hu.k_2 = inv_m + a2.dot(hu.i_2)
 	hu.bias = clampf(maxf(pen, 0.0) * 0.25 / dt, 0.0, 3.0)
+
+
+## Anschlagkante: gilt für jede Maschine, deren Schwerpunkt noch auf der Bühne liegt. Die Wand wirkt nur waagerecht
+## und unabhängig von der Höhe – auch über Haufen vor der Kante klettert nichts hinüber.
+func _prepare_stops(xf: Transform3D, bs: Basis, com: Vector3, inv_m: float, inv_i: Basis, dt: float) -> void:
+	var pf := GGMap.PLATFORM
+	_stops_near = com.x > GGMap.STOP_X - 14.0 and com.x < GGMap.STOP_X and com.y > GGMap.PLATFORM_Y \
+		and com.z > pf.position.y - 1.0 and com.z < pf.end.y + 1.0
+	if not _stops_near:
+		return
+	if stops.is_empty():
+		for wh in wheels:
+			var s := Stop.new()
+			s.wheel = wh
+			stops.append(s)
+		for i in pads.size():
+			if i == 0 or i == pads.size() - 1 or pads[i].track != pads[i - 1].track or pads[i].track != pads[i + 1].track:
+				var s := Stop.new()
+				s.pad = pads[i]
+				stops.append(s)
+	for s in stops:
+		var c: Vector3
+		var reach: float
+		if s.wheel != null:
+			var wh := s.wheel
+			c = xf * wh.pos
+			var wb := bs * Basis(Vector3.UP, wh.steer)
+			reach = wh.radius * Vector2(wb.z.x, wb.y.x).length() + wh.width * 0.5 * absf(wb.x.x)
+		else:
+			c = xf * s.pad.pos
+			reach = float(def["track_h"]) * 0.5 * absf(bs.z.x) + float(def["track_w"]) * 0.5 * absf(bs.x.x)
+		var gap := GGMap.STOP_X - c.x - reach
+		s.lam = 0.0
+		s.active = c.z > pf.position.y - 0.5 and c.z < pf.end.y + 0.5 and gap < 1.5
+		if not s.active:
+			continue
+		# Kraft in Höhe des Schwerpunkts: Auch mit Schwung und Ladung überschlägt sich nichts über die Kante
+		s.r = Vector3(GGMap.STOP_X - com.x, 0.0, c.z - com.z)
+		var a := s.r.cross(Vector3.LEFT)
+		s.i_n = inv_i * a
+		s.k_n = inv_m + a.dot(s.i_n)
+		s.v_max = gap / dt if gap > 0.0 else maxf(gap * 0.2 / dt, -1.5)
 
 
 func _prepare_wheels(v: Vector3, w: Vector3, inv_m: float, inv_i: Basis, com: Vector3, bs: Basis, dt: float) -> void:
@@ -901,6 +959,17 @@ func _iterate(v: Vector3, w: Vector3, inv_m: float, dt: float) -> Array:
 		w += hu.i_1 * d1 + hu.i_2 * d2
 		hu.lam_1 = n1
 		hu.lam_2 = n2
+	# Anschlagkante der Kipp-Bühne
+	if _stops_near:
+		for s in stops:
+			if not s.active:
+				continue
+			var vx := (v + w.cross(s.r)).x
+			var nl := maxf(0.0, s.lam + (vx - s.v_max) / s.k_n)
+			var d := nl - s.lam
+			v.x -= d * inv_m
+			w += s.i_n * d
+			s.lam = nl
 	# Werkzeuge im Boden
 	for t in tools:
 		if not t.active:

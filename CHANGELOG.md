@@ -3,6 +3,12 @@
 Ausführliches Protokoll mit Ursachen und Entscheidungen: Claude-Projekt „Vibedeck“,
 `dokumentation/entwicklungsprotokoll.md`.
 
+## v0.29.2 – 27.12.2026
+
+- **Goldgestein:** Vor den Trichtern der Waschanlage liegt jetzt eine durchgehende Anschlagkante mit Warnstreifen.
+  Räder und Ketten kommen nicht mehr darüber, auch nicht mit Schwung oder über einen Haufen. Mulde, Schaufel und
+  Löffel reichen weiter über die Kante. Ein Rutschblech schließt den Spalt zwischen Kante und Trichter
+
 ## v0.29.1 – 23.12.2026
 
 - **Hauptmenü:** Die neuesten Spiele stehen jetzt oben. Kehrwerk ist der erste Eintrag, Bodenlos das letzte Spiel;

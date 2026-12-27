@@ -37,7 +37,7 @@ const PAGES := [
 		["Mulde kippen / senken", "rechter Stick ↑ / ↓", "↑ / ↓"],
 	], "tips": [
 		"Beladen lässt sich vom Bagger oder Radlader. Je voller, desto schwerer und langsamer – bergauf braucht es Kraft.",
-		"Zum Abkippen rückwärts an die Bunkerkante fahren (Vorderkipper: vorwärts) und die Mulde hochfahren.",
+		"Zum Abkippen rückwärts bis an die Anschlagkante fahren (Vorderkipper: vorwärts) und die Mulde hochfahren.",
 	]},
 	{"title": "Radlader", "rows": [
 		["Gas / Bremse (im Stand: rückwärts)", "R2 / L2", "E / Q"],

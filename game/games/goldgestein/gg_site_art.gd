@@ -112,12 +112,16 @@ func rebuild_plant() -> void:
 	var lv := plant.level
 	var hp := GGMap.HOPPER_POS
 	var py := GGMap.PLATFORM_Y
-	# Stützmauer der Kipp-Bühne mit Radabweiser
+	# Stützmauer der Kipp-Bühne mit Anschlagkante
 	var pf := GGMap.PLATFORM
 	m.faabb(Vector3(pf.end.x - 0.1, -0.5, pf.position.y), Vector3(pf.end.x + 0.5, py + 0.05, pf.end.y), CONCRETE)
-	m.fbox(Vector3(pf.end.x - 0.25, py + 0.25, pf.get_center().y), Vector3(0.4, 0.5, pf.size.y), CONCRETE)
-	for i in 4:
-		m.fbox(Vector3(pf.end.x - 0.25, py + 0.51, pf.position.y + 1.0 + i * 2.0), Vector3(0.42, 0.04, 0.9), PAINT_2)
+	var sw := pf.end.x - GGMap.STOP_X
+	var sx0 := GGMap.STOP_X + sw * 0.5
+	m.fbox(Vector3(sx0, py + GGMap.STOP_H * 0.5, pf.get_center().y), Vector3(sw, GGMap.STOP_H, pf.size.y), CONCRETE)
+	var ns := int(pf.size.y / 1.5)
+	for i in ns:
+		m.fbox(Vector3(sx0, py + GGMap.STOP_H * 0.5 + 0.02, pf.position.y + (i + 0.5) * pf.size.y / ns),
+			Vector3(sw + 0.04, GGMap.STOP_H, 0.75), PAINT_2)
 	# Aufgabebunker: Trichter auf Stützen, Rost oben
 	var hh := plant.hopper_half()
 	var hw := hh.x
@@ -144,6 +148,7 @@ func rebuild_plant() -> void:
 	for i in nbar:
 		m.fbox(Vector3(hx0, top + 0.02, hp.z - hd + 0.16 + i * 0.32), Vector3(hw * 2.0, 0.06, 0.06), STEEL)
 	_rail_line(m, [Vector3(hx0 + hw, top, hp.z - hd), Vector3(hx0 + hw, top, hp.z + hd)], 1.0)
+	_chute(m, hp, hh)
 	# Zuteilrinne vom Trichter zur Wäsche
 	m.fbox(Vector3(hx0 + 1.6, 0.85, hp.z), Vector3(2.2, 0.35, 1.0), PAINT, Basis(Vector3.BACK, 0.06))
 	var px := GGMap.PLANT_POS.x
@@ -243,6 +248,7 @@ func rebuild_plant() -> void:
 		m.fbox(o2 + Vector3(0, btop + 0.06, -half.y), Vector3(half.x * 2.0 + 0.2, 0.12, 0.14), STEEL)
 		m.fbox(o2 + Vector3(half.x, btop + 0.06, 0), Vector3(0.14, 0.12, half.y * 2.0), STEEL)
 		_rail_line(m, [o2 + Vector3(half.x, btop, -half.y), o2 + Vector3(half.x, btop, half.y)], 1.0)
+		_chute(m, b, half)
 		_fill_bunker = Node3D.new()
 		_fill_bunker.position = o2 + Vector3(0, bbot + 0.2, 0)
 		var fm := GGMesh.new()
@@ -271,6 +277,18 @@ func rebuild_plant() -> void:
 	hf.fblob(Vector3(0, 0.0, 0), Vector3(hw * 0.95, 0.6, hd * 0.95), Color8(150, 120, 80), rng, 0.15, Color(0, 0, 0, 0), true)
 	_fill_hopper.add_child(GGArt.instance(hf.commit(), GGArt.lit(0.95, 0.1, true), false))
 	_plant_root.add_child(_fill_hopper)
+
+
+## Rutschblech von der Anschlagkante in den Trichter p (halbe Öffnung half)
+func _chute(m: GGMesh, p: Vector3, half: Vector2) -> void:
+	var x0 := GGMap.PLATFORM.end.x - 0.05
+	var x1 := p.x - half.x + 0.12
+	if x1 <= x0:
+		return
+	var y0 := GGMap.PLATFORM_Y + 0.42
+	var y1 := GGMap.PLATFORM_Y + 0.24
+	m.fquad_out(Vector3(x0, y0, p.z - half.y), Vector3(x1, y1, p.z - half.y), Vector3(x1, y1, p.z + half.y),
+		Vector3(x0, y0, p.z + half.y), STEEL, Vector3.UP)
 
 
 ## Rinnen (n nebeneinander) von a nach b, mit Wasser-Material.

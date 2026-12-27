@@ -87,16 +87,22 @@ func recovery() -> float:
 func _apply_level() -> void:
 	var p := GGMap.HOPPER_POS
 	var hh := hopper_half()
-	hopper.setup("Aufgabebunker", Rect2(p.x - hh.x, p.z - hh.y, hh.x * 2.0, hh.y * 2.0), GGMap.PLATFORM_Y + 0.2, 0.6,
+	hopper.setup("Aufgabebunker", _opening(p, hh), GGMap.PLATFORM_Y + 0.2, 0.6,
 		float(def()["hopper"]))
 	if has("vorrat"):
 		if bunker == null:
 			bunker = GGBin.new()
 		var b := GGMap.BUNKER_POS
 		var half := bunker_half()
-		bunker.setup("Vorratsbunker", Rect2(b.x - half.x, b.z - half.y, half.x * 2.0, half.y * 2.0),
+		bunker.setup("Vorratsbunker", _opening(b, half),
 			GGMap.PLATFORM_Y + 0.2, -0.6, BIG_BUNKER_CAP if has("grossbunker") else BUNKER_CAP)
 	state_changed.emit()
+
+
+## Öffnung samt Rutschblech, das den Spalt zur Anschlagkante schließt (GGSiteArt._chute)
+static func _opening(p: Vector3, half: Vector2) -> Rect2:
+	var x0 := minf(p.x - half.x, GGMap.PLATFORM.end.x)
+	return Rect2(x0, p.z - half.y, p.x + half.x - x0, half.y * 2.0)
 
 
 ## Halbe Öffnung des Vorratsbunkers (x, z)
