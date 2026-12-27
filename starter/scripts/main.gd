@@ -7,10 +7,14 @@ extends Control
 ##   --mode=check                wie start, mit Rückmeldung „aktuell“ / „keine Verbindung“
 ##   --mode=rollback             Rollback-Meldung; schreibt tmp/launch
 ##   --mode=post --exit-code=N   (headless) wertet das Spielende aus; schreibt tmp/action
+##   --mode=key                  nur Update-Schlüssel eingeben oder erneuern, startet kein Spiel
 ##
 ## Ergebnisdateien für das Skript:
 ##   tmp/launch – zu startende Version (leer = nichts startbar)
 ##   tmp/action – check | rollback | quit:<code>
+##
+## Update-Schlüssel: Solange das Repository privat ist, braucht der Update-Check einen Lese-Schlüssel
+## von GitHub. Er liegt in ~/Stonehub/schluessel und geht nur an api.github.com.
 ##
 ## Nur für Tests: STONEHUB_UPDATE_URL (andere Update-Quelle, erlaubt auch http)
 ##                STONEHUB_CA_BUNDLE  (andere Zertifikatsdatei)
@@ -27,6 +31,12 @@ const NOTICE_TIME := 1.5
 const SHORT_NOTICE_TIME := 0.3   # Offline-Hinweis beim Start: kurz, damit der Start ≈ 3,5 s bleibt
 const FAIL_NOTICE_TIME := 3.0    # erste Installation nicht möglich
 
+const KEY_FILE := "schluessel"
+## Formular ist vorausgefüllt: nur Lesen, ein Jahr gültig. Die Repositorys wählt man dort selbst aus.
+const KEY_URL := "https://github.com/settings/personal-access-tokens/new?name=Update-Schluessel&expires_in=366&contents=read"
+const KEY_WARN_DAYS := 14          # so lange vor dem Ablauf erinnert der Starter
+const KEY_NOTICE_TIME := 4.0
+
 const API_BODY_LIMIT := 1048576
 const SHA_BODY_LIMIT := 4096
 const LOG_MAX_BYTES := 1048576
@@ -40,7 +50,7 @@ const PERM_755 := 0x1ED            # rwxr-xr-x (0755)
 const ERR_UPDATE := "Update fehlgeschlagen"
 const ERR_SPACE := "Zu wenig Speicherplatz"
 
-enum Check { OK, OFFLINE, NO_RELEASE, FAILED }
+enum Check { OK, OFFLINE, NO_ACCESS, FAILED }
 
 const OFFLINE_RESULTS := [
 	HTTPRequest.RESULT_CANT_CONNECT,
@@ -57,6 +67,10 @@ var api_url := API_URL
 var test_source := false
 var state := {}
 var tls_options: TLSOptions
+var key := ""           # gespeicherter Schlüssel, leer = keiner
+var active_key := ""    # Schlüssel, mit dem der letzte Update-Check geklappt hat
+var key_expires := 0    # Ablauf des Schlüssels (Unix-Zeit, 0 = unbekannt)
+var key_problem := ""   # warum der gespeicherte Schlüssel nicht geht
 
 var status_label: Label
 var progress: ProgressBar
@@ -75,6 +89,12 @@ func _ready() -> void:
 		test_source = true
 	for sub in ["versions", "tmp", "logs"]:
 		DirAccess.make_dir_recursive_absolute(_path(sub))
+	key = _clean_key(FileAccess.get_file_as_string(_path(KEY_FILE)) if FileAccess.file_exists(_path(KEY_FILE)) else "")
+	if mode == "key":  # kann neben einem laufenden Spiel offen sein, deshalb Zustand und tmp/ nicht anfassen
+		_build_ui()
+		await _run_key()
+		get_tree().quit(0)
+		return
 	_load_state()
 
 	if mode == "post":
@@ -138,6 +158,10 @@ func _run_update(manual: bool) -> void:
 	_set_status("Suche nach Updates…")
 
 	var info := await _fetch_latest()
+	if info["status"] == Check.NO_ACCESS and _can_enter_key():
+		if await _ask_key(key_problem):
+			_set_status("Suche nach Updates…")
+			info = await _fetch_latest()
 	var current: String = state["current"]
 	match info["status"]:
 		Check.OFFLINE:
@@ -148,11 +172,11 @@ func _run_update(manual: bool) -> void:
 				await _notice("Keine Verbindung", NOTICE_TIME)
 			else:
 				await _notice("Keine Verbindung – starte v%s" % current, SHORT_NOTICE_TIME)
-		Check.NO_RELEASE:
+		Check.NO_ACCESS:
+			if not _can_enter_key():
+				await _notice("%s\nIm Desktop-Modus erneuern: Startmenü → „Stonehub Update-Schlüssel“" % key_problem, KEY_NOTICE_TIME)
 			if current == "":
-				await _notice("Kein Stonehub-Release gefunden – bitte später erneut starten", FAIL_NOTICE_TIME)
-			else:
-				await _notice("Update-Prüfung fehlgeschlagen – starte v%s" % current, NOTICE_TIME)
+				await _notice("Installation braucht einen Update-Schlüssel", FAIL_NOTICE_TIME)
 		Check.FAILED:
 			if current == "":
 				await _notice("Installation fehlgeschlagen – bitte später erneut starten", FAIL_NOTICE_TIME)
@@ -178,6 +202,7 @@ func _run_update(manual: bool) -> void:
 				if manual:
 					await _notice("Stonehub ist aktuell (v%s)" % current, NOTICE_TIME)
 
+	await _warn_key_expiry()
 	_finish_launch(state["current"])
 
 
@@ -278,14 +303,14 @@ func _rollback(reason: String) -> void:
 ## {status: Check, version, zip_url, sha_url, size}
 func _fetch_latest() -> Dictionary:
 	var t0 := Time.get_ticks_msec()
-	var r := await _http_get(api_url, CHECK_TIMEOUT, API_BODY_LIMIT, true)
+	var r := await _get_release()
 	var ms := Time.get_ticks_msec() - t0
 	if r["result"] != HTTPRequest.RESULT_SUCCESS:
 		_log("WARN", "Update-Check fehlgeschlagen nach %d ms: %s" % [ms, _result_text(r["result"])])
 		return {"status": Check.OFFLINE if r["result"] in OFFLINE_RESULTS else Check.FAILED}
-	if r["code"] == 404:
-		_log("WARN", "Update-Check: kein Release vorhanden (HTTP 404)")
-		return {"status": Check.NO_RELEASE}
+	if r["code"] in [401, 403, 404] and not _rate_limited(r):
+		_log("WARN", "Update-Check: kein Zugriff oder kein Release vorhanden (HTTP %d) – %s" % [r["code"], key_problem])
+		return {"status": Check.NO_ACCESS}
 	if r["code"] != 200:
 		_log("WARN", "Update-Check: HTTP %d nach %d ms" % [r["code"], ms])
 		return {"status": Check.FAILED}
@@ -309,7 +334,8 @@ func _fetch_latest() -> Dictionary:
 		if typeof(asset) != TYPE_DICTIONARY:
 			continue
 		var name := str(asset.get("name", ""))
-		var url := str(asset.get("browser_download_url", ""))
+		# Private Dateien gibt es mit Schlüssel nur über die API-Adresse
+		var url := str(asset.get("browser_download_url" if active_key == "" else "url", ""))
 		var uploaded := str(asset.get("state", "uploaded")) == "uploaded"
 		if not uploaded or not _url_allowed(url):
 			continue
@@ -329,10 +355,11 @@ func _url_allowed(url: String) -> bool:
 	return url.begins_with("https://") or (test_source and url.begins_with("http://"))
 
 
-func _headers(api: bool) -> PackedStringArray:
+func _headers(api: bool, with_key := "") -> PackedStringArray:
 	var h := PackedStringArray(["User-Agent: %s/%s" % [USER_AGENT, _starter_version()]])
-	if api:
-		h.append("Accept: application/vnd.github+json")
+	h.append("Accept: " + ("application/vnd.github+json" if api else "application/octet-stream"))
+	if with_key != "":
+		h.append("Authorization: Bearer " + with_key)
 	return h
 
 
@@ -353,18 +380,31 @@ func _tls() -> TLSOptions:
 	return tls_options
 
 
-func _http_get(url: String, timeout: float, body_limit: int, api: bool) -> Dictionary:
+func _http_get(url: String, timeout: float, body_limit: int, api: bool, with_key := "") -> Dictionary:
 	var http := HTTPRequest.new()
+	if with_key != "":
+		http.max_redirects = 0  # sonst ginge der Schlüssel auch an das Ziel der Weiterleitung
 	http.timeout = timeout
 	http.body_size_limit = body_limit
 	http.set_tls_options(_tls())
 	add_child(http)
-	if http.request(url, _headers(api)) != OK:
+	if http.request(url, _headers(api, with_key)) != OK:
 		http.queue_free()
-		return {"result": HTTPRequest.RESULT_REQUEST_FAILED, "code": 0, "body": PackedByteArray()}
+		return {"result": HTTPRequest.RESULT_REQUEST_FAILED, "code": 0, "headers": PackedStringArray(), "body": PackedByteArray()}
 	var r: Array = await http.request_completed
 	http.queue_free()
-	return {"result": r[0], "code": r[1], "body": r[3]}
+	return {"result": r[0], "code": r[1], "headers": r[2], "body": r[3]}
+
+
+func _header(r: Dictionary, name: String) -> String:
+	for line: String in r["headers"]:
+		if line.get_slice(":", 0).strip_edges().to_lower() == name:
+			return line.substr(line.find(":") + 1).strip_edges()
+	return ""
+
+
+func _rate_limited(r: Dictionary) -> bool:
+	return r["code"] == 403 and _header(r, "x-ratelimit-remaining") == "0"
 
 
 func _result_text(result: int) -> String:
@@ -380,6 +420,167 @@ func _result_text(result: int) -> String:
 		HTTPRequest.RESULT_DOWNLOAD_FILE_CANT_OPEN, HTTPRequest.RESULT_DOWNLOAD_FILE_WRITE_ERROR:
 			return "Datei nicht schreibbar"
 	return "Fehler %d" % result
+
+
+# --- Update-Schlüssel --------------------------------------------------------
+
+## Fragt mit dem Schlüssel und danach ohne: Ist das Repository öffentlich, stört ein abgelaufener nicht.
+func _get_release() -> Dictionary:
+	active_key = ""
+	key_expires = 0
+	key_problem = "Updates brauchen einen Schlüssel"
+	if key != "":
+		var r := await _http_get(api_url, CHECK_TIMEOUT, API_BODY_LIMIT, true, key)
+		if r["result"] != HTTPRequest.RESULT_SUCCESS or r["code"] == 200 or _rate_limited(r):
+			active_key = key
+			key_expires = _expiry(r)
+			return r
+		if not (r["code"] in [401, 403, 404]):
+			return r
+		key_problem = _refusal(r["code"])
+	return await _http_get(api_url, CHECK_TIMEOUT, API_BODY_LIMIT, true)
+
+
+func _refusal(code: int) -> String:
+	if code == 401:
+		return "Der Update-Schlüssel ist abgelaufen oder ungültig"
+	return "Der Update-Schlüssel darf „stonehub“ nicht lesen"
+
+
+## GitHub nennt den Ablauf in jeder Antwort, z. B. „2027-12-27 02:39:00 UTC“ oder „… +0100“.
+func _expiry(r: Dictionary) -> int:
+	var parts := _header(r, "github-authentication-token-expiration").split(" ", false)
+	if parts.size() < 2 or parts[0].length() != 10:
+		return 0
+	return int(Time.get_unix_time_from_datetime_string("%sT%s" % [parts[0], parts[1]]))
+
+
+func _date(unix: int) -> String:
+	var d := Time.get_date_dict_from_unix_time(unix)
+	return "%02d.%02d.%d" % [d["day"], d["month"], d["year"]]
+
+
+## Nur Zeichen, die in Schlüsseln vorkommen: Nichts anderes darf in die Kopfzeile der Anfrage.
+func _clean_key(text: String) -> String:
+	var t := text.strip_edges()
+	var valid := RegEx.create_from_string("^[A-Za-z0-9_]{20,255}$")
+	return t if valid.search(t) else ""
+
+
+func _save_key(value: String) -> bool:
+	var file := _path(KEY_FILE)
+	var tmp := file + ".tmp"
+	_rm(tmp)
+	# Rechte vor dem Inhalt setzen: Die Datei ist nie für andere lesbar
+	if not _write_file(tmp, "") or FileAccess.set_unix_permissions(tmp, 0x180) != OK \
+			or not _write_file(tmp, value + "\n") or DirAccess.rename_absolute(tmp, file) != OK:
+		_log("ERROR", "Update-Schlüssel konnte nicht gespeichert werden")
+		_rm(tmp)
+		return false
+	key = value
+	_log("INFO", "Update-Schlüssel gespeichert")
+	return true
+
+
+## Im Spielmodus gibt es weder Browser noch bequemes Einfügen, dort bleibt es beim Hinweis.
+func _can_enter_key() -> bool:
+	if DisplayServer.get_name() == "headless":
+		return false
+	return OS.get_environment("SteamGamepadUI") == "" and OS.get_environment("GAMESCOPE_WAYLAND_DISPLAY") == "" \
+			and OS.get_environment("XDG_CURRENT_DESKTOP") != "gamescope"
+
+
+func _warn_key_expiry() -> void:
+	if active_key == "" or key_expires == 0:
+		return
+	var days := floori((key_expires - Time.get_unix_time_from_system()) / 86400.0)
+	if days > KEY_WARN_DAYS:
+		return
+	var text := "Der Update-Schlüssel läuft am %s ab" % _date(key_expires)
+	_log("WARN", text)
+	if _can_enter_key():
+		await _ask_key(text)
+	else:
+		await _notice(text + "\nIm Desktop-Modus erneuern: Startmenü → „Stonehub Update-Schlüssel“", KEY_NOTICE_TIME)
+
+
+func _run_key() -> void:
+	var text := "Noch kein Update-Schlüssel gespeichert"
+	if key != "":
+		_set_status("Prüfe Update-Schlüssel…")
+		var r := await _http_get(api_url, STALL_TIMEOUT, API_BODY_LIMIT, true, key)
+		if r["result"] != HTTPRequest.RESULT_SUCCESS:
+			text = "Keine Verbindung zu GitHub"
+		elif r["code"] == 200:
+			var until := _expiry(r)
+			text = "Der Update-Schlüssel gilt" + (" bis %s" % _date(until) if until > 0 else "")
+		else:
+			text = _refusal(r["code"])
+	if await _ask_key(text):
+		await _notice("Gespeichert" + (", gültig bis %s" % _date(key_expires) if key_expires > 0 else ""), FAIL_NOTICE_TIME)
+
+
+## Seite zum Eingeben und Erneuern. true, wenn ein funktionierender Schlüssel gespeichert wurde.
+func _ask_key(headline: String) -> bool:
+	_set_status(headline)
+	_set_progress(-1.0)
+	progress.visible = false
+	var page := KeyPage.new()
+	page.key_url = KEY_URL
+	status_label.get_parent().add_child(page)
+	var saved := false
+	while not saved:
+		var entered: String = await page.answered
+		if entered == "":
+			break
+		var value := _clean_key(entered)
+		if value == "":
+			page.show_error("Das ist kein vollständiger Schlüssel. Er beginnt mit „github_pat_“.")
+			continue
+		page.set_busy()
+		var r := await _http_get(api_url, STALL_TIMEOUT, API_BODY_LIMIT, true, value)
+		if r["result"] != HTTPRequest.RESULT_SUCCESS:
+			page.show_error("Keine Verbindung zu GitHub. Versuch es gleich noch einmal.")
+		elif r["code"] == 401:
+			page.show_error("GitHub kennt diesen Schlüssel nicht. Kopier ihn noch einmal vollständig.")
+		elif r["code"] in [403, 404] and not _rate_limited(r):
+			page.show_error("Der Schlüssel darf „stonehub“ nicht lesen. Wähl auf GitHub bei „Only select repositories“ auch stonehub aus.")
+		elif r["code"] != 200:
+			page.show_error("GitHub antwortet gerade nicht richtig (HTTP %d). Versuch es später noch einmal." % r["code"])
+		elif not _save_key(value):
+			page.show_error("Der Schlüssel ließ sich nicht speichern. Ist der Speicher voll?")
+		else:
+			key_expires = _expiry(r)
+			saved = true
+	page.queue_free()
+	progress.visible = true
+	return saved
+
+
+## Adresse und Kopfzeilen für eine Release-Datei. Mit Schlüssel nennt GitHub erst eine kurzlebige
+## Adresse auf dem Download-Server; dorthin geht der Schlüssel nicht mit.
+func _resolve_asset(url: String) -> Dictionary:
+	if active_key == "":
+		return {"url": url, "key": ""}
+	var http := HTTPRequest.new()
+	http.timeout = SHA_TIMEOUT
+	http.max_redirects = 0
+	http.body_size_limit = SHA_BODY_LIMIT
+	http.set_tls_options(_tls())
+	add_child(http)
+	if http.request(url, _headers(false, active_key)) != OK:
+		http.queue_free()
+		return {}
+	var done: Array = await http.request_completed
+	http.queue_free()
+	var r := {"code": done[1], "headers": done[2]}
+	if r["code"] in [301, 302, 303, 307, 308]:
+		var target := _header(r, "location")
+		return {"url": target, "key": ""} if _url_allowed(target) else {}
+	if r["code"] == 200:  # GitHub darf die Datei laut Doku auch direkt liefern
+		return {"url": url, "key": active_key}
+	_log("WARN", "Release-Datei nicht abrufbar (%s, HTTP %d)" % [_result_text(done[0]), r["code"]])
+	return {}
 
 
 # --- Installation -----------------------------------------------------------
@@ -463,7 +664,10 @@ func _apply_install(version: String) -> void:
 
 
 func _fetch_sha(url: String) -> String:
-	var r := await _http_get(url, SHA_TIMEOUT, SHA_BODY_LIMIT, false)
+	var source := await _resolve_asset(url)
+	if source.is_empty():
+		return ""
+	var r := await _http_get(source["url"], SHA_TIMEOUT, SHA_BODY_LIMIT, false, source["key"])
 	if r["result"] != HTTPRequest.RESULT_SUCCESS or r["code"] != 200:
 		_log("WARN", "Prüfsummen-Datei nicht ladbar (%s, HTTP %d)" % [_result_text(r["result"]), r["code"]])
 		return ""
@@ -477,6 +681,9 @@ func _fetch_sha(url: String) -> String:
 
 
 func _download(url: String, dest: String, total: int, version: String) -> bool:
+	var source := await _resolve_asset(url)
+	if source.is_empty():
+		return false
 	var http := HTTPRequest.new()
 	http.download_file = dest
 	http.use_threads = true
@@ -491,7 +698,9 @@ func _download(url: String, dest: String, total: int, version: String) -> bool:
 		outcome[0] = result
 		outcome[1] = code
 		done[0] = true)
-	if http.request(url, _headers(false)) != OK:
+	if source["key"] != "":
+		http.max_redirects = 0
+	if http.request(source["url"], _headers(false, source["key"])) != OK:
 		_log("WARN", "Download konnte nicht starten")
 		http.queue_free()
 		return false

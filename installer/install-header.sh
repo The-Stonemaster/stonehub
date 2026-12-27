@@ -62,6 +62,20 @@ for f in $FILES; do
 done
 chmod +x "$TARGET/starter-ui.x86_64" "$TARGET/stonehub-starter" || fail "Ausführrechte können nicht gesetzt werden."
 
+# Startmenü-Eintrag zum Eingeben und Erneuern des Update-Schlüssels
+APPS="$HOME/.local/share/applications"
+if mkdir -p "$APPS" 2> /dev/null; then
+	cat > "$APPS/stonehub-schluessel.desktop" <<- EOF
+		[Desktop Entry]
+		Type=Application
+		Name=Stonehub Update-Schlüssel
+		Comment=Schlüssel für Updates eingeben oder erneuern
+		Exec="$TARGET/starter-ui.x86_64" -- --mode=key
+		Icon=dialog-password
+		Categories=Game;
+	EOF
+fi
+
 echo "  Fertig."
 echo
 echo "  Jetzt einmalig in Steam eintragen (Desktop-Modus):"
@@ -72,6 +86,15 @@ echo "    3. Hinzufügen. Danach im Gamemodus unter Bibliothek -> „Nicht-Steam
 echo
 echo "  Beim ersten Start wird Stonehub aus dem Internet geladen (WLAN nötig)."
 echo
+echo "  Solange das GitHub-Repository privat ist, brauchen Updates einen Schlüssel."
+echo "  Eingeben oder erneuern: Startmenü -> „Stonehub Update-Schlüssel“"
+echo
+if [ -t 0 ] && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
+	read -r -p "  Schlüssel jetzt eingeben? [j/N] " answer || answer=""
+	case "$answer" in
+		[jJ]*) "$TARGET/starter-ui.x86_64" -- --mode=key > /dev/null 2>&1; exit 0 ;;
+	esac
+fi
 pause
 exit 0
 __STONEHUB_PAYLOAD__
