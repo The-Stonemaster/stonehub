@@ -3,6 +3,37 @@
 Ausführliches Protokoll mit Ursachen und Entscheidungen: Claude-Projekt „Vibedeck“,
 `dokumentation/entwicklungsprotokoll.md`.
 
+## v0.31.0 – 30.12.2026
+
+- **Goldgestein, alle Kipper, Radlader und Raupen neu modelliert**, so fein wie der Bagger: Kabinen mit Sitz, Lenkrad
+  oder Hebeln, Spiegeln und Scheibenwischern, Profilreifen, laufende Ketten, Schläuche, Trittstufen, Schmutz und Kratzer
+- **Kipplaster ganz neu:** kantige Haube, hochgezogener Stoßfänger, gekantete Mulde mit schräger Stirnwand und gerippter
+  Heckklappe, beim K25 Kippzylinder außen. Die Klappe schwenkt beim Kippen auf
+- **Radlader** mit beweglichem Umlenkhebel zur Schaufel, **Raupen** mit Schubarmen, Hubzylindern und Aufreißer (R18, R45)
+- **Anzeigen in jeder Kabine:** Drehzahl, Tempo und Gang, dazu Ladung und Mulde, Schaufel oder Schild
+- **Arbeitslicht** (X, Tastatur L) jetzt bei allen Maschinen
+- K25: Mulde und Hinterachsen sitzen 30 cm weiter vorn. Die Mulden aller Kipper liegen tiefer. Spielstände passen weiter
+- Technik: `tools/modelle/` baut die Modelle aus den Maßen der Fahrphysik
+
+## v0.30.0 – 27.12.2026
+
+- **Goldgestein neu gebaut, auf Basis des Bagger Simulators:** Erde, Bagger, Kabine, Himmel, Wald und Motorklang kommen
+  von dort. Gold, Waschanlage, Schürffelder, Händler und alle 12 Maschinen bleiben
+- **Erde:** Zellen von 12,5 statt 50 cm. Boden bricht vor der Schneide auf, rieselt nach, bleibt als Körner im Löffel
+  und in der Mulde liegen; Reifen und Ketten hinterlassen Spuren. Radlader und Raupen arbeiten mit derselben Erde
+- **Bagger:** neues Modell in drei Größen mit laufenden Ketten, Zylindern und Schläuchen, Kabine mit Bildschirm
+- **Steuerung Bagger:** L2/R2 linke und rechte Kette vor, L1/R1 zurück, Steuerkreuz fährt und dreht, L3 Fahrstufe,
+  X Arbeitslicht. R3 schaltet bei allen Maschinen das Umsehen mit dem rechten Stick ein und aus
+- **Auflösung passt sich an**, wenn die Grafik für 90 Bilder/s zu lange braucht
+- **Spielstände beginnen neu.** Ein alter Stand bleibt als Kopie (`.v1`) liegen, wenn auf dem Platz neu begonnen wird
+- Technik: Erdphysik als eigene Bibliothek (`native/goldgestein/`), sie liegt im Spielpaket neben dem Programm
+
+## v0.29.2 – 27.12.2026
+
+- **Goldgestein:** Vor den Trichtern der Waschanlage liegt jetzt eine durchgehende Anschlagkante mit Warnstreifen.
+  Räder und Ketten kommen nicht mehr darüber, auch nicht mit Schwung oder über einen Haufen. Mulde, Schaufel und
+  Löffel reichen weiter über die Kante. Ein Rutschblech schließt den Spalt zwischen Kante und Trichter
+
 ## v0.29.1 – 23.12.2026
 
 - **Hauptmenü:** Die neuesten Spiele stehen jetzt oben. Kehrwerk ist der erste Eintrag, Bodenlos das letzte Spiel;

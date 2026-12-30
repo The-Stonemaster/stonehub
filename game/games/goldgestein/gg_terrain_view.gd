@@ -1,56 +1,19 @@
 class_name GGTerrainView
 extends Node3D
-## Darstellung des verformbaren Geländes: 8 × 8 Kacheln zu je 32 m (64 × 64 Felder), vier Detailstufen
-## (0,5 / 1 / 2 / 4 m) nach Abstand zur Kamera, dazu Schürzen an den Rändern gegen Spalten zwischen den Stufen.
-## Alle Kacheln teilen sich dieselben Gitter; ein Shader setzt die Höhe aus einer Gleitkomma-Textur je Kachel
-## (65 × 65) und die Farbe aus einer Art-Textur. Facetten (Low Poly): Normale je Dreieck aus den Ableitungen,
-## Farbe je Dreieck („flat“), Ecken leicht versetzt. Nur geänderte Kacheln werden neu hochgeladen.
+## Darstellung der Erde: Gelände, Körner und Brocken, Kettenspuren, Gras, Teich und das Land ringsum.
+##
+## Gelände: 8 × 8 Blöcke zu 32 m im Raster 0,5 m. Blöcke nahe der Kamera werden durch 16 feine Kacheln (8 m, 12,5 cm)
+## ersetzt. Höhen und Farben liegen in Texturfeldern, die GGSoil direkt hochlädt (nur Geändertes, Nahes zuerst); die
+## Gitter sind gemeinsam, eine Schürze am Rand verdeckt Spalten zwischen den Detailstufen. Körner und Spuren schreibt
+## GGSoil in MultiMeshes – liegt alles still, wird nichts hochgeladen.
 
-const LOD_STEPS := [1, 2, 4, 8]
-const LOD_DIST := [46.0, 98.0, 170.0]
-const SKIRT := 1.6
-const UPLOADS_PER_FRAME := 6
-
-const SHADER := """
-shader_type spatial;
-render_mode cull_back;
-uniform sampler2D h_tex : filter_nearest, repeat_disable;
-uniform sampler2D k_tex : filter_nearest, repeat_disable;
-uniform vec2 tile_idx;
-uniform float res = 0.5;
-uniform float skirt = 1.6;
-uniform float water_y = -0.45;
-uniform vec3 palette[16];
-varying flat vec3 v_col;
-varying float v_wet;
-
-float hash(vec2 p) {
-	return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
-}
-
-void vertex() {
-	ivec2 ij = ivec2(UV + 0.5);
-	float h = texelFetch(h_tex, ij, 0).r;
-	int kd = int(texelFetch(k_tex, ij, 0).r * 255.0 + 0.5);
-	vec2 g = tile_idx + vec2(ij);
-	float h1 = hash(g);
-	float h2 = hash(g + vec2(31.7, 11.3));
-	VERTEX.xz += (vec2(h1, h2) - 0.5) * 0.22 * res;
-	VERTEX.y = h - COLOR.r * skirt;
-	vec3 c = palette[clamp(kd, 0, 15)];
-	c *= 0.88 + 0.24 * hash(g + vec2(7.1, 3.3));
-	v_col = c;
-	v_wet = clamp((water_y + 0.25 - h) * 3.0, 0.0, 1.0);
-}
-
-void fragment() {
-	vec3 n = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
-	NORMAL = dot(n, VIEW) < 0.0 ? -n : n;
-	ALBEDO = v_col * (1.0 - v_wet * 0.35);
-	ROUGHNESS = mix(0.95, 0.5, v_wet);
-	SPECULAR = 0.25;
-}
-"""
+const DIR := "res://games/goldgestein/"
+const BLOCKS := 8
+const BLOCK := 32.0
+const FINE := 32                  ## feine Kacheln je Seite der Karte
+const TILE := 8.0
+const NEAR := 26.0                ## Blöcke näher als das werden fein gezeichnet
+const UPLOADS := 8
 
 const WATER_SHADER := """
 shader_type spatial;
@@ -76,228 +39,461 @@ void fragment() {
 }
 """
 
-## sRGB-Farben je sichtbarer Art (Reihenfolge wie GGTerrain.VK)
+## Farbe der unberührten Oberfläche je Art (Reihenfolge wie GGTerrain.VK)
 const COLORS := [
-	Color8(98, 130, 60),    # Gras
-	Color8(80, 98, 54),     # Waldboden
-	Color8(124, 114, 98),   # Weg
-	Color8(170, 154, 128),  # Sohle/Berme (heller Kies)
-	Color8(140, 130, 118),  # Fels
-	Color8(120, 96, 70),    # Abraum gewachsen
-	Color8(188, 152, 92),   # Goldkies gewachsen
-	Color8(106, 86, 64),    # Abraum lose
-	Color8(178, 142, 80),   # Goldkies lose
-	Color8(178, 174, 162),  # Waschberge
-	Color8(200, 182, 134),  # Sand
-	Color8(90, 80, 64),     # Schlamm
-	Color8(152, 152, 148),  # Beton
-	Color8(168, 160, 148),  # Fels frisch
+	Color8(84, 98, 50),    # Gras
+	Color8(68, 60, 42),     # Waldboden
+	Color8(114, 104, 88),  # Weg
+	Color8(122, 107, 84),  # Sohle/Berme (heller Kies)
+	Color8(112, 105, 96),  # Fels
+	Color8(116, 88, 60),    # Abraum gewachsen
+	Color8(168, 128, 66),   # Goldkies gewachsen
+	Color8(104, 82, 58),    # Abraum lose
+	Color8(168, 128, 66),   # Goldkies lose
+	Color8(140, 134, 124),  # Waschberge
+	Color8(142, 124, 90),  # Sand
+	Color8(78, 66, 50),     # Schlamm
+	Color8(122, 120, 115),  # Beton
+	Color8(110, 107, 103),  # Fels frisch
 ]
+## Farben der Schichten – dieselben wie in erde.hpp
+const C_TOP := Color(0.335, 0.250, 0.170)
+const C_LEHM := Color(0.455, 0.345, 0.235)
+const C_KIES := Color(0.690, 0.525, 0.270)
+const C_FELS := Color(0.43, 0.42, 0.405)
 
 var terrain: GGTerrain
-var tiles: Array[MeshInstance3D] = []
-var lods: Array[ArrayMesh] = []
-var tile_lod := PackedInt32Array()
-var mats: Array[ShaderMaterial] = []
-var h_img: Array[Image] = []
-var k_img: Array[Image] = []
-var h_tex: Array[ImageTexture] = []
-var k_tex: Array[ImageTexture] = []
+var soil: GGSoil
+var near_mat: ShaderMaterial
+var far_mat: ShaderMaterial
+var blocks: Array[MeshInstance3D] = []
+var fine := {}                    ## Nummer der feinen Kachel → MeshInstance3D (entsteht beim ersten Gebrauch)
 var water: MeshInstance3D
-var uploads := 0                     ## Statistik
-var _shader: Shader
-var _palette := PackedVector3Array()
+var grass: MultiMeshInstance3D
+var uploads := 0                  ## Statistik
+var lod_scale := 1.0
+var _near_lods: Array[ArrayMesh] = []
+var _far_lods: Array[ArrayMesh] = []
+var _fine_lod := {}
+var _block_near := PackedByteArray()
+var _rids: Array[RID] = []
+var _grains: Array[MultiMeshInstance3D] = []
+var _meadow := PackedByteArray()  ## je 16-m-Feld: Wiese in der Nähe
+var _tick := 0
+var _hills := FastNoiseLite.new()
+
+
+static func tex(n: String) -> Texture2D:
+	return load(DIR + "tex/%s.png" % n)
+
+
+static func shader_mat(n: String) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load(DIR + "shaders/%s.gdshader" % n)
+	return m
 
 
 func build(t: GGTerrain) -> void:
 	terrain = t
+	soil = t.soil
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	_shader = Shader.new()
-	_shader.code = SHADER
-	for c: Color in COLORS:
-		var l := c.srgb_to_linear()
-		_palette.append(Vector3(l.r, l.g, l.b))
-	while _palette.size() < 16:
-		_palette.append(Vector3(1, 0, 1))
-	for s: int in LOD_STEPS:
-		lods.append(_grid_mesh(s))
-	var n := GGTerrain.TILES
-	tile_lod.resize(n * n)
-	for tj in n:
-		for ti in n:
-			var mi := MeshInstance3D.new()
-			mi.name = "Kachel_%d_%d" % [ti, tj]
-			mi.position = Vector3(GGTerrain.X0 + ti * GGTerrain.TILE * GGTerrain.RES, 0.0,
-				GGTerrain.Z0 + tj * GGTerrain.TILE * GGTerrain.RES)
-			mi.mesh = lods[3]
-			var mat := ShaderMaterial.new()
-			mat.shader = _shader
-			mat.set_shader_parameter("tile_idx", Vector2(ti * GGTerrain.TILE, tj * GGTerrain.TILE))
-			mat.set_shader_parameter("res", GGTerrain.RES)
-			mat.set_shader_parameter("skirt", SKIRT)
-			mat.set_shader_parameter("water_y", t.water_y)
-			mat.set_shader_parameter("palette", _palette)
-			var hi := Image.create(GGTerrain.TILE + 1, GGTerrain.TILE + 1, false, Image.FORMAT_RF)
-			var ki := Image.create(GGTerrain.TILE + 1, GGTerrain.TILE + 1, false, Image.FORMAT_R8)
-			var ht := ImageTexture.create_from_image(hi)
-			var kt := ImageTexture.create_from_image(ki)
-			mat.set_shader_parameter("h_tex", ht)
-			mat.set_shader_parameter("k_tex", kt)
-			mi.material_override = mat
-			mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-			add_child(mi)
-			tiles.append(mi)
-			mats.append(mat)
-			h_img.append(hi)
-			k_img.append(ki)
-			h_tex.append(ht)
-			k_tex.append(kt)
-			tile_lod[tj * n + ti] = 3
-	for i in tiles.size():
-		_upload(i)
-	t.tile_dirty.fill(0)
-	t.dirty_count = 0
+	_textures()
+	_tiles()
+	_build_grains()
+	_build_grass()
 	_build_water()
+	_build_surroundings()
 
 
-## Gitter für eine Detailstufe (step Felder je Kante), Ecken: UV = Index des Punkts in der Kachel.
-func _grid_mesh(step: int) -> ArrayMesh:
-	var m := GGTerrain.TILE / step
-	var verts := PackedVector3Array()
-	var uvs := PackedVector2Array()
-	var cols := PackedColorArray()
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		if soil != null:
+			soil.set_textures(RID(), RID(), RID(), RID())
+			soil.set_meshes(RID(), RID(), RID())
+		for r in _rids:
+			RenderingServer.free_rid(r)
+		_rids.clear()
+
+
+# --- Gelände --------------------------------------------------------------------------------------------------
+
+func _textures() -> void:
+	var maps := _map_textures()
+	near_mat = shader_mat("boden_nah")
+	far_mat = shader_mat("boden_fern")
+	for far in 2:
+		for color in 2:
+			_rids.append(RenderingServer.texture_2d_layered_create(soil.create_images(color == 1, far == 1), RenderingServer.TEXTURE_LAYERED_2D_ARRAY))
+	soil.set_textures(_rids[0], _rids[1], _rids[2], _rids[3])
+	var wr := terrain.water_rect
+	for i in 2:
+		var m: ShaderMaterial = [near_mat, far_mat][i]
+		RenderingServer.material_set_param(m.get_rid(), "hmap", _rids[i * 2])
+		RenderingServer.material_set_param(m.get_rid(), "cmap", _rids[i * 2 + 1])
+		for n: String in ["soil", "cut", "grass", "noise"]:
+			m.set_shader_parameter(n + "_tex", tex(n))
+		for k: String in maps:
+			m.set_shader_parameter(k, maps[k])
+		m.set_shader_parameter("c_top", C_TOP)
+		m.set_shader_parameter("c_lehm", C_LEHM)
+		m.set_shader_parameter("c_kies", C_KIES)
+		m.set_shader_parameter("c_fels", C_FELS)
+		m.set_shader_parameter("water_y", terrain.water_y)
+		m.set_shader_parameter("water_rect", Vector4(wr.position.x, wr.position.y, wr.end.x, wr.end.y))
+
+
+## Karte der unberührten Oberfläche: Farbe, Anteile (Wiese, Beton, Fels, Waldboden) und Tiefe der Schichten
+func _map_textures() -> Dictionary:
+	var t := terrain
+	var np := GGTerrain.NP
+	var count := np * np
+	var col := PackedByteArray()
+	var art := PackedByteArray()
+	var tief := PackedFloat32Array()
+	col.resize(count * 4)
+	art.resize(count * 4)
+	tief.resize(count * 2)
+	_meadow.resize(256)
+	for k in count:
+		var kd := t.skind[k]
+		var c: Color = COLORS[kd]
+		col[k * 4] = c.r8
+		col[k * 4 + 1] = c.g8
+		col[k * 4 + 2] = c.b8
+		col[k * 4 + 3] = 255
+		art[k * 4] = 255 if kd == GGTerrain.VK.GRAS else 0
+		art[k * 4 + 1] = 255 if kd == GGTerrain.VK.BETON else 0
+		art[k * 4 + 2] = 255 if kd == GGTerrain.VK.FELS else 0
+		art[k * 4 + 3] = 255 if kd == GGTerrain.VK.WALDBODEN else 0
+		tief[k * 2] = t.nat0[k] - t.pay[k]
+		tief[k * 2 + 1] = t.nat0[k] - t.base[k]
+		if kd == GGTerrain.VK.GRAS:
+			_meadow[mini(k / np / 32, 15) * 16 + mini(k % np / 32, 15)] = 1
+	var ci := Image.create_from_data(np, np, false, Image.FORMAT_RGBA8, col)
+	var ai := Image.create_from_data(np, np, false, Image.FORMAT_RGBA8, art)
+	ci.generate_mipmaps()
+	ai.generate_mipmaps()
+	var ti := Image.create_from_data(np, np, false, Image.FORMAT_RGF, tief.to_byte_array())
+	return {"karte": ImageTexture.create_from_image(ci), "art": ImageTexture.create_from_image(ai), "schicht": ImageTexture.create_from_image(ti)}
+
+
+## Gitter mit nach unten gezogener Schürze. VERTEX.y = Tiefe der Schürze
+func _grid(step: int, cell: float, mat: Material) -> ArrayMesh:
+	var n := 64 / step
+	var w := n + 3
+	var v := PackedVector3Array()
 	var idx := PackedInt32Array()
-	var r := GGTerrain.RES
-	for j in m + 1:
-		for i in m + 1:
-			verts.append(Vector3(i * step * r, 0.0, j * step * r))
-			uvs.append(Vector2(i * step, j * step))
-			cols.append(Color(0, 0, 0))
-	for j in m:
-		for i in m:
-			var a := j * (m + 1) + i
-			# abwechselnde Diagonale – unregelmäßigere Facetten
-			if (i + j) % 2 == 0:
-				idx.append_array([a, a + 1, a + m + 1, a + 1, a + m + 2, a + m + 1])
+	for j in range(-1, n + 2):
+		for i in range(-1, n + 2):
+			var sk := i < 0 or j < 0 or i > n or j > n
+			v.append(Vector3(clampi(i, 0, n) * step * cell, (-0.6 - 1.2 * step * cell) if sk else 0.0, clampi(j, 0, n) * step * cell))
+	for j in w - 1:
+		for i in w - 1:
+			var a := j * w + i
+			if (i + j) & 1:
+				idx.append_array([a, a + 1, a + w, a + 1, a + w + 1, a + w])
 			else:
-				idx.append_array([a, a + 1, a + m + 2, a, a + m + 2, a + m + 1])
-	# Schürzen: Randpunkte doppelt, nach unten versetzt (COLOR.r = 1)
-	var edges := [[], [], [], []]
-	for s in m + 1:
-		edges[0].append(s)                         # oben (j = 0), i steigt
-		edges[1].append(s * (m + 1) + m)           # rechts (i = m), j steigt
-		edges[2].append(m * (m + 1) + (m - s))     # unten (j = m), i fällt
-		edges[3].append((m - s) * (m + 1))         # links (i = 0), j fällt
-	for e: Array in edges:
-		var first := verts.size()
-		for v: int in e:
-			verts.append(verts[v])
-			uvs.append(uvs[v])
-			cols.append(Color(1, 0, 0))
-		for s in e.size() - 1:
-			var a: int = e[s]
-			var b: int = e[s + 1]
-			var a2 := first + s
-			var b2 := first + s + 1
-			# Umlauf außen herum im Uhrzeigersinn von oben → Schürze zeigt nach außen
-			idx.append_array([a, a2, b, b, a2, b2])
+				idx.append_array([a, a + 1, a + w + 1, a, a + w + 1, a + w])
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = verts
-	arr[Mesh.ARRAY_TEX_UV] = uvs
-	arr[Mesh.ARRAY_COLOR] = cols
-	var nrm := PackedVector3Array()
-	nrm.resize(verts.size())
-	nrm.fill(Vector3.UP)
-	arr[Mesh.ARRAY_NORMAL] = nrm
+	arr[Mesh.ARRAY_VERTEX] = v
 	arr[Mesh.ARRAY_INDEX] = idx
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	var size := GGTerrain.TILE * r
-	mesh.custom_aabb = AABB(Vector3(-0.5, -6.0, -0.5), Vector3(size + 1.0, 30.0, size + 1.0))
-	return mesh
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	m.surface_set_material(0, mat)
+	return m
 
 
-func _upload(ti: int) -> void:
-	var t := terrain
-	var n := GGTerrain.TILES
-	var tx := ti % n
-	var tz := ti / n
-	var w := GGTerrain.TILE + 1
-	var i0 := tx * GGTerrain.TILE
-	var j0 := tz * GGTerrain.TILE
-	var hf := PackedFloat32Array()
-	var kb := PackedByteArray()
-	for j in w:
-		var k0 := (j0 + j) * GGTerrain.NP + i0
-		hf.append_array(t.h.slice(k0, k0 + w))
-		kb.append_array(t.vk.slice(k0, k0 + w))
-	h_img[ti].set_data(w, w, false, Image.FORMAT_RF, hf.to_byte_array())
-	k_img[ti].set_data(w, w, false, Image.FORMAT_R8, kb)
-	h_tex[ti].update(h_img[ti])
-	k_tex[ti].update(k_img[ti])
-	uploads += 1
+func _tiles() -> void:
+	for s: int in [1, 2, 4]:
+		_near_lods.append(_grid(s, TILE / 64.0, near_mat))
+		_far_lods.append(_grid(s, BLOCK / 64.0, far_mat))
+	_block_near.resize(BLOCKS * BLOCKS)
+	for b in BLOCKS * BLOCKS:
+		var mi := MeshInstance3D.new()
+		mi.mesh = _far_lods[1]
+		mi.position = Vector3(GGTerrain.X0 + (b % BLOCKS) * BLOCK, 0, GGTerrain.Z0 + (b / BLOCKS) * BLOCK)
+		add_child(mi)
+		blocks.append(mi)
+		_bounds(-1 - b)
+
+
+func _bounds(t: int) -> void:
+	var far := t < 0
+	var mi: MeshInstance3D = blocks[-1 - t] if far else fine.get(t)
+	if mi == null:
+		return
+	var b: Vector2 = soil.far_bounds(-1 - t) if far else soil.tile_bounds(t)
+	var s := BLOCK if far else TILE
+	mi.custom_aabb = AABB(Vector3(0, b.x - 1.2, 0), Vector3(s, b.y - b.x + 1.5, s))
+
+
+func _fine_tile(t: int) -> MeshInstance3D:
+	if fine.has(t):
+		return fine[t]
+	var mi := MeshInstance3D.new()
+	mi.mesh = _near_lods[2]
+	mi.position = Vector3(GGTerrain.X0 + (t % FINE) * TILE, 0, GGTerrain.Z0 + (t / FINE) * TILE)
+	add_child(mi)
+	fine[t] = mi
+	_fine_lod[t] = 2
+	_bounds(t)
+	return mi
+
+
+static func _dist(cam: Vector3, p: Vector3, size: float) -> float:
+	var h := size * 0.5
+	var dx := maxf(absf(cam.x - p.x - h) - h, 0.0)
+	var dz := maxf(absf(cam.z - p.z - h) - h, 0.0)
+	return sqrt(dx * dx + dz * dz)
+
+
+func _choose_lods(cam: Vector3) -> void:
+	var lift := maxf(0.0, cam.y - 30.0) * 0.8       # aus der Höhe genügt das grobe Raster
+	for b in blocks.size():
+		var mi := blocks[b]
+		var d := (_dist(cam, mi.position, BLOCK) + lift) / lod_scale
+		var near := d < NEAR + (4.0 if _block_near[b] else 0.0)
+		if near != (_block_near[b] == 1):
+			_block_near[b] = 1 if near else 0
+			mi.visible = not near
+			for q in 16:
+				_fine_tile((b / BLOCKS * 4 + q / 4) * FINE + b % BLOCKS * 4 + q % 4).visible = near
+		if near:
+			for q in 16:
+				var t := (b / BLOCKS * 4 + q / 4) * FINE + b % BLOCKS * 4 + q % 4
+				var f: MeshInstance3D = fine[t]
+				var df := (_dist(cam, f.position, TILE) + lift) / lod_scale
+				var l := 0 if df < 10.0 else (1 if df < 22.0 else 2)
+				if l != int(_fine_lod[t]):
+					_fine_lod[t] = l
+					f.mesh = _near_lods[l]
+		else:
+			mi.mesh = _far_lods[0 if d < 55.0 else (1 if d < 140.0 else 2)]
+
+
+# --- Körner, Brocken, Spuren ----------------------------------------------------------------------------------
+
+## Erdklumpen mit Radius 1: Kugel aus Dreiecken, mit Rauschen verbeult
+static func lump_mesh(smooth: bool, bump: float, seed_: int) -> ArrayMesh:
+	var g := (1.0 + sqrt(5.0)) * 0.5
+	var o := PackedVector3Array()
+	var tri: Array = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8],
+		[3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]]
+	for q: Vector3 in [Vector3(-1, g, 0), Vector3(1, g, 0), Vector3(-1, -g, 0), Vector3(1, -g, 0), Vector3(0, -1, g), Vector3(0, 1, g),
+			Vector3(0, -1, -g), Vector3(0, 1, -g), Vector3(g, 0, -1), Vector3(g, 0, 1), Vector3(-g, 0, -1), Vector3(-g, 0, 1)]:
+		o.append(q.normalized())
+	if smooth:
+		var mid := {}
+		var out := []
+		for t: Array in tri:
+			var m := []
+			for e in 3:
+				var a: int = t[e]
+				var b: int = t[(e + 1) % 3]
+				var key := mini(a, b) * 1000 + maxi(a, b)
+				if not mid.has(key):
+					mid[key] = o.size()
+					o.append((o[a] + o[b]).normalized())
+				m.append(mid[key])
+			out.append_array([[t[0], m[0], m[2]], [t[1], m[1], m[0]], [t[2], m[2], m[1]], [m[0], m[1], m[2]]])
+		tri = out
+	var fn := FastNoiseLite.new()
+	fn.seed = seed_
+	fn.frequency = 1.1
+	fn.fractal_octaves = 2
+	for i in o.size():
+		o[i] *= 1.0 + bump * clampf(fn.get_noise_3dv(o[i]) * 2.4, -1, 1)
+	var nor := PackedVector3Array()
+	nor.resize(o.size())
+	var idx := PackedInt32Array()
+	for t: Array in tri:
+		var n := (o[t[1]] - o[t[0]]).cross(o[t[2]] - o[t[0]])
+		for i: int in t:
+			nor[i] += n
+		idx.append_array([t[0], t[2], t[1]])
+	for i in o.size():
+		nor[i] = (nor[i].normalized() + o[i].normalized() * 0.3).normalized()
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = o
+	arr[Mesh.ARRAY_NORMAL] = nor
+	arr[Mesh.ARRAY_INDEX] = idx
+	var am := ArrayMesh.new()
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return am
+
+
+func _multi(mesh: Mesh, room: int, colors: bool) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = colors
+	mm.mesh = mesh
+	mm.instance_count = room
+	var n := MultiMeshInstance3D.new()
+	n.multimesh = mm
+	n.custom_aabb = AABB(Vector3(-130, -20, -130), Vector3(260, 60, 260))
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(n)
+	return n
+
+
+func _build_grains() -> void:
+	var mat := shader_mat("grain")
+	mat.set_shader_parameter("soil_tex", tex("soil"))
+	var room := soil.grain_room()
+	for i in 2:
+		var m := lump_mesh(i == 0, 0.24, 3 + i)
+		m.surface_set_material(0, mat)
+		var n := _multi(m, room[i], true)
+		n.multimesh.visible_instance_count = 0
+		if i == 0:
+			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		_grains.append(n)
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(1.03, 0.20)                   # die Breite der Kette steckt im Maßstab der Spur
+	var mm := shader_mat("mark")
+	mm.render_priority = -2
+	pm.material = mm
+	var marks := _multi(pm, soil.mark_room(), false)
+	var z := PackedFloat32Array()
+	z.resize(soil.mark_room() * 12)
+	marks.multimesh.buffer = z
+	soil.set_meshes(_grains[0].multimesh.get_rid(), _grains[1].multimesh.get_rid(), marks.multimesh.get_rid())
+
+
+# --- Gras, Teich, Umland --------------------------------------------------------------------------------------
+
+func _build_grass() -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var r := RandomNumberGenerator.new()
+	r.seed = 4
+	for b in 6:
+		var a := r.randf() * TAU
+		var d := Vector3(cos(a), 0, sin(a))
+		var s := Vector3(-d.z, 0, d.x) * r.randf_range(0.010, 0.017)
+		var o := d * r.randf_range(0.0, 0.11)
+		var h := r.randf_range(0.16, 0.34)
+		var ln := r.randf_range(0.04, 0.16)
+		var p0 := o - s
+		var p1 := o + s
+		var m0 := o + d * ln * 0.35 - s * 0.7 + Vector3.UP * h * 0.6
+		var m1 := m0 + s * 1.4
+		var t := o + d * ln + Vector3.UP * h
+		for q: Array in [[p0, 0.0], [p1, 0.0], [m1, 0.6], [p0, 0.0], [m1, 0.6], [m0, 0.6], [m0, 0.6], [m1, 0.6], [t, 1.0]]:
+			st.set_uv(Vector2(0, q[1]))
+			st.set_normal(Vector3.UP)
+			st.add_vertex(q[0])
+	var mat := shader_mat("gras")
+	mat.set_shader_parameter("noise_tex", tex("noise"))
+	mat.set_shader_parameter("art", near_mat.get_shader_parameter("art"))
+	RenderingServer.material_set_param(mat.get_rid(), "hmap", _rids[2])
+	var n := 84
+	grass = _multi(st.commit(), n * n, false)
+	grass.material_override = mat
+	grass.custom_aabb = AABB(Vector3(-200, -60, -200), Vector3(400, 160, 400))
+	grass.visible = false
+	for k in n * n:
+		var p := Vector3((k % n + r.randf()) * 36.0 / n - 18.0, 0, (k / n + r.randf()) * 36.0 / n - 18.0)
+		grass.multimesh.set_instance_transform(k, Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3.ONE * r.randf_range(0.7, 1.25)), p))
+
+
+func _near_meadow(cam: Vector3) -> bool:
+	for dz: float in [-16.0, 0.0, 16.0]:
+		for dx: float in [-16.0, 0.0, 16.0]:
+			var i := int(floorf((cam.x + dx + 128.0) / 16.0))
+			var j := int(floorf((cam.z + dz + 128.0) / 16.0))
+			if i >= 0 and j >= 0 and i < 16 and j < 16 and _meadow[j * 16 + i]:
+				return true
+	return false
 
 
 func _build_water() -> void:
-	var t := terrain
-	var r := t.water_rect
+	var r := terrain.water_rect
 	var pm := PlaneMesh.new()
 	pm.size = r.size
-	pm.subdivide_width = 4
-	pm.subdivide_depth = 4
 	water = MeshInstance3D.new()
 	water.name = "Teich"
 	water.mesh = pm
-	water.position = Vector3(r.get_center().x, t.water_y, r.get_center().y)
+	water.position = Vector3(r.get_center().x, terrain.water_y, r.get_center().y)
 	var mat := ShaderMaterial.new()
-	var sh := Shader.new()
-	sh.code = WATER_SHADER
-	mat.shader = sh
+	mat.shader = Shader.new()
+	mat.shader.code = WATER_SHADER
 	water.material_override = mat
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	water.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(water)
 
 
-## Je Bild: geänderte Kacheln hochladen, Detailstufen nach Kameraabstand wählen.
-func update_view(cam_pos: Vector3) -> void:
-	var t := terrain
-	if t.dirty_count > 0:
-		var done := 0
-		for i in tiles.size():
-			if t.tile_dirty[i] == 0:
-				continue
-			# nahe Kacheln zuerst – ferne dürfen ein paar Bilder warten
-			if done >= UPLOADS_PER_FRAME:
-				break
-			t.tile_dirty[i] = 0
-			t.dirty_count -= 1
-			_upload(i)
-			done += 1
-	var n := GGTerrain.TILES
-	var size := GGTerrain.TILE * GGTerrain.RES
-	for i in tiles.size():
-		var x0 := GGTerrain.X0 + (i % n) * size
-		var z0 := GGTerrain.Z0 + (i / n) * size
-		var dx := maxf(0.0, maxf(x0 - cam_pos.x, cam_pos.x - (x0 + size)))
-		var dz := maxf(0.0, maxf(z0 - cam_pos.z, cam_pos.z - (z0 + size)))
-		var d := sqrt(dx * dx + dz * dz) + maxf(0.0, cam_pos.y - 25.0) * 0.6
-		var cur := tile_lod[i]
-		var want := 3
-		for l in LOD_DIST.size():
-			if d < float(LOD_DIST[l]) + (4.0 if l >= cur else -4.0):
-				want = l
-				break
-		if want != cur:
-			tile_lod[i] = want
-			tiles[i].mesh = lods[want]
+## Höhe des Landes außerhalb der Karte: schließt am Rand an und läuft in sanfte Hügel aus
+func outer_height(x: float, z: float) -> float:
+	var h := terrain.nat0
+	var i := clampi(int(roundf((x - GGTerrain.X0) / GGTerrain.RES)), 0, GGTerrain.N)
+	var j := clampi(int(roundf((z - GGTerrain.Z0) / GGTerrain.RES)), 0, GGTerrain.N)
+	var d := maxf(absf(x), absf(z)) - 128.0
+	return lerpf(h[j * GGTerrain.NP + i], 15.0 + _hills.get_noise_2d(x, z) * minf(26.0, d * 0.12), smoothstep(0.0, 60.0, d))
 
 
-## Dreiecke der gerade gewählten Detailstufen (Statistik, Tests).
-func triangle_count() -> int:
-	var tri := 0
-	for i in tiles.size():
-		var m := GGTerrain.TILE / int(LOD_STEPS[tile_lod[i]])
-		tri += m * m * 2 + 8 * m
-	return tri
+func _build_surroundings() -> void:
+	_hills.seed = 5
+	_hills.frequency = 0.006
+	var mat := shader_mat("umland")
+	mat.set_shader_parameter("grass_tex", tex("grass"))
+	mat.set_shader_parameter("noise_tex", tex("noise"))
+	for ring: Array in [[128.0, 192.0, 4.0], [192.0, 832.0, 32.0]]:
+		var inner: float = ring[0]
+		var outer: float = ring[1]
+		var step: float = ring[2]
+		var n := int(outer * 2.0 / step)
+		var w := n + 1
+		var hh := PackedFloat32Array()
+		for j in w:
+			for i in w:
+				hh.append(outer_height(i * step - outer, j * step - outer))
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for j in w:
+			for i in w:
+				var hx := hh[j * w + mini(i + 1, n)] - hh[j * w + maxi(i - 1, 0)]
+				var hz := hh[mini(j + 1, n) * w + i] - hh[maxi(j - 1, 0) * w + i]
+				st.set_normal(Vector3(-hx, 2.0 * step, -hz).normalized())
+				st.add_vertex(Vector3(i * step - outer, hh[j * w + i], j * step - outer))
+		for j in n:
+			for i in n:
+				if maxf(absf((i + 0.5) * step - outer), absf((j + 0.5) * step - outer)) < inner:
+					continue
+				var a := j * w + i
+				for q: int in [a, a + 1, a + w, a + 1, a + w + 1, a + w]:
+					st.add_index(q)
+		var mi := MeshInstance3D.new()
+		mi.mesh = st.commit()
+		mi.material_override = mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if inner > 128.0:
+			mi.position.y = -0.4
+		add_child(mi)
+
+
+# --- Je Bild --------------------------------------------------------------------------------------------------
+
+func update_view(cam: Vector3) -> void:
+	for t in soil.upload(cam, UPLOADS):
+		_bounds(t)
+		uploads += 1
+	var shown: Vector2i = soil.draw(Engine.get_physics_interpolation_fraction(), cam)
+	_grains[0].visible = shown.x > 0
+	_grains[1].visible = shown.y > 0
+	if _tick % 8 == 0:
+		_choose_lods(cam)
+		grass.visible = _near_meadow(cam) and cam.y < 45.0
+	_tick += 1
+	if grass.visible:
+		(grass.material_override as ShaderMaterial).set_shader_parameter("center", cam)
+
+
+## Alles neu hochladen (nach dem Laden oder Zurücksetzen).
+func refresh_all(cam: Vector3) -> void:
+	soil.redraw()
+	for t in soil.upload(cam, 99999):
+		_bounds(t)
+	_tick = 0

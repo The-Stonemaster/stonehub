@@ -40,12 +40,13 @@ build_game() {
 	"$GODOT" --headless --path "$ROOT/game" --import > "$BUILD/game-import.log" 2>&1 || true
 	"$GODOT" --headless --path "$ROOT/game" --export-release "Linux" "$BUILD/game/stonehub.x86_64" > "$BUILD/game-export.log" 2>&1 || true
 	require_file "$BUILD/game/stonehub.x86_64" "$BUILD/game-export.log"
+	require_file "$BUILD/game/libgoldgestein.linux.x86_64.so" "$BUILD/game-export.log"
 	printf '%s\n' "$VERSION" > "$BUILD/game/VERSION"
 	"$GODOT" --headless --script "$ROOT/tools/write_license.gd" -- "$BUILD/game/LICENSE-GODOT.txt" > /dev/null 2>&1 || true
 	require_file "$BUILD/game/LICENSE-GODOT.txt"
 	local zip="$OUT/stonehub-$VERSION.zip"
 	rm -f "$zip" "$zip.sha256"
-	(cd "$BUILD/game" && zip -q -X -9 "$zip" stonehub.x86_64 VERSION LICENSE-GODOT.txt)
+	(cd "$BUILD/game" && zip -q -X -9 "$zip" stonehub.x86_64 libgoldgestein.linux.x86_64.so VERSION LICENSE-GODOT.txt)
 	(cd "$OUT" && sha256sum "stonehub-$VERSION.zip" > "stonehub-$VERSION.zip.sha256")
 	echo "-> $zip"
 	echo "-> $zip.sha256"

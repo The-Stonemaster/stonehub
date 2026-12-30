@@ -10,9 +10,9 @@ const PAGES := [
 		["Tablet (Karte, Anlage, Händler, Gold)", "Select", "Tab"],
 		["Fahrzeug wechseln", "B", "V"],
 		["Kamera: Verfolger / Führerhaus", "Y", "C"],
-		["Umsehen", "L1 halten + rechter Stick", "Alt + Pfeiltasten"],
+		["Umsehen an / aus (rechter Stick)", "R3 (oder L1 halten, außer Bagger)", "Strg + Pfeiltasten"],
 		["Zoom (Verfolger)", "Steuerkreuz ↑ / ↓", "Bild ↑ / Bild ↓"],
-		["Hupe", "A", "H"],
+		["Hupe · Arbeitslicht", "A · X", "H · L"],
 		["Pause, Speichern, Bergen", "Start", "Esc"],
 	], "tips": [
 		"Graben → Waschen → Verkaufen: Goldkies (hellbraun) liegt unter dem Abraum (dunkelbraun). Abraum bringt nichts – schieb ihn beiseite oder kipp ihn auf eine Halde.",
@@ -24,9 +24,10 @@ const PAGES := [
 		["Stiel aus / ein", "linker Stick ↑ / ↓", "W / S"],
 		["Ausleger senken / heben", "rechter Stick ↑ / ↓", "↑ / ↓"],
 		["Löffel ankippen / auskippen", "rechter Stick ← / →", "← / →"],
-		["Fahren vor / zurück", "R2 / L2", "E / Q"],
-		["Auf der Stelle drehen", "Steuerkreuz ← →", "Z / X"],
-		["Feinsteuerung", "R1 halten", "Umschalt"],
+		["Linke Kette vor / zurück", "L2 / L1", "Q / Alt"],
+		["Rechte Kette vor / zurück", "R2 / R1", "E / Umschalt"],
+		["Fahren und drehen", "Steuerkreuz", "Bild ↑ / ↓ · Z / X"],
+		["Fahrstufe", "L3", "G"],
 	], "tips": [
 		"ISO-Steuerung wie auf der Baustelle. Gegraben wird, wenn die Zähne durch den Boden gezogen werden – mit dem Stiel zur Maschine hin, Löffel dabei ankippen.",
 		"Ein voller Löffel weit draußen über der Seite kann die Maschine kippen. Harter Kies und Fels bremsen die Hydraulik bis zum Stillstand.",
@@ -37,7 +38,7 @@ const PAGES := [
 		["Mulde kippen / senken", "rechter Stick ↑ / ↓", "↑ / ↓"],
 	], "tips": [
 		"Beladen lässt sich vom Bagger oder Radlader. Je voller, desto schwerer und langsamer – bergauf braucht es Kraft.",
-		"Zum Abkippen rückwärts an die Bunkerkante fahren (Vorderkipper: vorwärts) und die Mulde hochfahren.",
+		"Zum Abkippen rückwärts bis an die Anschlagkante fahren (Vorderkipper: vorwärts) und die Mulde hochfahren.",
 	]},
 	{"title": "Radlader", "rows": [
 		["Gas / Bremse (im Stand: rückwärts)", "R2 / L2", "E / Q"],

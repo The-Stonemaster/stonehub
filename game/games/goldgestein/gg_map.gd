@@ -21,6 +21,10 @@ const RAMP_TOP := Vector2(18, -6)
 const PLATFORM := Rect2(18, -13, 11.5, 21.0)      ## Kipp-Bühne: Aufgabebunker (Norden) und Vorratsbunker (Süden), beide an der Ostkante
 const PLATFORM_Y := 2.0
 const RAMP_HALF_W := 4.0
+## Anschlagkante vor den Trichtern: Betonschwelle über die ganze Ostkante der Bühne. Räder und Ketten kommen nicht
+## über STOP_X hinaus (GGVehicle), Mulde, Schaufel und Löffel reichen darüber hinweg.
+const STOP_X := 29.05
+const STOP_H := 0.6
 const HOPPER_POS := Vector3(31.8, 0.0, -6.0)      ## Mitte des Aufgabebunkers der Anlage (Boden)
 const PLANT_POS := Vector3(37.0, 0.0, -6.0)       ## Bezugspunkt der Anlage
 const BUNKER_POS := Vector3(32.6, 0.0, 2.6)       ## Vorratsbunker neben dem Aufgabebunker (Öffnung an der Bühne)
@@ -362,7 +366,7 @@ func _place_trees(noise: FastNoiseLite) -> void:
 			continue
 		# Abstand zur Kante: nicht direkt am Abbruch
 		var low := minf(minf(t.height_at(x + 4, z), t.height_at(x - 4, z)), minf(t.height_at(x, z + 4), t.height_at(x, z - 4)))
-		if t.h[k] - low > 1.2:
+		if t.nat0[k] - low > 1.2:
 			continue
 		var dens := noise.get_noise_2d(x * 1.7 + 40.0, z * 1.7) * 0.5 + 0.5
 		if rng.randf() > 0.35 + dens * 0.65:
@@ -375,7 +379,7 @@ func _place_trees(noise: FastNoiseLite) -> void:
 		if not ok:
 			continue
 		var kind_t := 0 if rng.randf() < 0.62 else (1 if rng.randf() < 0.6 else 2)
-		trees.append(Vector4(x, t.h[k], z, kind_t + rng.randf_range(0.0, 0.9)))
+		trees.append(Vector4(x, t.nat0[k], z, kind_t + rng.randf_range(0.0, 0.9)))
 	# Felsbrocken am Fuß der Wände und auf den Bermen
 	tries = 0
 	while rocks.size() < 60 and tries < 6000:
@@ -385,10 +389,10 @@ func _place_trees(noise: FastNoiseLite) -> void:
 		var k := t.index_at(x, z)
 		if k < 0 or t.skind[k] != GGTerrain.VK.BANK:
 			continue
-		var steep := maxf(maxf(t.height_at(x + 3, z), t.height_at(x - 3, z)), maxf(t.height_at(x, z + 3), t.height_at(x, z - 3))) - t.h[k]
+		var steep := maxf(maxf(t.height_at(x + 3, z), t.height_at(x - 3, z)), maxf(t.height_at(x, z + 3), t.height_at(x, z - 3))) - t.nat0[k]
 		if steep < 2.0:
 			continue
-		rocks.append(Vector4(x, t.h[k], z, rng.randf_range(0.5, 1.4)))
+		rocks.append(Vector4(x, t.nat0[k], z, rng.randf_range(0.5, 1.4)))
 
 
 # --- Hilfen ---------------------------------------------------------------------------------------------------

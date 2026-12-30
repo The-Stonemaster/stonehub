@@ -8,9 +8,9 @@ extends Node3D
 ## Ablauf: Titelbild (Rundflug über den Steinbruch) → Spielstand 1–3 (neu / weiter) → Spiel.
 ## Im Spiel: Select Tablet · B Fahrzeug wechseln · Y Kamera · Start Pause (Weiter, Bergen, Steuerung, Speichern,
 ## Speichern und zum Titel, Speichern und zum Hauptmenü). Automatisches Speichern alle 3 Minuten.
-## Aufbau: gg_world.gd Welt · gg_terrain*.gd Gelände · gg_flow.gd Schüttgut · gg_vehicle.gd + gg_excavator.gd,
-##         gg_truck.gd, gg_loader.gd, gg_dozer.gd Fahrzeuge · gg_tool.gd Werkzeug im Boden · gg_plant.gd Anlage ·
-##         gg_state.gd / gg_save.gd Spielstand · gg_models.gd / gg_cab.gd / gg_site_art.gd Grafik ·
+## Aufbau: gg_world.gd Welt · gg_terrain*.gd Gelände (Erdphysik in C++: native/goldgestein) · gg_vehicle.gd + gg_excavator.gd,
+##         gg_truck.gd, gg_loader.gd, gg_dozer.gd Fahrzeuge · gg_plant.gd Anlage ·
+##         gg_state.gd / gg_save.gd Spielstand · gg_vehicle_art.gd / gg_excavator_art.gd / gg_site_art.gd Grafik ·
 ##         gg_hud.gd / gg_tablet.gd / gg_menu.gd / gg_help.gd Oberfläche · gg_camera.gd · gg_audio.gd
 ## Simulation im festen Takt (90 Hz); Darstellung je Bild.
 
@@ -42,6 +42,7 @@ var help: GGHelp
 var current: GGVehicle
 var save_extra := {}
 var player_input := true          ## Tests setzen das auf false und steuern die Fahrzeuge selbst
+var look_on := false               ## Umsehen eingerastet (R3)
 var _test_mode := false
 var _autosave_t := 0.0
 var _warn_t := {}
@@ -49,12 +50,15 @@ var _help_from := State.TITLE
 var _switch_list: Array[GGVehicle] = []
 var _confirm_new := false
 var _sold_flash := 0.0
+var _gpu_ms := 0.0                 ## geglättete Rechenzeit der Grafik je Bild
+var _scale_t := 0.0
 
 
 func _ready() -> void:
 	OS.low_processor_usage_mode = false  # im Spiel wird jedes Bild gezeichnet (V-Sync begrenzt)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	get_viewport().msaa_3d = Viewport.MSAA_2X
+	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	StonehubInput.ensure_menu_actions()
 	setup_input()
 	var layer := CanvasLayer.new()
@@ -99,6 +103,9 @@ static func setup_input() -> void:
 	I.add("gg_zoom_out", [I.key(KEY_PAGEDOWN), I.joy_button(JOY_BUTTON_DPAD_DOWN)])
 	I.add("gg_fine", [I.key(KEY_SHIFT), I.joy_button(JOY_BUTTON_RIGHT_SHOULDER)])
 	I.add("gg_look", [I.key(KEY_ALT), I.joy_button(JOY_BUTTON_LEFT_SHOULDER)])
+	I.add("gg_look_on", [I.key(KEY_CTRL), I.joy_button(JOY_BUTTON_RIGHT_STICK)])
+	I.add("gg_speed", [I.key(KEY_G), I.joy_button(JOY_BUTTON_LEFT_STICK)])
+	I.add("gg_light", [I.key(KEY_L), I.joy_button(JOY_BUTTON_X)])
 	I.add("gg_cam", [I.key(KEY_C), I.joy_button(JOY_BUTTON_Y)])
 	I.add("gg_switch", [I.key(KEY_V), I.joy_button(JOY_BUTTON_B)])
 	I.add("gg_horn", [I.key(KEY_H), I.joy_button(JOY_BUTTON_A)])
@@ -167,6 +174,7 @@ func _build_world() -> void:
 	site = GGSiteArt.new()
 	site.name = "Bauten"
 	add_child(site)
+	site.outer = world.view.outer_height
 	site.build(plant, world.terrain, world.map)
 	cam = GGCamera.new()
 	cam.terrain = world.terrain
@@ -246,6 +254,9 @@ func _show_title() -> void:
 		if sm.get("kaputt", false):
 			right = "unlesbar"
 			info = "Der Spielstand ist beschädigt (als .kaputt aufbewahrt). Neu beginnen überschreibt ihn."
+		elif sm.get("alt", false):
+			right = "frühere Version"
+			info = "Goldgestein wurde neu gebaut, dieser Stand passt nicht mehr. Neu beginnen – der alte Stand bleibt als Datei erhalten."
 		elif not sm.is_empty():
 			right = GGDefs.money(float(sm["geld"]))
 			info = "%s gespielt · %d %s · Tresor %s · gespeichert %s" % [GGUi.fmt_play(float(sm["zeit"])), int(sm["felder"]),
@@ -284,7 +295,7 @@ func _slot_entries(sm: Dictionary) -> Array:
 		return [{"text": "Ja, neu beginnen", "info": "Der bisherige Spielstand %d wird überschrieben." % slot},
 			{"text": "Abbrechen", "info": ""}]
 	var e: Array = []
-	if not sm.get("kaputt", false):
+	if not sm.get("kaputt", false) and not sm.get("alt", false):
 		e.append({"text": "Weiterspielen", "info": "Dort weitermachen, wo du aufgehört hast."})
 	e.append({"text": "Neu beginnen", "info": "Neuer Steinbruch auf diesem Platz (fragt noch einmal nach)."})
 	e.append({"text": "Zurück", "info": ""})
@@ -349,7 +360,6 @@ func _start_game(fresh: bool) -> void:
 		for vd: Dictionary in gs.vehicles:
 			_spawn_saved(vd)
 	site.rebuild_plant()
-	_register_sinks()
 	_take_control(clampi(gs.current, 0, world.vehicles.size() - 1))
 	_autosave_t = AUTOSAVE
 	state = State.PLAY
@@ -369,18 +379,8 @@ func _clear_vehicles() -> void:
 
 
 func _sync_claims() -> void:
-	world.terrain.owned.fill(0)
-	for id in gs.claims:
-		world.terrain.owned[int(id)] = 1
+	world.terrain.own(gs.claims.keys())
 	site.update_claims(gs.claims)
-
-
-func _register_sinks() -> void:
-	var keep: Array = []
-	for s in world.flow.sinks:
-		if s is GGVehicle:
-			keep.append(s)
-	world.flow.sinks = keep + plant.sinks()
 
 
 ## Neues Fahrzeug auf den ersten freien Stellplatz
@@ -416,7 +416,7 @@ func _restore_contents(v: GGVehicle, d: Dictionary) -> void:
 	elif v is GGLoader:
 		(v as GGLoader).set_bucket(minf(vol, (v as GGLoader).cap * 1.2), g, k)
 	elif v is GGTruck:
-		(v as GGTruck).heap.add_spread(vol, g, k)
+		(v as GGTruck).set_load(vol, g, k)
 
 
 func _contents(v: GGVehicle) -> Dictionary:
@@ -428,7 +428,7 @@ func _contents(v: GGVehicle) -> Dictionary:
 		return {"vol": l.bucket_vol, "gold": l.bucket_gold, "art": l.main_kind()}
 	if v is GGTruck:
 		var t := v as GGTruck
-		return {"vol": t.heap.vol, "gold": t.heap.gold, "art": t.heap.main_kind()}
+		return {"vol": t.load_vol, "gold": t.load_gold, "art": t.load_kind}
 	return {}
 
 
@@ -465,6 +465,7 @@ func _take_control(i: int) -> void:
 	current.controlled = true
 	current.wake()
 	gs.current = world.vehicles.find(current)
+	look_on = false
 	var keep_cab := cam.mode == GGCamera.Mode.CAB
 	cam.set_target(current, GGCamera.Mode.CAB if keep_cab else GGCamera.Mode.CHASE)
 
@@ -479,20 +480,33 @@ static func _zero_input(v: GGVehicle) -> void:
 	v.in_turn = 0.0
 	v.in_fine = false
 	v.in_horn = false
+	v.in_track_l = 0.0
+	v.in_track_r = 0.0
 
 
 func _apply_input() -> void:
 	if current == null or not player_input:
 		return
-	var look := Input.is_action_pressed("gg_look")
+	var look := looking()
 	current.in_lx = Input.get_axis("gg_lx_neg", "gg_lx_pos")
 	current.in_ly = Input.get_axis("gg_ly_neg", "gg_ly_pos")
 	current.in_rx = 0.0 if look else Input.get_axis("gg_rx_neg", "gg_rx_pos")
 	current.in_ry = 0.0 if look else Input.get_axis("gg_ry_neg", "gg_ry_pos")
+	current.in_turn = Input.get_axis("gg_turn_l", "gg_turn_r")
+	if current is GGExcavator:                      # Schultertasten: je Kette ein Hebel, vorwärts und rückwärts
+		current.in_track_l = Input.get_action_strength("gg_brake") - Input.get_action_strength("gg_look")
+		current.in_track_r = Input.get_action_strength("gg_gas") - Input.get_action_strength("gg_fine")
+		current.in_gas = 0.0 if look else Input.get_action_strength("gg_zoom_in")
+		current.in_brake = 0.0 if look else Input.get_action_strength("gg_zoom_out")
+		return
 	current.in_gas = Input.get_action_strength("gg_gas")
 	current.in_brake = Input.get_action_strength("gg_brake")
-	current.in_turn = Input.get_axis("gg_turn_l", "gg_turn_r")
 	current.in_fine = Input.is_action_pressed("gg_fine")
+
+
+## Bewegt der rechte Stick gerade die Kamera? (R3 schaltet um; außer im Bagger auch L1 halten)
+func looking() -> bool:
+	return look_on or (not current is GGExcavator and Input.is_action_pressed("gg_look"))
 
 
 func _physics_process(dt: float) -> void:
@@ -530,6 +544,7 @@ func _check_warnings(dt: float) -> void:
 func _process(delta: float) -> void:
 	if state == State.LOADING or cam == null:
 		return
+	_adapt_resolution(delta)
 	match state:
 		State.PLAY:
 			if Input.is_action_just_pressed("gg_pause"):
@@ -545,20 +560,29 @@ func _process(delta: float) -> void:
 				cam.toggle_cab()
 			if Input.is_action_just_pressed("gg_horn"):
 				audio.event("hupe")
+			if Input.is_action_just_pressed("gg_look_on"):
+				look_on = not look_on
+				hud.message("Umsehen: rechter Stick bewegt die Kamera." if look_on else "Umsehen aus.")
+			if Input.is_action_just_pressed("gg_light"):
+				current.light_on = not current.light_on
+			if current is GGExcavator:
+				if Input.is_action_just_pressed("gg_speed"):
+					current.in_fast = not current.in_fast
+					hud.message("Fahrstufe: schnell" if current.in_fast else "Fahrstufe: langsam")
 		State.PAUSE:
 			if Input.is_action_just_pressed("gg_pause") and not pause_menu.just_opened():
 				resume()
 				return
-	var look := Input.is_action_pressed("gg_look") and state == State.PLAY
+	var look := looking() and state == State.PLAY
 	var lx := Input.get_axis("gg_rx_neg", "gg_rx_pos") if look else 0.0
 	var ly := Input.get_axis("gg_ry_neg", "gg_ry_pos") if look else 0.0
-	var zoom := (Input.get_action_strength("gg_zoom_in") - Input.get_action_strength("gg_zoom_out")) if state == State.PLAY else 0.0
+	var zoom := (Input.get_action_strength("gg_zoom_in") - Input.get_action_strength("gg_zoom_out")) if state == State.PLAY and (look or not current is GGExcavator) else 0.0
 	if state != State.PAUSE:
 		cam.update_cam(delta, lx, ly, zoom)
 		world.cam_pos = cam.global_position
 		site.update(delta)
 	var playing := state in [State.PLAY, State.TABLET, State.SWITCH]
-	audio.update(delta, current, plant, world.flow, playing)
+	audio.update(delta, current, plant, world.vehicles, playing)
 	if playing:
 		hud.update_hud(delta, gs, plant, current)
 		if state == State.TABLET:
@@ -650,7 +674,7 @@ func _open_switch() -> void:
 		var dist := here.distance_to(v.global_position)
 		var info := ""
 		if v is GGTruck:
-			info = "Mulde %s / %s m³" % [GGDefs.num1((v as GGTruck).heap.vol), GGDefs.num1(float(v.def["cap"]))]
+			info = "Mulde %s / %s m³" % [GGDefs.num1((v as GGTruck).load_vol), GGDefs.num1(float(v.def["cap"]))]
 		elif v is GGExcavator:
 			info = "Löffel %s m³" % GGDefs.num1((v as GGExcavator).bucket_vol)
 		elif v is GGLoader:
@@ -692,7 +716,6 @@ func _on_tablet(kind: String, arg: String) -> void:
 				if gs.pay(float(nx["price"])):
 					plant.set_level(plant.level + 1)
 					site.rebuild_plant()
-					_register_sinks()
 					audio.event("kauf")
 					hud.message("Neue Anlage: %s." % nx["name"])
 		"ausbau":
@@ -700,7 +723,6 @@ func _on_tablet(kind: String, arg: String) -> void:
 			if not u.is_empty() and not plant.has(arg) and gs.pay(float(u["price"])):
 				plant.add_upgrade(arg)
 				site.rebuild_plant()
-				_register_sinks()
 				audio.event("kauf")
 				hud.message("%s gebaut." % u["name"])
 		"fahrzeug":
@@ -739,12 +761,34 @@ func _on_plant_changed() -> void:
 		audio.event("alarm")
 
 
+## Auflösung der 3D-Ansicht: Braucht die Grafik zu lange für 90 Bilder/s, wird sie in kleinen Schritten gesenkt und
+## später wieder angehoben. Anzeigen und Menüs bleiben scharf.
+func _adapt_resolution(delta: float) -> void:
+	var vp := get_viewport()
+	_gpu_ms = lerpf(_gpu_ms, RenderingServer.viewport_get_measured_render_time_gpu(vp.get_viewport_rid()), 0.05)
+	_scale_t += delta
+	if _scale_t < 1.0 or _gpu_ms <= 0.0:
+		return
+	_scale_t = 0.0
+	if _gpu_ms > 10.2:
+		vp.scaling_3d_scale = maxf(0.65, vp.scaling_3d_scale - 0.05)
+	elif _gpu_ms < 7.8 and vp.scaling_3d_scale < 1.0:
+		vp.scaling_3d_scale = minf(1.0, vp.scaling_3d_scale + 0.05)
+
+
+func _reset_viewport() -> void:
+	var vp := get_viewport()
+	vp.msaa_3d = Viewport.MSAA_DISABLED
+	vp.scaling_3d_scale = 1.0
+	RenderingServer.viewport_set_measure_render_time(vp.get_viewport_rid(), false)
+
+
 func to_main_menu() -> void:
 	get_tree().paused = false
-	get_viewport().msaa_3d = Viewport.MSAA_DISABLED
+	_reset_viewport()
 	get_tree().change_scene_to_file(MAIN_MENU)
 
 
 func _exit_tree() -> void:
 	get_tree().paused = false
-	get_viewport().msaa_3d = Viewport.MSAA_DISABLED
+	_reset_viewport()
