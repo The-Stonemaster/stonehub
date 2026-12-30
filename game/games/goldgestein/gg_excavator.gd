@@ -35,7 +35,6 @@ var cutting := 0.0               ## Schaben 0 … 1 (Ton)
 var pour := 0.0                  ## Schütten 0 … 1 (Ton)
 var impact_hit := 0.0            ## Anschlag an Blech oder Boden (Ton)
 var tip := Vector3.ZERO          ## Zahnspitze (Welt)
-var light_on := false
 var art: Dictionary = {}
 var view: GGExcavatorArt
 var _asleep := false

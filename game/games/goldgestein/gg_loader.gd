@@ -25,7 +25,8 @@ var dig_force := 0.0
 var rock_hit := false
 var blocked_claim := 0
 var cutting := 0.0               ## Schaben 0 … 1 (Ton)
-var art: Dictionary = {}
+var art: Dictionary = {}         ## Führerhaus und Augpunkt für die Kamera
+var view: GGVehicleArt
 var pour := 0.0                  ## Schüttstrom aus der Schaufel (m³/s, Ton)
 var impact_hit := 0.0            ## Anschlag an Blech (Ton)
 var nr := -1                     ## Nummer der Schaufel in der Erdphysik
@@ -56,15 +57,15 @@ func setup(vid: String, t: GGTerrain, w: Node, with_art := true) -> void:
 				1.0 if a == 0 else 0.0, true, load, r * 0.12, r * 0.08, 0.6)
 	setup_drive(d["engine"], d["gears"], float(d["top_kmh"]), r, cap * GGDefs.RHO)
 	var cab: Vector3 = d["cab"]
-	var cz := float(d["cab_z"])
 	add_boxes([
 		[Vector3(0, r * 1.05, wb * 0.15), Vector3(float(d["track"]) * 0.8, r * 1.3, wb + r * 1.4)],
-		[Vector3(0, r * 1.7 + cab.y * 0.5, cz), cab],
+		[d["cab_at"] + Vector3(0, cab.y * 0.5, 0), cab],
 	])
 	_lip_pt = add_tool()
 	nr = t.soil.add_shovel(uid, bucket_w * 0.96, bucket_d, cap)
 	if with_art:
-		art = GGModels.build_loader(self)
+		view = GGVehicleArt.build(self)
+		art = {"cab": {"root": view.cab, "eye": view.eye}}
 
 
 func release() -> void:
@@ -121,8 +122,8 @@ func vehicle_step(dt: float) -> void:
 	if _com_t <= 0.0:
 		_com_t = 0.12
 		set_payload(bucket_vol * GGDefs.RHO, front_xf() * (pivot_local() + floor_dir_local() * bucket_d * 0.45))
-	if art.size() > 0:
-		GGModels.update_loader(self, dt)
+	if view != null:
+		view.pose()
 
 
 func is_idle() -> bool:

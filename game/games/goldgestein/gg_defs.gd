@@ -74,6 +74,9 @@ const UPGRADES := [
 ]
 
 ## Fahrzeuge. type: bagger, kipper, lader, raupe. Gemeinsam: Masse, Maße der Kollisionskörper, Antrieb.
+## cab_at: Mitte des Kabinenbodens, nose: Vorderkante des Fahrgestells, cyl: Lager des Kippzylinders am Rahmen und an
+## der Mulde (x > 0: zwei Zylinder). Daraus baut tools/modelle/fahrzeuge.py auch die Modelle; danach dort neu bauen.
+## Räder: y = 0 ist die Achshöhe, bei Ketten die Unterkante.
 ## Werte an echten Maschinen der jeweiligen Klasse angelehnt (nicht exakt).
 const VEHICLES := {
 	# --- Bagger (Kettenbagger, ISO-Steuerung) ---
@@ -91,26 +94,32 @@ const VEHICLES := {
 		"info": "Vorderkipper mit Knicklenkung, 3 m³. Kippt nach vorne.",
 		"mass": 4300.0, "wheelbase": 2.2, "track": 1.65, "wheel_r": 0.55, "wheel_w": 0.4, "axles": [-1.15, 1.05],
 		"drive": [1, 1], "steer_mode": "knick", "max_steer": 0.6, "steer_rate": 1.1, "hinge_z": -0.15,
-		"bed": {"pos": Vector3(0, 1.15, -1.55), "size": Vector3(1.75, 0.75, 1.9), "cell": 0.25, "tip": "vorne",
-			"hinge": Vector3(0, 0.9, -2.45), "max_angle": 1.45, "rate": 0.75},
+		"bed": {"pos": Vector3(0, 0.8, -1.55), "size": Vector3(1.75, 0.75, 1.9), "cell": 0.25, "tip": "vorne",
+			"hinge": Vector3(0, 0.52, -2.42), "max_angle": 1.45, "rate": 0.75,
+			"cyl": [Vector3(0, 0.12, -0.42), Vector3(0, 0.62, -1.3)]},
 		"cap": 3.0, "engine": {"kw": 40.0, "nm": 230.0, "idle": 850.0, "max": 2600.0},
-		"gears": [3.6, 1.9, 1.0], "final": 18.0, "top_kmh": 25.0, "cab_z": 0.55, "cab": Vector3(1.15, 1.3, 1.15)},
+		"gears": [3.6, 1.9, 1.0], "final": 18.0, "top_kmh": 25.0, "nose": -1.75,
+		"cab": Vector3(1.15, 1.5, 1.2), "cab_at": Vector3(0, 0.3, 0.58)},
 	"k25": {"type": "kipper", "name": "Knicklenker K25", "price": 70000, "size": 1,
 		"info": "Knickgelenkter Muldenkipper, 6×6, 14 m³.",
-		"mass": 22000.0, "wheelbase": 5.4, "track": 2.35, "wheel_r": 0.8, "wheel_w": 0.62, "axles": [-2.55, 2.15, 3.85],
+		"mass": 22000.0, "wheelbase": 5.1, "track": 2.35, "wheel_r": 0.8, "wheel_w": 0.62, "axles": [-2.55, 1.85, 3.55],
 		"drive": [1, 1, 1], "steer_mode": "knick", "max_steer": 0.72, "steer_rate": 0.7, "hinge_z": -1.2,
-		"bed": {"pos": Vector3(0, 2.05, 2.25), "size": Vector3(2.75, 1.35, 5.3), "cell": 0.4, "tip": "hinten",
-			"hinge": Vector3(0, 1.55, 4.85), "max_angle": 1.2, "rate": 0.11},
+		"bed": {"pos": Vector3(0, 1.2, 1.95), "size": Vector3(2.75, 1.35, 5.3), "cell": 0.4, "tip": "hinten",
+			"hinge": Vector3(0, 0.78, 4.5), "max_angle": 1.2, "rate": 0.11,
+			"cyl": [Vector3(1.56, 0.42, 0.1), Vector3(1.56, 1.66, 1.7)]},
 		"cap": 14.0, "engine": {"kw": 235.0, "nm": 1600.0, "idle": 700.0, "max": 2100.0},
-		"gears": [4.8, 3.2, 2.1, 1.45, 1.0, 0.78], "final": 27.0, "top_kmh": 50.0, "cab_z": -3.1, "cab": Vector3(1.9, 1.75, 1.7)},
+		"gears": [4.8, 3.2, 2.1, 1.45, 1.0, 0.78], "final": 27.0, "top_kmh": 50.0, "nose": -4.9,
+		"cab": Vector3(1.8, 1.75, 1.7), "cab_at": Vector3(0, 1.1, -2.55)},
 	"m60": {"type": "kipper", "name": "Muldenkipper M60", "price": 480000, "size": 2,
 		"info": "Starrer Schwerlastkipper, 60 t Nutzlast, 35 m³.",
 		"mass": 45000.0, "wheelbase": 4.4, "track": 3.3, "wheel_r": 1.06, "wheel_w": 0.85, "axles": [-2.35, 2.05],
 		"drive": [0, 1], "steer_mode": "vorne", "max_steer": 0.62, "steer_rate": 0.65, "hinge_z": 0.0,
-		"bed": {"pos": Vector3(0, 3.05, 0.95), "size": Vector3(4.35, 1.6, 6.7), "cell": 0.5, "tip": "hinten",
-			"hinge": Vector3(0, 2.2, 4.25), "max_angle": 1.05, "rate": 0.07},
+		"bed": {"pos": Vector3(0, 1.8, 0.95), "size": Vector3(4.35, 1.6, 6.7), "cell": 0.5, "tip": "hinten",
+			"hinge": Vector3(0, 1.2, 3.75), "max_angle": 1.05, "rate": 0.07,
+			"cyl": [Vector3(0.5, 0.35, -0.45), Vector3(0.5, 1.5, 1.35)]},
 		"cap": 35.0, "engine": {"kw": 520.0, "nm": 3300.0, "idle": 650.0, "max": 2000.0},
-		"gears": [4.6, 3.3, 2.4, 1.75, 1.3, 1.0], "final": 31.0, "top_kmh": 55.0, "cab_z": -3.35, "cab": Vector3(1.6, 1.8, 1.75)},
+		"gears": [4.6, 3.3, 2.4, 1.75, 1.3, 1.0], "final": 31.0, "top_kmh": 55.0, "nose": -4.2,
+		"cab": Vector3(1.6, 1.8, 1.7), "cab_at": Vector3(-1.2, 1.95, -3.32)},
 	# --- Radlader ---
 	"l1": {"type": "lader", "name": "Kompaktlader L1", "price": 18000, "size": 0,
 		"info": "Kleiner Radlader, Schaufel 0,9 m³. Füttert die Anlage vom Haufen.",
@@ -119,7 +128,7 @@ const VEHICLES := {
 		"arm_pivot": Vector3(0, 1.00, -0.35), "arm_len": 2.05, "bucket_w": 1.85, "bucket_cap": 0.9, "bucket_d": 0.85,
 		"arm_rate": 0.65, "tilt_rate": 1.25, "lift_force": 32000.0, "breakout": 38000.0,
 		"engine": {"kw": 45.0, "nm": 230.0, "idle": 900.0, "max": 2600.0},
-		"gears": [3.0, 1.6, 1.0], "final": 17.0, "top_kmh": 20.0, "cab_z": 0.35, "cab": Vector3(1.15, 1.35, 1.25)},
+		"gears": [3.0, 1.6, 1.0], "final": 17.0, "top_kmh": 20.0, "cab": Vector3(1.15, 1.5, 1.25), "cab_at": Vector3(0, 0.42, 0.42)},
 	"l4": {"type": "lader", "name": "Radlader L4", "price": 95000, "size": 1,
 		"info": "Mittlerer Radlader, Schaufel 3,5 m³.",
 		"mass": 15500.0, "wheelbase": 3.1, "track": 2.05, "wheel_r": 0.78, "wheel_w": 0.6, "axles": [-1.55, 1.55],
@@ -127,7 +136,7 @@ const VEHICLES := {
 		"arm_pivot": Vector3(0, 1.57, -0.6), "arm_len": 3.05, "bucket_w": 2.75, "bucket_cap": 3.5, "bucket_d": 1.3,
 		"arm_rate": 0.5, "tilt_rate": 0.95, "lift_force": 120000.0, "breakout": 140000.0,
 		"engine": {"kw": 145.0, "nm": 900.0, "idle": 800.0, "max": 2200.0},
-		"gears": [3.8, 2.1, 1.25, 0.8], "final": 22.0, "top_kmh": 38.0, "cab_z": 0.75, "cab": Vector3(1.45, 1.65, 1.55)},
+		"gears": [3.8, 2.1, 1.25, 0.8], "final": 22.0, "top_kmh": 38.0, "cab": Vector3(1.45, 1.65, 1.55), "cab_at": Vector3(0, 0.85, 0.62)},
 	"l9": {"type": "lader", "name": "Großradlader L9", "price": 390000, "size": 2,
 		"info": "Großer Radlader, Schaufel 8 m³.",
 		"mass": 35000.0, "wheelbase": 3.75, "track": 2.55, "wheel_r": 1.0, "wheel_w": 0.8, "axles": [-1.9, 1.85],
@@ -135,24 +144,24 @@ const VEHICLES := {
 		"arm_pivot": Vector3(0, 1.95, -0.75), "arm_len": 3.7, "bucket_w": 3.65, "bucket_cap": 8.0, "bucket_d": 1.65,
 		"arm_rate": 0.42, "tilt_rate": 0.8, "lift_force": 290000.0, "breakout": 300000.0,
 		"engine": {"kw": 300.0, "nm": 2000.0, "idle": 700.0, "max": 2100.0},
-		"gears": [3.9, 2.2, 1.3, 0.85], "final": 23.0, "top_kmh": 36.0, "cab_z": 0.85, "cab": Vector3(1.6, 1.8, 1.75)},
+		"gears": [3.9, 2.2, 1.3, 0.85], "final": 23.0, "top_kmh": 36.0, "cab": Vector3(1.6, 1.8, 1.75), "cab_at": Vector3(0, 1.15, 0.7)},
 	# --- Planierraupen ---
 	"r7": {"type": "raupe", "name": "Planierraupe R7", "price": 22000, "size": 0,
 		"info": "Kleine Raupe, Schild 2,6 m. Schiebt Abraum und Waschberge.",
 		"mass": 8500.0, "track_gauge": 1.6, "track_len": 2.15, "track_w": 0.45, "track_h": 0.6,
-		"body": Vector3(1.6, 1.0, 3.0), "body_y": 0.55, "cab_z": 0.35, "cab": Vector3(1.25, 1.45, 1.3),
+		"body": Vector3(1.6, 1.0, 3.0), "body_y": 0.55, "cab": Vector3(1.25, 1.5, 1.3), "cab_at": Vector3(0, 0.95, 0.4),
 		"blade_w": 2.6, "blade_h": 0.95, "blade_z": -2.05, "blade_lift": [-0.35, 0.75], "blade_rate": 0.45,
 		"blade_force": 70000.0, "track_speed": 2.7, "track_force": 52000.0, "engine_kw": 60.0},
 	"r18": {"type": "raupe", "name": "Planierraupe R18", "price": 110000, "size": 1,
 		"info": "Mittlere Raupe, Schild 3,6 m.",
 		"mass": 20000.0, "track_gauge": 2.0, "track_len": 2.85, "track_w": 0.56, "track_h": 0.85,
-		"body": Vector3(2.0, 1.35, 4.0), "body_y": 0.75, "cab_z": 0.55, "cab": Vector3(1.45, 1.6, 1.5),
+		"body": Vector3(2.0, 1.35, 4.0), "body_y": 0.75, "cab": Vector3(1.45, 1.6, 1.5), "cab_at": Vector3(0, 1.4, 0.6),
 		"blade_w": 3.6, "blade_h": 1.3, "blade_z": -2.75, "blade_lift": [-0.45, 1.0], "blade_rate": 0.4,
 		"blade_force": 170000.0, "track_speed": 3.0, "track_force": 125000.0, "engine_kw": 130.0},
 	"r45": {"type": "raupe", "name": "Planierraupe R45", "price": 460000, "size": 2,
 		"info": "Große Raupe, Schild 4,6 m. Räumt ganze Halden.",
 		"mass": 48000.0, "track_gauge": 2.5, "track_len": 3.6, "track_w": 0.7, "track_h": 1.1,
-		"body": Vector3(2.6, 1.7, 5.0), "body_y": 1.0, "cab_z": 0.75, "cab": Vector3(1.6, 1.8, 1.7),
+		"body": Vector3(2.6, 1.7, 5.0), "body_y": 1.0, "cab": Vector3(1.6, 1.8, 1.7), "cab_at": Vector3(0, 1.9, 0.8),
 		"blade_w": 4.6, "blade_h": 1.8, "blade_z": -3.45, "blade_lift": [-0.6, 1.3], "blade_rate": 0.35,
 		"blade_force": 420000.0, "track_speed": 3.0, "track_force": 300000.0, "engine_kw": 300.0},
 }
@@ -162,12 +171,11 @@ const TYPE_NAMES := {"bagger": "Bagger", "kipper": "Muldenkipper", "lader": "Rad
 const VEHICLE_ORDER := ["b5", "b22", "b60", "d3", "k25", "m60", "l1", "l4", "l9", "r7", "r18", "r45"]
 const START_VEHICLES := ["b5", "d3"]
 
-## Lackfarben je Art (Grundfarbe, dunkle Zweitfarbe)
+## Lackfarbe je Art (der Bagger hat seine in GGMats)
 const PAINT := {
-	"bagger": [Color8(236, 172, 32), Color8(46, 44, 42)],
-	"kipper": [Color8(228, 196, 42), Color8(52, 50, 46)],
-	"lader": [Color8(240, 150, 32), Color8(48, 46, 44)],
-	"raupe": [Color8(230, 186, 36), Color8(40, 38, 36)],
+	"kipper": Color(0.95, 0.66, 0.05),
+	"lader": Color(0.93, 0.50, 0.03),
+	"raupe": Color(0.94, 0.61, 0.04),
 }
 
 

@@ -3,6 +3,18 @@
 Ausführliches Protokoll mit Ursachen und Entscheidungen: Claude-Projekt „Vibedeck“,
 `dokumentation/entwicklungsprotokoll.md`.
 
+## v0.31.0 – 30.12.2026
+
+- **Goldgestein, alle Kipper, Radlader und Raupen neu modelliert**, so fein wie der Bagger: Kabinen mit Sitz, Lenkrad
+  oder Hebeln, Spiegeln und Scheibenwischern, Profilreifen, laufende Ketten, Schläuche, Trittstufen, Schmutz und Kratzer
+- **Kipplaster ganz neu:** kantige Haube, hochgezogener Stoßfänger, gekantete Mulde mit schräger Stirnwand und gerippter
+  Heckklappe, beim K25 Kippzylinder außen. Die Klappe schwenkt beim Kippen auf
+- **Radlader** mit beweglichem Umlenkhebel zur Schaufel, **Raupen** mit Schubarmen, Hubzylindern und Aufreißer (R18, R45)
+- **Anzeigen in jeder Kabine:** Drehzahl, Tempo und Gang, dazu Ladung und Mulde, Schaufel oder Schild
+- **Arbeitslicht** (X, Tastatur L) jetzt bei allen Maschinen
+- K25: Mulde und Hinterachsen sitzen 30 cm weiter vorn. Die Mulden aller Kipper liegen tiefer. Spielstände passen weiter
+- Technik: `tools/modelle/` baut die Modelle aus den Maßen der Fahrphysik
+
 ## v0.30.0 – 27.12.2026
 
 - **Goldgestein neu gebaut, auf Basis des Bagger Simulators:** Erde, Bagger, Kabine, Himmel, Wald und Motorklang kommen

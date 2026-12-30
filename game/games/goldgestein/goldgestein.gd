@@ -10,7 +10,7 @@ extends Node3D
 ## Speichern und zum Titel, Speichern und zum Hauptmenü). Automatisches Speichern alle 3 Minuten.
 ## Aufbau: gg_world.gd Welt · gg_terrain*.gd Gelände (Erdphysik in C++: native/goldgestein) · gg_vehicle.gd + gg_excavator.gd,
 ##         gg_truck.gd, gg_loader.gd, gg_dozer.gd Fahrzeuge · gg_plant.gd Anlage ·
-##         gg_state.gd / gg_save.gd Spielstand · gg_models.gd / gg_cab.gd / gg_excavator_art.gd / gg_site_art.gd Grafik ·
+##         gg_state.gd / gg_save.gd Spielstand · gg_vehicle_art.gd / gg_excavator_art.gd / gg_site_art.gd Grafik ·
 ##         gg_hud.gd / gg_tablet.gd / gg_menu.gd / gg_help.gd Oberfläche · gg_camera.gd · gg_audio.gd
 ## Simulation im festen Takt (90 Hz); Darstellung je Bild.
 
@@ -563,9 +563,9 @@ func _process(delta: float) -> void:
 			if Input.is_action_just_pressed("gg_look_on"):
 				look_on = not look_on
 				hud.message("Umsehen: rechter Stick bewegt die Kamera." if look_on else "Umsehen aus.")
+			if Input.is_action_just_pressed("gg_light"):
+				current.light_on = not current.light_on
 			if current is GGExcavator:
-				if Input.is_action_just_pressed("gg_light"):
-					(current as GGExcavator).light_on = not (current as GGExcavator).light_on
 				if Input.is_action_just_pressed("gg_speed"):
 					current.in_fast = not current.in_fast
 					hud.message("Fahrstufe: schnell" if current.in_fast else "Fahrstufe: langsam")

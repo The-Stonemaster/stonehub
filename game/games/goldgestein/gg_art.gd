@@ -1,7 +1,7 @@
 class_name GGArt
 extends RefCounted
-## Materialien und Shader von Goldgestein (Retro-Look der 2000er/2010er): facettierte Low-Poly-Umgebung,
-## glatte, glänzende Fahrzeuge und Führerhäuser mit Glas, leuchtende Anzeigen über Eckpunktfarben.
+## Materialien und Shader der Bauten von Goldgestein: Lack, Metall, Förderband und Rinnenwasser über Eckpunktfarben.
+## Die Maschinen haben eigene Werkstoffe (gg_mats.gd).
 ##
 ## Eckpunktfarben sind sRGB; Alpha < 1 = Eigenleuchten (1 − Alpha). Materialien werden einmal angelegt und
 ## wiederverwendet (wenige Zeichenaufrufe).
@@ -65,35 +65,6 @@ void fragment() {
 }
 """
 
-## Glas der Führerhäuser: leicht getönt, Spiegelung am Rand (Fresnel), von innen und außen sichtbar.
-const GLASS_SHADER := """
-shader_type spatial;
-render_mode cull_disabled, blend_mix, depth_draw_never;
-uniform vec3 tint : source_color = vec3(0.55, 0.68, 0.72);
-uniform float base_alpha = 0.16;
-void fragment() {
-	float fres = pow(1.0 - clamp(abs(dot(NORMAL, VIEW)), 0.0, 1.0), 2.2);
-	ALBEDO = tint * 0.35;
-	EMISSION = tint * fres * 0.25;
-	ALPHA = clamp(base_alpha + fres * 0.45, 0.0, 0.85);
-	ROUGHNESS = 0.05;
-	SPECULAR = 0.9;
-}
-"""
-
-const UNSHADED_SHADER := """
-shader_type spatial;
-render_mode unshaded, cull_disabled, blend_mix, depth_draw_never;
-void vertex() {
-	vec3 c = COLOR.rgb;
-	COLOR.rgb = mix(pow((c + vec3(0.055)) / 1.055, vec3(2.4)), c / 12.92, lessThan(c, vec3(0.04045)));
-}
-void fragment() {
-	ALBEDO = COLOR.rgb;
-	ALPHA = COLOR.a;
-}
-"""
-
 ## Laufendes Förderband: Streifen wandern in Laufrichtung (UV.y in Metern, speed in m/s).
 const BELT_SHADER := """
 shader_type spatial;
@@ -150,39 +121,11 @@ static func lit(rough := 0.8, spec := 0.25, flat := false, rim := 0.0) -> Shader
 	return m
 
 
-## Innenraum der Führerhäuser: etwas Eigenlicht (Streulicht durch die Scheiben), sonst wäre er im Schatten
-## des Dachs fast schwarz.
-static func interior() -> ShaderMaterial:
-	var m := _shader("innen", LIT_SHADER)
-	m.set_shader_parameter("rough", 0.7)
-	m.set_shader_parameter("spec", 0.25)
-	m.set_shader_parameter("self_light", 1.1)
-	return m
-
-
-## Lack der Fahrzeuge: glänzend mit Klarlack, Schmutz und Kratzern.
+## Lack der Bauten: glänzend mit Klarlack, Schmutz und Kratzern.
 static func paint() -> ShaderMaterial:
 	var m := _shader("lack", PAINT_SHADER)
 	m.set_shader_parameter("noise_tex", GGTerrainView.tex("noise"))
 	return m
-
-
-## Metall, Gummi, Kunststoff (matter).
-static func matte() -> ShaderMaterial:
-	return lit(0.75, 0.3)
-
-
-## Umgebung (facettiert).
-static func env() -> ShaderMaterial:
-	return lit(0.92, 0.18, true)
-
-
-static func glass() -> ShaderMaterial:
-	return _shader("glass", GLASS_SHADER)
-
-
-static func unshaded() -> ShaderMaterial:
-	return _shader("unshaded", UNSHADED_SHADER)
 
 
 static func belt() -> ShaderMaterial:

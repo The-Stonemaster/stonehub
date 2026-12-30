@@ -121,7 +121,7 @@ func _cab(dt: float) -> void:
 	var root := cab["root"] as Node3D
 	var eye: Vector3 = cab["eye"]
 	var xf := root.get_global_transform_interpolated() if root.is_inside_tree() else root.global_transform
-	var aim := Vector2(0.0, -0.12)
+	var aim := Vector2(0.0, -0.29)               # Straße und oberer Teil der Instrumente im Bild
 	if target is GGExcavator:                       # Blick folgt dem Löffel
 		var l := xf.affine_inverse() * (target as GGExcavator).tip - eye
 		aim = Vector2(clampf(-atan2(l.x, -l.z) * 0.45, -0.25, 0.25), clampf(atan2(l.y, Vector2(l.x, l.z).length()) * 0.55 - 0.10, -0.80, 0.22))

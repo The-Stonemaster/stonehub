@@ -21,7 +21,8 @@ var tail_h := 0.4                 ## Höhe der Bordwand am Kippende
 var dumped := 0.0                ## Statistik: insgesamt ausgekippt (m³)
 var pour := 0.0                  ## Schüttstrom aus der Mulde (m³/s, Ton)
 var filling := 0.0               ## Schüttstrom in die Mulde (m³/s, Ton)
-var art: Dictionary = {}         ## Knoten der Darstellung (siehe GGModels)
+var art: Dictionary = {}         ## Führerhaus und Augpunkt für die Kamera
+var view: GGVehicleArt
 var nr := -1                     ## Nummer der Mulde in der Erdphysik
 var _com := Vector3.ZERO
 var _bed_on_front := false
@@ -55,10 +56,10 @@ func setup(vid: String, t: GGTerrain, w: Node, with_art := true) -> void:
 	setup_drive(d["engine"], d["gears"], float(d["top_kmh"]), r, cap * GGDefs.RHO)
 	# Kollision: Fahrgestell, Führerhaus, Mulde
 	var cab: Vector3 = d["cab"]
-	var cz := float(d["cab_z"])
-	var chassis := [Vector3(0, r * 0.9, (float(axles[0]) + float(axles[axles.size() - 1])) * 0.5),
-		Vector3(float(d["track"]) * 0.75, r * 0.9, wb_len + r * 1.6)]
-	var cab_box := [Vector3(0, r * 1.35 + cab.y * 0.5, cz), cab]
+	var z0 := float(d["nose"])
+	var z1 := float(axles[axles.size() - 1]) + r * 0.8
+	var chassis := [Vector3(0, r * 0.9, (z0 + z1) * 0.5), Vector3(float(d["track"]) * 0.75, r * 0.9, z1 - z0)]
+	var cab_box := [d["cab_at"] + Vector3(0, cab.y * 0.5, 0), cab]
 	var bs: Vector3 = bed_def["size"]
 	var bed_box := [bed_center + Vector3(0, bs.y * 0.5, 0), bs + Vector3(0.2, 0.0, 0.2)]
 	add_boxes([chassis, cab_box, bed_box])
@@ -70,7 +71,8 @@ func setup(vid: String, t: GGTerrain, w: Node, with_art := true) -> void:
 		[Vector3(0, bs.y * 0.62, (-bs.z * 0.5 - 0.06) * tip_dir), Vector3(bs.x + 0.14, bs.y * 1.25, 0.12)]]
 	nr = t.soil.add_bed(uid, bs, tail_h, tip_dir, 0.002 + cap * 0.0008)
 	if with_art:
-		art = GGModels.build_truck(self)
+		view = GGVehicleArt.build(self)
+		art = {"cab": {"root": view.cab, "eye": view.eye}}
 
 
 func release() -> void:
@@ -107,8 +109,8 @@ func vehicle_step(dt: float) -> void:
 	terrain.soil.set_bed(nr, global_transform * bed_transform(), bed_angle, linear_velocity)
 	_read_bed(dt)
 	set_payload(load_vol * GGDefs.RHO, _bed_to_body(_com))
-	if art.size() > 0:
-		GGModels.update_truck(self, dt)
+	if view != null:
+		view.pose()
 
 
 func _read_bed(dt: float) -> void:
@@ -130,9 +132,9 @@ func _read_bed(dt: float) -> void:
 
 
 func _process(_dt: float) -> void:
-	if _heap_dirty and art.size() > 0:
+	if _heap_dirty and view != null:
 		_heap_dirty = false
-		GGModels.update_heap(self)
+		view.update_heap(self)
 
 
 func is_idle() -> bool:

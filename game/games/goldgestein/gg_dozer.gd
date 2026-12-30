@@ -16,7 +16,8 @@ var rock_hit := false
 var blocked_claim := 0
 var cutting := 0.0               ## Schaben 0 … 1 (Ton)
 var moved_total := 0.0
-var art: Dictionary = {}
+var art: Dictionary = {}         ## Führerhaus und Augpunkt für die Kamera
+var view: GGVehicleArt
 var nr := -1                     ## Nummer des Schilds in der Erdphysik
 var _blade_y_prev := 0.25
 var _pts: Array[ToolPt] = []
@@ -42,7 +43,7 @@ func setup(vid: String, t: GGTerrain, w: Node, with_art := true) -> void:
 	add_boxes([
 		[Vector3(0, th * 0.5, 0), Vector3(gauge + float(d["track_w"]), th, tl + 0.2)],
 		[Vector3(0, by + body.y * 0.5, -0.2), body],
-		[Vector3(0, by + body.y + cab.y * 0.5, float(d["cab_z"])), cab],
+		[d["cab_at"] + Vector3(0, cab.y * 0.5, 0), cab],
 	], [
 		[Vector3(0, th * 0.62, 0), Vector3(gauge + float(d["track_w"]) * 0.6, th * 0.6, tl * 0.92)],
 		[Vector3(0, by + body.y * 0.5 + cab.y * 0.4, 0.0), Vector3(body.x, body.y + cab.y * 0.8, body.z * 0.9)],
@@ -52,7 +53,8 @@ func setup(vid: String, t: GGTerrain, w: Node, with_art := true) -> void:
 	_pts = [add_tool(), add_tool()]
 	nr = t.soil.add_blade(blade_w, blade_h)
 	if with_art:
-		art = GGModels.build_dozer(self)
+		view = GGVehicleArt.build(self)
+		art = {"cab": {"root": view.cab, "eye": view.eye}}
 
 
 func release() -> void:
@@ -84,8 +86,8 @@ func vehicle_step(dt: float) -> void:
 	engine_load = clampf(maxf(trav * 0.6, push_force / float(d["track_force"]) * 0.5), 0.0, 1.0)
 	engine_rpm = lerpf(engine_rpm, 850.0 + 1250.0 * maxf(engine_load, 0.3 if controlled else 0.0), minf(1.0, dt * 3.0))
 	pressure = clampf(push_force / (float(d["track_force"]) * 2.0), 0.0, 1.0)
-	if art.size() > 0:
-		GGModels.update_dozer(self, dt)
+	if view != null:
+		view.pose()
 
 
 func is_idle() -> bool:

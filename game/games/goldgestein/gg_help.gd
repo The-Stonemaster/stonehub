@@ -12,7 +12,7 @@ const PAGES := [
 		["Kamera: Verfolger / Führerhaus", "Y", "C"],
 		["Umsehen an / aus (rechter Stick)", "R3 (oder L1 halten, außer Bagger)", "Strg + Pfeiltasten"],
 		["Zoom (Verfolger)", "Steuerkreuz ↑ / ↓", "Bild ↑ / Bild ↓"],
-		["Hupe", "A", "H"],
+		["Hupe · Arbeitslicht", "A · X", "H · L"],
 		["Pause, Speichern, Bergen", "Start", "Esc"],
 	], "tips": [
 		"Graben → Waschen → Verkaufen: Goldkies (hellbraun) liegt unter dem Abraum (dunkelbraun). Abraum bringt nichts – schieb ihn beiseite oder kipp ihn auf eine Halde.",
@@ -27,7 +27,7 @@ const PAGES := [
 		["Linke Kette vor / zurück", "L2 / L1", "Q / Alt"],
 		["Rechte Kette vor / zurück", "R2 / R1", "E / Umschalt"],
 		["Fahren und drehen", "Steuerkreuz", "Bild ↑ / ↓ · Z / X"],
-		["Fahrstufe · Arbeitslicht", "L3 · X", "G · L"],
+		["Fahrstufe", "L3", "G"],
 	], "tips": [
 		"ISO-Steuerung wie auf der Baustelle. Gegraben wird, wenn die Zähne durch den Boden gezogen werden – mit dem Stiel zur Maschine hin, Löffel dabei ankippen.",
 		"Ein voller Löffel weit draußen über der Seite kann die Maschine kippen. Harter Kies und Fels bremsen die Hydraulik bis zum Stillstand.",

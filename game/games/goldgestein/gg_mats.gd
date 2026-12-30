@@ -16,6 +16,27 @@ const M := {
 	"Chrome": [Color(0.86, 0.87, 0.89), 0.12, 1.0, -0.6, 0.0, 0.0],
 }
 
+## Werkstoffe der Kipper, Lader und Raupen in der Reihenfolge von tools/modelle/kit.py. Fehlt einer in M, steht er in
+## MORE: Farbe, Rauheit, Metall, Schmutz, Klarlack, Kratzer, Eigenleuchten.
+const PALETTE := ["Paint", "Paint2", "Dark", "Steel", "Track", "Bucket", "Rubber", "CabIn", "Seat", "Rail", "Chrome", "GlassDark",
+	"Mirror", "Lamp", "TailLamp", "Beacon", "ReflRed", "ReflWhite", "White", "GlowGreen", "GlowAmber", "GlowRed", "Yellow", "Belly"]
+const MORE := {
+	"Paint2": [Color(0.135, 0.135, 0.14), 0.48, 0.0, 0.10, 0.25, 0.3, 0.0],
+	"GlassDark": [Color(0.02, 0.025, 0.03), 0.07, 0.0, -0.8, 0.0, 0.0, 0.0],
+	"Mirror": [Color(0.5, 0.55, 0.6), 0.08, 1.0, -0.8, 0.0, 0.0, 0.0],
+	"Lamp": [Color(0.9, 0.9, 0.86), 0.3, 0.0, -0.8, 0.0, 0.0, 0.25],
+	"TailLamp": [Color(0.55, 0.02, 0.02), 0.2, 0.0, -0.6, 0.0, 0.0, 0.15],
+	"Beacon": [Color(1.0, 0.36, 0.02), 0.2, 0.0, -0.7, 0.0, 0.0, 0.4],
+	"ReflRed": [Color(0.62, 0.03, 0.025), 0.3, 0.0, -0.1, 0.0, 0.0, 0.0],
+	"ReflWhite": [Color(0.85, 0.86, 0.86), 0.3, 0.0, -0.1, 0.0, 0.0, 0.0],
+	"White": [Color(0.82, 0.83, 0.82), 0.4, 0.0, -0.3, 0.0, 0.0, 0.0],
+	"GlowGreen": [Color(0.2, 0.95, 0.35), 0.4, 0.0, -0.8, 0.0, 0.0, 0.8],
+	"GlowAmber": [Color(1.0, 0.6, 0.12), 0.4, 0.0, -0.8, 0.0, 0.0, 0.8],
+	"GlowRed": [Color(0.95, 0.14, 0.08), 0.4, 0.0, -0.8, 0.0, 0.0, 0.7],
+	"Yellow": [Color(0.93, 0.74, 0.05), 0.42, 0.0, 0.0, 0.3, 0.3, 0.0],
+	"Belly": [Color(0.08, 0.08, 0.085), 0.7, 0.0, 0.3, 0.0, 0.0, 0.0],
+}
+
 static var _cache := {}
 
 
@@ -67,6 +88,30 @@ static func get_mat(n: String) -> Material:
 		r = s
 	_cache[n] = r
 	return r
+
+
+## Ein Material für alle Werkstoffe einer Maschine; light: Scheinwerfer an
+static func machine(paint: Color, light := false) -> ShaderMaterial:
+	var key := "alles_%s_%s" % [paint.to_html(), light]
+	if _cache.has(key):
+		return _cache[key]
+	var cols := PackedColorArray()
+	var prop := PackedVector4Array()
+	var extra := PackedVector2Array()
+	for n: String in PALETTE:
+		var q: Array = MORE.get(n, M.get(n, []))
+		cols.append(paint if n == "Paint" else q[0])
+		prop.append(Vector4(q[1], q[2], q[3], q[4]))
+		# Innenraum: etwas Streulicht durch die Scheiben, im Schatten des Dachs wäre er sonst fast schwarz
+		var glow := 0.45 if n in ["CabIn", "Seat"] else (float(q[6]) if q.size() > 6 else 0.0)
+		extra.append(Vector2(q[5], 6.0 if light and n == "Lamp" else glow))
+	var s := GGTerrainView.shader_mat("fahrzeug")
+	s.set_shader_parameter("noise_tex", GGTerrainView.tex("noise"))
+	s.set_shader_parameter("color", cols)
+	s.set_shader_parameter("prop", prop)
+	s.set_shader_parameter("extra", extra)
+	_cache[key] = s
+	return s
 
 
 ## Teile eines Modells als lose Knoten (Name → MeshInstance3D) mit Materialien

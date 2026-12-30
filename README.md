@@ -117,7 +117,17 @@ sh native/goldgestein/build.sh test   # Mengen, Gold und Werkzeuge ohne Godot
 
 Im Spielpaket liegt `libgoldgestein.linux.x86_64.so` neben dem Programm.
 
-Voraussetzung: offizielle Linux-Export-Vorlagen 4.7.2 in
+### Maschinenmodelle von Goldgestein
+
+Kipper, Radlader und Raupen liegen fertig als `.glb` in `game/games/goldgestein/models/`. `tools/modelle/` baut sie neu und
+liest die Maße aus `gg_defs.gd`. Nach Änderungen an Maßen oder Modellbauer das betroffene Modell neu bauen und mit einchecken:
+
+```bash
+pip install bpy
+python3 tools/modelle/fahrzeuge.py k25 game/games/goldgestein/models/k25.glb
+```
+
+Voraussetzung für den Export: offizielle Linux-Export-Vorlagen 4.7.2 in
 `~/.local/share/godot/export_templates/4.7.2.stable/`.
 
 ## Release erstellen (automatisch)

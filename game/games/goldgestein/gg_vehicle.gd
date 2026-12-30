@@ -49,6 +49,7 @@ var in_rev_l := false
 var in_rev_r := false
 var in_fine := false
 var in_horn := false
+var light_on := false               ## Arbeitslicht
 var in_track_l := 0.0                ## Bagger: Kettenhebel einzeln
 var in_track_r := 0.0
 var in_fast := true                  ## Bagger: Fahrstufe Hase / Schildkröte
